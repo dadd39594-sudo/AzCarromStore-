@@ -1,28 +1,42 @@
 // =========================================================================
-// 🔴 USER CONFIGURATION - PUT YOUR CONTACT INFO HERE 🔴
+// 🔴 SYSTEM CONSTANT
 // =========================================================================
-const MY_TELEGRAM_USERNAME = "YourTelegramUsername"; // e.g. AZCarromAdmin
-const MY_WHATSAPP_NUMBER = "1234567890"; // Include country code, no + or spaces. e.g. 919876543210
-const ADMIN_PASSWORD = "AZDAS_YTGMAIL_PASSWORD"; // The exact password for Admin Panel
+const ADMIN_PASSWORD = "AZDAS_YTGMAIL_PASSWORD"; 
 
 // =========================================================================
 // DATABASE INITIALIZATION (LocalStorage)
 // =========================================================================
+// 1. Store Settings (Dynamic Global Links)
+let storeSettings = JSON.parse(localStorage.getItem('az_settings')) || {
+    whatsapp: "1234567890",
+    telegram: "https://t.me/AZCarromAdmin",
+    youtube: "https://youtube.com"
+};
+
+// 2. Products (Now supports dynamic pricing arrays)
 let products = JSON.parse(localStorage.getItem('az_products')) || [
-    // Dummy Data to start with
-    { id: 1, name: 'AZ AimBot Pro', desc: '100% Accuracy, Safe & Undetected.\n- No Ban\n- Easy Setup', duration: '7 Days', price: '$15.00', img: 'images/Logo.png' }
+    { 
+        id: 1, name: 'AZ AimBot Pro', desc: '100% Accuracy, Safe & Undetected.\n- No Ban\n- Easy Setup', 
+        img: 'images/Logo.png',
+        tiers: [
+            { duration: "1 Day", price: "$5.00" },
+            { duration: "7 Days", price: "$15.00" },
+            { duration: "Lifetime", price: "$50.00" }
+        ]
+    }
 ];
 
+// 3. Giveaways
 let giveaways = JSON.parse(localStorage.getItem('az_giveaways')) || [
-    // Dummy Data
-    { id: 1, title: '🎉 FREE 10 PREMIUM KEYS', desc: 'Join our Telegram channel now and claim your free 1-Day VIP key for AZ Carrom!', link: 'https://t.me/yourchannel', img: '' }
+    { id: 1, title: '🎉 FREE PREMIUM KEYS', desc: 'Join our Telegram channel now!', link: 'https://t.me/yourchannel', img: '' }
 ];
 
-// Helper: Save data
+// Data Savers
+function saveSettings() { localStorage.setItem('az_settings', JSON.stringify(storeSettings)); }
 function saveProducts() { localStorage.setItem('az_products', JSON.stringify(products)); }
 function saveGiveaways() { localStorage.setItem('az_giveaways', JSON.stringify(giveaways)); }
 
-// Helper: Convert Image File to Base64 (Text format so we can save it in LocalStorage)
+// Base64 Image Converter
 function getBase64(file, callback) {
     if (!file) return callback("");
     const reader = new FileReader();
@@ -31,15 +45,16 @@ function getBase64(file, callback) {
 }
 
 // =========================================================================
-// PAGE LOAD LOGIC (Checks which page is open and runs correct code)
+// PAGE LOAD LOGIC (Executes on Every Page)
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     
+    // Inject Dynamic Social Links Globally
+    applyGlobalSettings();
+
     // 1. HOME PAGE
     if (document.getElementById('productList')) {
         renderProductsHome();
-        
-        // Modal Close Button
         document.getElementById('closeModal').addEventListener('click', () => {
             document.getElementById('productModal').classList.add('hidden');
         });
@@ -57,20 +72,38 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // =========================================================================
-// HOME PAGE - RENDER PRODUCTS
+// GLOBAL SETTINGS INJECTION (Social Icons)
+// =========================================================================
+function applyGlobalSettings() {
+    const yt = document.getElementById('socialYT');
+    const wa = document.getElementById('socialWA');
+    const tg = document.getElementById('socialTG');
+    
+    // Inject links dynamically if elements exist on the current page
+    if(yt) yt.href = storeSettings.youtube;
+    // Format WA link correctly from number
+    if(wa) wa.href = `https://wa.me/${storeSettings.whatsapp}`; 
+    if(tg) tg.href = storeSettings.telegram;
+}
+
+// =========================================================================
+// HOME PAGE - RENDER PRODUCTS & MODAL
 // =========================================================================
 function renderProductsHome() {
     const list = document.getElementById('productList');
     list.innerHTML = '';
     
     products.forEach(prod => {
+        // Fallback for old data without tiers
+        const displayPrice = prod.tiers && prod.tiers.length > 0 ? `Starts at ${prod.tiers[0].price}` : 'Check Pricing';
+
         const div = document.createElement('div');
         div.className = 'product-item glass-panel';
         div.innerHTML = `
             <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="Tool">
             <div class="product-info">
                 <h3 class="product-title">${prod.name}</h3>
-                <p class="product-status">Tap to view details...</p>
+                <p class="product-status neon-text-green">${displayPrice}</p>
             </div>
         `;
         div.addEventListener('click', () => openProductModal(prod));
@@ -81,44 +114,71 @@ function renderProductsHome() {
 function openProductModal(prod) {
     const modal = document.getElementById('productModal');
     
-    // Fill Text
+    // Fill text
     document.getElementById('modalImg').src = prod.img || 'images/Logo.png';
     document.getElementById('modalTitle').textContent = prod.name;
     document.getElementById('modalDesc').textContent = prod.desc;
-    document.getElementById('modalDuration').textContent = prod.duration;
-    document.getElementById('modalPrice').textContent = prod.price;
 
-    // Checkout Buttons Setup
-    const textMsg = encodeURIComponent(`Hello AZ Carrom Store! I want to buy *${prod.name}* for *${prod.duration}*. Price: ${prod.price}`);
+    // 🔴 Render Dynamic Pricing Tiers 🔴
+    const tiersContainer = document.getElementById('modalTiersContainer');
+    tiersContainer.innerHTML = '';
     
-    // Telegram Button
+    let selectedTier = null;
+    const tiersList = prod.tiers || [];
+
+    if(tiersList.length === 0) {
+        tiersContainer.innerHTML = `<p class="neon-text-red">No pricing available.</p>`;
+    } else {
+        tiersList.forEach((tier, index) => {
+            const label = document.createElement('label');
+            label.className = `tier-label ${index === 0 ? 'selected' : ''}`; // Auto-select first tier
+            if(index === 0) selectedTier = tier; // Set default variable
+
+            label.innerHTML = `
+                <input type="radio" name="modal_tier" value="${index}" ${index === 0 ? 'checked' : ''}>
+                <span class="tier-dur-text">${tier.duration}</span>
+                <span class="tier-pri-text">${tier.price}</span>
+            `;
+            
+            // Handle Selection Visuals and Data
+            label.addEventListener('click', () => {
+                document.querySelectorAll('.tier-label').forEach(l => l.classList.remove('selected'));
+                label.classList.add('selected');
+                selectedTier = tier;
+            });
+
+            tiersContainer.appendChild(label);
+        });
+    }
+
+    // 🔴 DYNAMIC CHECKOUT BUTTONS 🔴
     document.getElementById('btnBuyTelegram').onclick = () => {
-        window.open(`https://t.me/${MY_TELEGRAM_USERNAME}`, '_blank');
+        if(!selectedTier) return alert('Please select a pricing tier!');
+        // Basic redirect to TG Link (Telegram API doesn't easily support pre-filled DMs via simple URL without bots)
+        window.open(storeSettings.telegram, '_blank');
     };
     
-    // WhatsApp Button
     document.getElementById('btnBuyWhatsApp').onclick = () => {
-        window.open(`https://wa.me/${MY_WHATSAPP_NUMBER}?text=${textMsg}`, '_blank');
+        if(!selectedTier) return alert('Please select a pricing tier!');
+        // Dynamic WhatsApp Message Generation
+        const textMsg = encodeURIComponent(`Hello AZ Carrom Store! I want to buy *${prod.name}* for *${selectedTier.duration}*. Listed Price: ${selectedTier.price}.`);
+        window.open(`https://wa.me/${storeSettings.whatsapp}?text=${textMsg}`, '_blank');
     };
 
     modal.classList.remove('hidden');
 }
 
 // =========================================================================
-// GIVEAWAY PAGE - RENDER POSTS
+// GIVEAWAY PAGE
 // =========================================================================
 function renderGiveawaysUser() {
     const list = document.getElementById('giveawayList');
     list.innerHTML = '';
-
     giveaways.forEach(give => {
         const div = document.createElement('div');
         div.className = 'tg-post glass-panel neon-glow-green';
-        
-        let imgHtml = give.img ? `<img src="${give.img}" class="tg-img" alt="Giveaway Image">` : '';
-        
         div.innerHTML = `
-            ${imgHtml}
+            ${give.img ? `<img src="${give.img}" class="tg-img">` : ''}
             <div class="tg-content">
                 <h3 class="tg-title neon-text-green">${give.title}</h3>
                 <div class="tg-desc">${give.desc}</div>
@@ -130,20 +190,20 @@ function renderGiveawaysUser() {
 }
 
 // =========================================================================
-// ADMIN PANEL LOGIC (LOGIN, TABS, CRUD)
+// ADMIN PANEL LOGIC
 // =========================================================================
 function initAdminPanel() {
     const loginSection = document.getElementById('adminLogin');
     const dashboardSection = document.getElementById('adminDashboard');
     
-    // Check if session exists
+    // Auto Login check
     if (sessionStorage.getItem('az_admin_logged_in') === 'true') {
         loginSection.classList.add('hidden');
         dashboardSection.classList.remove('hidden');
         renderAdminData();
     }
 
-    // Login Form Submit
+    // Login Form
     document.getElementById('adminForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const pass = document.getElementById('adminPass').value;
@@ -166,44 +226,69 @@ function initAdminPanel() {
         loginSection.classList.remove('hidden');
     });
 
-    // Tabs Toggle Logic
-    const tabProd = document.getElementById('tabProducts');
-    const tabGive = document.getElementById('tabGiveaways');
-    const secProd = document.getElementById('sectionProducts');
-    const secGive = document.getElementById('sectionGiveaways');
+    // Tabs Toggle Logic (3 Tabs)
+    const tabs = [
+        { btn: document.getElementById('tabProducts'), sec: document.getElementById('sectionProducts') },
+        { btn: document.getElementById('tabGiveaways'), sec: document.getElementById('sectionGiveaways') },
+        { btn: document.getElementById('tabSettings'), sec: document.getElementById('sectionSettings') }
+    ];
 
-    tabProd.addEventListener('click', () => {
-        tabProd.classList.add('active'); tabGive.classList.remove('active');
-        secProd.classList.remove('hidden'); secGive.classList.add('hidden');
+    tabs.forEach(tab => {
+        tab.btn.addEventListener('click', () => {
+            tabs.forEach(t => { t.btn.classList.remove('active'); t.sec.classList.add('hidden'); });
+            tab.btn.classList.add('active'); tab.sec.classList.remove('hidden');
+        });
     });
 
-    tabGive.addEventListener('click', () => {
-        tabGive.classList.add('active'); tabProd.classList.remove('active');
-        secGive.classList.remove('hidden'); secProd.classList.add('hidden');
-    });
-
-    // Setup Admin Forms
+    // Sub-Systems Init
     setupProductForm();
     setupGiveawayForm();
+    setupSettingsForm();
 }
 
 function renderAdminData() {
     renderAdminProducts();
     renderAdminGiveaways();
+    
+    // Fill Settings Form
+    document.getElementById('setWhatsapp').value = storeSettings.whatsapp;
+    document.getElementById('setTelegram').value = storeSettings.telegram;
+    document.getElementById('setYoutube').value = storeSettings.youtube;
 }
 
-// ================= ADMIN: MANAGE PRODUCTS =================
+// ================= ADMIN: SETTINGS TAB =================
+function setupSettingsForm() {
+    document.getElementById('settingsForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        storeSettings.whatsapp = document.getElementById('setWhatsapp').value;
+        storeSettings.telegram = document.getElementById('setTelegram').value;
+        storeSettings.youtube = document.getElementById('setYoutube').value;
+        
+        saveSettings();
+        
+        const successMsg = document.getElementById('settingsSuccess');
+        successMsg.classList.remove('hidden');
+        setTimeout(() => successMsg.classList.add('hidden'), 3000);
+        
+        // Update current page DOM immediately
+        applyGlobalSettings();
+    });
+}
+
+// ================= ADMIN: PRODUCTS TAB =================
 function renderAdminProducts() {
     const list = document.getElementById('adminProductList');
     list.innerHTML = '';
     products.forEach(prod => {
+        const tierCount = prod.tiers ? prod.tiers.length : 0;
+        
         const div = document.createElement('div');
         div.className = 'product-item glass-panel';
         div.innerHTML = `
             <img src="${prod.img || 'images/Logo.png'}" class="product-icon">
             <div class="product-info">
                 <h3 class="product-title">${prod.name}</h3>
-                <p class="product-status">${prod.duration} | ${prod.price}</p>
+                <p class="product-status">${tierCount} Pricing Tiers setup</p>
                 <div class="admin-list-actions">
                     <button onclick="editProduct(${prod.id})" class="cyber-btn small-btn neon-border-blue">Edit</button>
                     <button onclick="deleteProduct(${prod.id})" class="cyber-btn small-btn neon-border-red">Delete</button>
@@ -214,13 +299,29 @@ function renderAdminProducts() {
     });
 }
 
+// 🔴 ADMIN DYNAMIC TIERS LOGIC 🔴
+function appendAdminTierRow(dur = '', pri = '') {
+    const container = document.getElementById('adminTiersContainer');
+    const row = document.createElement('div');
+    row.className = 'tier-row';
+    row.innerHTML = `
+        <input type="text" class="cyber-input glass-panel admin-tier-dur" placeholder="Duration (e.g. 7 Days)" value="${dur}" required>
+        <input type="text" class="cyber-input glass-panel admin-tier-pri" placeholder="Price (e.g. $10)" value="${pri}" required>
+        <button type="button" class="remove-tier-btn" onclick="this.parentElement.remove()">&times;</button>
+    `;
+    container.appendChild(row);
+}
+
 function setupProductForm() {
+    // Add Tier Button
+    document.getElementById('addTierBtn').addEventListener('click', () => appendAdminTierRow());
+
+    // Submit Form
     const form = document.getElementById('productForm');
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         const file = document.getElementById('prodImage').files[0];
         
-        // If file exists, convert to Base64, otherwise save empty string (or keep old if editing)
         if (file) {
             getBase64(file, (base64Img) => saveProductData(base64Img));
         } else {
@@ -233,28 +334,30 @@ function setupProductForm() {
 
 function saveProductData(newImgData) {
     const editId = document.getElementById('prodEditId').value;
+    
+    // Extract dynamic tiers
+    const tierRows = document.querySelectorAll('#adminTiersContainer .tier-row');
+    const extractedTiers = [];
+    tierRows.forEach(row => {
+        const dur = row.querySelector('.admin-tier-dur').value;
+        const pri = row.querySelector('.admin-tier-pri').value;
+        extractedTiers.push({ duration: dur, price: pri });
+    });
+
     const prodData = {
         name: document.getElementById('prodName').value,
         desc: document.getElementById('prodDesc').value,
-        duration: document.getElementById('prodDuration').value,
-        price: document.getElementById('prodPrice').value
+        tiers: extractedTiers
     };
 
     if (editId) {
-        // Update Existing
         let existing = products.find(p => p.id == editId);
         existing.name = prodData.name;
         existing.desc = prodData.desc;
-        existing.duration = prodData.duration;
-        existing.price = prodData.price;
-        if (newImgData !== null) existing.img = newImgData; // Only update img if new one uploaded
+        existing.tiers = prodData.tiers;
+        if (newImgData !== null) existing.img = newImgData;
     } else {
-        // Create New
-        products.push({
-            id: Date.now(),
-            ...prodData,
-            img: newImgData || ''
-        });
+        products.push({ id: Date.now(), ...prodData, img: newImgData || '' });
     }
 
     saveProducts();
@@ -267,8 +370,12 @@ function editProduct(id) {
     document.getElementById('prodEditId').value = prod.id;
     document.getElementById('prodName').value = prod.name;
     document.getElementById('prodDesc').value = prod.desc;
-    document.getElementById('prodDuration').value = prod.duration;
-    document.getElementById('prodPrice').value = prod.price;
+    
+    // Clear and repopulate tiers
+    const tContainer = document.getElementById('adminTiersContainer');
+    tContainer.innerHTML = '';
+    const tiersToLoad = prod.tiers || [];
+    tiersToLoad.forEach(t => appendAdminTierRow(t.duration, t.price));
     
     document.getElementById('productFormTitle').textContent = "Edit Product";
     document.getElementById('prodSubmitBtn').textContent = "Update Product";
@@ -277,7 +384,7 @@ function editProduct(id) {
 }
 
 function deleteProduct(id) {
-    if (confirm("Are you sure you want to delete this product?")) {
+    if (confirm("Delete this product?")) {
         products = products.filter(p => p.id !== id);
         saveProducts();
         renderAdminProducts();
@@ -287,12 +394,14 @@ function deleteProduct(id) {
 function resetProductForm() {
     document.getElementById('productForm').reset();
     document.getElementById('prodEditId').value = '';
+    document.getElementById('adminTiersContainer').innerHTML = ''; // Clear tiers
+    appendAdminTierRow(); // Add one blank row by default
     document.getElementById('productFormTitle').textContent = "Add New Product";
     document.getElementById('prodSubmitBtn').textContent = "Save Product";
     document.getElementById('prodCancelBtn').classList.add('hidden');
 }
 
-// ================= ADMIN: MANAGE GIVEAWAYS =================
+// ================= ADMIN: GIVEAWAYS TAB =================
 function renderAdminGiveaways() {
     const list = document.getElementById('adminGiveawayList');
     list.innerHTML = '';
@@ -314,8 +423,7 @@ function renderAdminGiveaways() {
 }
 
 function setupGiveawayForm() {
-    const form = document.getElementById('giveawayForm');
-    form.addEventListener('submit', (e) => {
+    document.getElementById('giveawayForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const file = document.getElementById('giveImage').files[0];
         if (file) {
@@ -364,7 +472,7 @@ function editGiveaway(id) {
 }
 
 function deleteGiveaway(id) {
-    if (confirm("Are you sure you want to delete this giveaway post?")) {
+    if (confirm("Delete this giveaway post?")) {
         giveaways = giveaways.filter(g => g.id !== id);
         saveGiveaways();
         renderAdminGiveaways();
@@ -377,4 +485,9 @@ function resetGiveawayForm() {
     document.getElementById('giveawayFormTitle').textContent = "Create New Post";
     document.getElementById('giveSubmitBtn').textContent = "Publish Post";
     document.getElementById('giveCancelBtn').classList.add('hidden');
+}
+
+// Initial Admin Tiers Setup Trigger (so it shows one blank input by default)
+if(document.getElementById('adminTiersContainer') && document.getElementById('adminTiersContainer').innerHTML === '') {
+    appendAdminTierRow();
 }
