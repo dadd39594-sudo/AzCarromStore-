@@ -1,1 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberTools | Admin Secure Sector</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar glass-panel">
+        <div class="logo neon-text-blue">CYBER_TOOLS</div>
+        <div class="nav-links">
+            <a href="index.html">Store</a>
+            <a href="giveaway.html">Giveaway</a>
+            <a href="admin.html" class="active">Admin</a>
+        </div>
+    </nav>
 
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Login Section -->
+        <div id="adminLogin" class="admin-panel glass-panel neon-glow-red">
+            <h2 class="neon-text-red">SYSTEM OVERRIDE</h2>
+            <p>Enter administrator clearance code.</p>
+            <form onsubmit="verifyAdmin(event)" class="admin-form">
+                <input type="password" id="adminPassword" class="cyber-input glass-panel" placeholder="Passcode..." required>
+                <p id="adminError" class="error-msg hidden neon-text-red">Access Denied.</p>
+                <button type="submit" class="cyber-btn neon-border-red">Authenticate</button>
+            </form>
+        </div>
+
+        <!-- Hidden Dashboard Section -->
+        <div id="adminDashboard" class="admin-panel glass-panel hidden neon-glow-blue">
+            <h2 class="neon-text-blue">SECURE DASHBOARD</h2>
+            <p class="neon-text-green">Authentication successful. Welcome, Admin.</p>
+            
+            <div class="dashboard-stats">
+                <div class="stat-box glass-panel">
+                    <h3>Active Subscriptions</h3>
+                    <p class="neon-text-blue">1,402</p>
+                </div>
+                <div class="stat-box glass-panel">
+                    <h3>Revenue (24h)</h3>
+                    <p class="neon-text-green">$3,240</p>
+                </div>
+            </div>
+            
+            <button onclick="logoutAdmin()" class="cyber-btn neon-border-red" style="margin-top: 20px;">Log Out</button>
+        </div>
+    </main>
+</body>
+</html>
