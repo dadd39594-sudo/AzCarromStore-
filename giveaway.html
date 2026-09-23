@@ -9,7 +9,6 @@
     <script src="app.js" defer></script>
 </head>
 <body>
-    <!-- ================= TOP HEADER ================= -->
     <header class="top-header glass-panel">
         <div class="header-left">
             <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo">
@@ -20,22 +19,18 @@
         </div>
     </header>
 
-    <!-- ================= MAIN CONTENT ================= -->
     <main class="main-content">
         <h2 class="section-heading neon-text-green">Active Giveaways</h2>
-        
-        <!-- Giveaways will be injected here automatically by app.js (Telegram Style) -->
         <div id="giveawayList" class="giveaway-list"></div>
     </main>
 
-    <!-- ================= FLOATING SOCIAL MEDIA BAR ================= -->
+    <!-- ================= DYNAMIC FLOATING SOCIAL MEDIA BAR ================= -->
     <div class="social-floating">
-        <a href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo4.png" alt="YouTube"></a>
-        <a href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo5.png" alt="WhatsApp"></a>
-        <a href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo6.png" alt="Telegram"></a>
+        <a id="socialYT" href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo4.png" alt="YouTube"></a>
+        <a id="socialWA" href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo5.png" alt="WhatsApp"></a>
+        <a id="socialTG" href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo6.png" alt="Telegram"></a>
     </div>
 
-    <!-- ================= BOTTOM NAVIGATION ================= -->
     <nav class="bottom-nav glass-panel">
         <a href="index.html" class="nav-item">
             <span class="nav-icon">🏠</span>
