@@ -2,38 +2,61 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CyberTools | Giveaways</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AZ Carrom Store | Giveaway</title>
+    <link rel="icon" href="images/Logo.png">
     <link rel="stylesheet" href="style.css">
     <script src="app.js" defer></script>
 </head>
 <body>
-    <!-- Navigation Bar -->
-    <nav class="navbar glass-panel">
-        <div class="logo neon-text-blue">CYBER_TOOLS</div>
-        <div class="nav-links">
-            <a href="index.html">Store</a>
-            <a href="giveaway.html" class="active">Giveaway</a>
-            <a href="admin.html">Admin</a>
+    <!-- Top Header -->
+    <header class="top-header glass-panel">
+        <div class="header-left">
+            <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo">
+            <h1 class="store-title">AZ Carrom Store</h1>
+            <svg class="verified-tick" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z" fill="#00f3ff"/>
+            </svg>
         </div>
-    </nav>
+    </header>
 
     <!-- Main Content -->
-    <main class="container">
-        <h1 class="page-title neon-text-green">ACTIVE GIVEAWAYS</h1>
+    <main class="main-content">
+        <h2 class="section-heading neon-text-green">Active Giveaways</h2>
         
-        <div class="giveaway-box glass-panel neon-glow-green">
-            <h2 class="neon-text-green">7-Day Premium Access Pass</h2>
-            <p>We are giving away 50 premium keys for ESP Vision Hack to our community!</p>
-            
-            <div class="giveaway-steps">
-                <p>1. Join our Discord Server</p>
-                <p>2. Drop your Wallet/ID in #giveaways</p>
-                <p>3. Wait for the automated draw</p>
-            </div>
-
-            <button class="cyber-btn neon-border-blue" style="margin-top: 20px;">Join Discord</button>
+        <div class="giveaway-card glass-panel neon-glow-green">
+            <h3 class="neon-text-green">Weekly VIP Access</h3>
+            <p class="giveaway-desc">Win a free 7-Day premium script for AZ Carrom! 5 lucky winners drawn every Sunday.</p>
+            <ul class="giveaway-steps">
+                <li>1. Subscribe to our YouTube Channel</li>
+                <li>2. Join the Telegram Group</li>
+                <li>3. Send your ID in the WhatsApp Group</li>
+            </ul>
+            <button class="cyber-btn neon-border-blue giveaway-btn">Join Telegram Now</button>
         </div>
     </main>
+
+    <!-- Floating Social Media Bar -->
+    <div class="social-floating">
+        <a href="#" class="social-icon glass-panel"><img src="images/Logo4.png" alt="YouTube"></a>
+        <a href="#" class="social-icon glass-panel"><img src="images/Logo5.png" alt="WhatsApp"></a>
+        <a href="#" class="social-icon glass-panel"><img src="images/Logo6.png" alt="Telegram"></a>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav glass-panel">
+        <a href="index.html" class="nav-item">
+            <span class="nav-icon">🏠</span>
+            <span class="nav-text">Home</span>
+        </a>
+        <a href="giveaway.html" class="nav-item active">
+            <span class="nav-icon">🎁</span>
+            <span class="nav-text">Giveaway</span>
+        </a>
+        <a href="admin.html" class="nav-item">
+            <span class="nav-icon">⚙️</span>
+            <span class="nav-text">Admin</span>
+        </a>
+    </nav>
 </body>
 </html>
