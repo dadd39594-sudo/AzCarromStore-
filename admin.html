@@ -2,53 +2,79 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CyberTools | Admin Secure Sector</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AZ Carrom Store | Admin</title>
+    <link rel="icon" href="images/Logo.png">
     <link rel="stylesheet" href="style.css">
     <script src="app.js" defer></script>
 </head>
 <body>
-    <!-- Navigation Bar -->
-    <nav class="navbar glass-panel">
-        <div class="logo neon-text-blue">CYBER_TOOLS</div>
-        <div class="nav-links">
-            <a href="index.html">Store</a>
-            <a href="giveaway.html">Giveaway</a>
-            <a href="admin.html" class="active">Admin</a>
+    <!-- Top Header -->
+    <header class="top-header glass-panel">
+        <div class="header-left">
+            <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo">
+            <h1 class="store-title">AZ Carrom Store</h1>
+            <svg class="verified-tick" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z" fill="#00f3ff"/>
+            </svg>
         </div>
-    </nav>
+    </header>
 
     <!-- Main Content -->
-    <main class="container">
-        <!-- Login Section -->
-        <div id="adminLogin" class="admin-panel glass-panel neon-glow-red">
-            <h2 class="neon-text-red">SYSTEM OVERRIDE</h2>
-            <p>Enter administrator clearance code.</p>
-            <form onsubmit="verifyAdmin(event)" class="admin-form">
-                <input type="password" id="adminPassword" class="cyber-input glass-panel" placeholder="Passcode..." required>
-                <p id="adminError" class="error-msg hidden neon-text-red">Access Denied.</p>
-                <button type="submit" class="cyber-btn neon-border-red">Authenticate</button>
+    <main class="main-content">
+        <!-- 1. Login Section -->
+        <div id="adminLogin" class="admin-auth glass-panel neon-glow-red">
+            <h2 class="neon-text-red">ADMIN SECURE LOGIN</h2>
+            <form id="adminForm">
+                <input type="password" id="adminPass" class="cyber-input glass-panel" placeholder="Enter System Password..." required>
+                <p id="loginError" class="error-msg hidden neon-text-red">Unauthorized Access Attempt.</p>
+                <button type="submit" class="cyber-btn neon-border-red">Access Dashboard</button>
             </form>
         </div>
 
-        <!-- Hidden Dashboard Section -->
-        <div id="adminDashboard" class="admin-panel glass-panel hidden neon-glow-blue">
-            <h2 class="neon-text-blue">SECURE DASHBOARD</h2>
-            <p class="neon-text-green">Authentication successful. Welcome, Admin.</p>
-            
-            <div class="dashboard-stats">
-                <div class="stat-box glass-panel">
-                    <h3>Active Subscriptions</h3>
-                    <p class="neon-text-blue">1,402</p>
-                </div>
-                <div class="stat-box glass-panel">
-                    <h3>Revenue (24h)</h3>
-                    <p class="neon-text-green">$3,240</p>
-                </div>
+        <!-- 2. Dashboard Section (Hidden Default) -->
+        <div id="adminDashboard" class="admin-dashboard hidden">
+            <div class="dashboard-header">
+                <h2 class="neon-text-blue">Product Management</h2>
+                <button id="openAddFormBtn" class="cyber-btn neon-border-green small-btn">+ Add New</button>
             </div>
             
-            <button onclick="logoutAdmin()" class="cyber-btn neon-border-red" style="margin-top: 20px;">Log Out</button>
+            <div id="adminProductList" class="product-list admin-list">
+                <!-- Products injected dynamically -->
+            </div>
         </div>
     </main>
+
+    <!-- Add New Product Modal (Hidden) -->
+    <div id="addProductModal" class="modal hidden">
+        <div class="modal-content glass-panel neon-glow-green">
+            <button id="closeAddForm" class="close-btn">&times;</button>
+            <h2 class="neon-text-green">Add New Script</h2>
+            <form id="newProductForm" class="add-form">
+                <input type="text" id="newImg" class="cyber-input glass-panel" placeholder="Image Path (e.g. images/Logo2.png)" required>
+                <input type="text" id="newName" class="cyber-input glass-panel" placeholder="Product Name" required>
+                <input type="text" id="newDesc" class="cyber-input glass-panel" placeholder="Short Details/Status" required>
+                <input type="text" id="newDuration" class="cyber-input glass-panel" placeholder="Duration (e.g. 7 Days)" required>
+                <input type="text" id="newPrice" class="cyber-input glass-panel" placeholder="Price (e.g. $10)" required>
+                <button type="submit" class="cyber-btn neon-border-green">Save Product</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="bottom-nav glass-panel">
+        <a href="index.html" class="nav-item">
+            <span class="nav-icon">🏠</span>
+            <span class="nav-text">Home</span>
+        </a>
+        <a href="giveaway.html" class="nav-item">
+            <span class="nav-icon">🎁</span>
+            <span class="nav-text">Giveaway</span>
+        </a>
+        <a href="admin.html" class="nav-item active">
+            <span class="nav-icon">⚙️</span>
+            <span class="nav-text">Admin</span>
+        </a>
+    </nav>
 </body>
 </html>
