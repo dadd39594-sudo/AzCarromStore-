@@ -33,11 +33,12 @@
             <button id="logoutBtn" class="cyber-btn neon-border-red small-btn" style="float: right; margin-bottom:15px;">Log Out</button>
             <div style="clear: both;"></div>
 
-            <!-- TOGGLE TABS (NOW 3 TABS) -->
+            <!-- 🔴 NEW: TOGGLE TABS (NOW 4 TABS TO INCLUDE SOCIALS) 🔴 -->
             <div class="admin-tabs glass-panel">
                 <button id="tabProducts" class="tab-btn active neon-text-blue">Products</button>
                 <button id="tabGiveaways" class="tab-btn neon-text-green">Giveaways</button>
-                <button id="tabSettings" class="tab-btn neon-text-red">Settings</button>
+                <button id="tabSettings" class="tab-btn neon-text-red">Checkout Settings</button>
+                <button id="tabSocials" class="tab-btn neon-text-blue">Social Links</button>
             </div>
 
             <!-- ================= 1. MANAGE PRODUCTS TAB ================= -->
@@ -53,7 +54,7 @@
                         <input type="text" id="prodName" class="cyber-input glass-panel" placeholder="Product Name (e.g. AZ VIP Script)" required>
                         <textarea id="prodDesc" class="cyber-input glass-panel" rows="3" placeholder="Full Detailed Description..." required></textarea>
                         
-                        <!-- 🔴 DYNAMIC PRICING TIERS ADMIN UI 🔴 -->
+                        <!-- DYNAMIC PRICING TIERS ADMIN UI -->
                         <div class="tiers-admin-wrapper">
                             <h4 class="neon-text-blue">Pricing Tiers:</h4>
                             <div id="adminTiersContainer"></div>
@@ -88,11 +89,11 @@
                 <div id="adminGiveawayList" class="giveaway-list"></div>
             </div>
 
-            <!-- ================= 3. GLOBAL STORE SETTINGS TAB ================= -->
+            <!-- ================= 3. CHECKOUT SETTINGS TAB ================= -->
             <div id="sectionSettings" class="admin-section hidden">
                 <div class="add-box glass-panel neon-glow-red">
-                    <h3 class="neon-text-red">Global Store Settings</h3>
-                    <p style="margin-bottom: 15px; font-size:0.9rem; color:var(--text-muted);">These links will automatically update the social icons and checkout buttons across the whole website.</p>
+                    <h3 class="neon-text-red">Checkout Routing Settings</h3>
+                    <p style="margin-bottom: 15px; font-size:0.9rem; color:var(--text-muted);">These links route the "Buy via WhatsApp/Telegram" buttons.</p>
                     <form id="settingsForm" class="admin-form">
                         <label class="neon-text-green" style="display:block; text-align:left; margin-bottom:5px;">WhatsApp Number (Format: 919876543210)</label>
                         <input type="number" id="setWhatsapp" class="cyber-input glass-panel" placeholder="e.g. 919876543210" required>
@@ -100,13 +101,32 @@
                         <label class="neon-text-blue" style="display:block; text-align:left; margin-bottom:5px;">Telegram Username/Link</label>
                         <input type="text" id="setTelegram" class="cyber-input glass-panel" placeholder="e.g. https://t.me/AZCarromAdmin" required>
                         
-                        <label class="neon-text-red" style="display:block; text-align:left; margin-bottom:5px;">YouTube Channel Link</label>
-                        <input type="url" id="setYoutube" class="cyber-input glass-panel" placeholder="e.g. https://youtube.com/..." required>
-                        
-                        <button type="submit" class="cyber-btn neon-border-red">Save Settings</button>
+                        <button type="submit" class="cyber-btn neon-border-red">Save Checkout Settings</button>
                         <p id="settingsSuccess" class="neon-text-green hidden" style="margin-top: 10px;">Settings Saved Successfully!</p>
                     </form>
                 </div>
+            </div>
+
+            <!-- ================= 4. FLOATING SOCIAL LINKS TAB (NEW) ================= -->
+            <div id="sectionSocials" class="admin-section hidden">
+                <div class="add-box glass-panel neon-glow-blue">
+                    <h3 id="socialFormTitle" class="neon-text-blue">Add New Social Link</h3>
+                    <p style="margin-bottom: 15px; font-size:0.9rem; color:var(--text-muted);">Manage the floating icons on the right side of the screen.</p>
+                    <form id="socialForm" class="admin-form">
+                        <input type="hidden" id="socEditId" value="">
+                        
+                        <label style="display:block; text-align:left; margin-bottom:5px;">Upload Icon (Small Square Image):</label>
+                        <input type="file" id="socImage" class="cyber-input glass-panel" accept="image/*">
+                        
+                        <label style="display:block; text-align:left; margin-bottom:5px;">Destination URL:</label>
+                        <input type="url" id="socUrl" class="cyber-input glass-panel" placeholder="e.g. https://youtube.com/..." required>
+                        
+                        <button type="submit" id="socSubmitBtn" class="cyber-btn neon-border-blue">Save Social Link</button>
+                        <button type="button" id="socCancelBtn" class="cyber-btn neon-border-red hidden" style="margin-top: 10px;">Cancel Edit</button>
+                    </form>
+                </div>
+                <h3 class="neon-text-blue" style="margin: 20px 0 10px;">Current Social Links</h3>
+                <div id="adminSocialList" class="product-list"></div> <!-- Reusing product-list class for row layout -->
             </div>
 
         </div>
