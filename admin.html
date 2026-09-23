@@ -9,7 +9,6 @@
     <script src="app.js" defer></script>
 </head>
 <body>
-    <!-- ================= TOP HEADER ================= -->
     <header class="top-header glass-panel">
         <div class="header-left">
             <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo">
@@ -28,19 +27,20 @@
             </form>
         </div>
 
-        <!-- ================= DASHBOARD SECTION (Hidden until login) ================= -->
+        <!-- ================= DASHBOARD SECTION ================= -->
         <div id="adminDashboard" class="admin-dashboard hidden">
             
             <button id="logoutBtn" class="cyber-btn neon-border-red small-btn" style="float: right; margin-bottom:15px;">Log Out</button>
             <div style="clear: both;"></div>
 
-            <!-- TOGGLE TABS -->
+            <!-- TOGGLE TABS (NOW 3 TABS) -->
             <div class="admin-tabs glass-panel">
-                <button id="tabProducts" class="tab-btn active neon-text-blue">Manage Products</button>
-                <button id="tabGiveaways" class="tab-btn neon-text-green">Manage Giveaways</button>
+                <button id="tabProducts" class="tab-btn active neon-text-blue">Products</button>
+                <button id="tabGiveaways" class="tab-btn neon-text-green">Giveaways</button>
+                <button id="tabSettings" class="tab-btn neon-text-red">Settings</button>
             </div>
 
-            <!-- ================= MANAGE PRODUCTS TAB ================= -->
+            <!-- ================= 1. MANAGE PRODUCTS TAB ================= -->
             <div id="sectionProducts" class="admin-section">
                 <div class="add-box glass-panel neon-glow-blue">
                     <h3 id="productFormTitle" class="neon-text-blue">Add New Product</h3>
@@ -53,30 +53,29 @@
                         <input type="text" id="prodName" class="cyber-input glass-panel" placeholder="Product Name (e.g. AZ VIP Script)" required>
                         <textarea id="prodDesc" class="cyber-input glass-panel" rows="3" placeholder="Full Detailed Description..." required></textarea>
                         
-                        <div class="flex-inputs">
-                            <input type="text" id="prodDuration" class="cyber-input glass-panel" placeholder="Duration (e.g. 7 Days)" required>
-                            <input type="text" id="prodPrice" class="cyber-input glass-panel" placeholder="Price (e.g. $10)" required>
+                        <!-- 🔴 DYNAMIC PRICING TIERS ADMIN UI 🔴 -->
+                        <div class="tiers-admin-wrapper">
+                            <h4 class="neon-text-blue">Pricing Tiers:</h4>
+                            <div id="adminTiersContainer"></div>
+                            <button type="button" id="addTierBtn" class="cyber-btn small-btn neon-border-blue" style="margin-bottom: 15px;">+ Add Pricing Tier</button>
                         </div>
                         
                         <button type="submit" id="prodSubmitBtn" class="cyber-btn neon-border-blue">Save Product</button>
                         <button type="button" id="prodCancelBtn" class="cyber-btn neon-border-red hidden" style="margin-top: 10px;">Cancel Edit</button>
                     </form>
                 </div>
-
                 <h3 class="neon-text-blue" style="margin: 20px 0 10px;">Current Products</h3>
                 <div id="adminProductList" class="product-list"></div>
             </div>
 
-            <!-- ================= MANAGE GIVEAWAYS TAB ================= -->
+            <!-- ================= 2. MANAGE GIVEAWAYS TAB ================= -->
             <div id="sectionGiveaways" class="admin-section hidden">
                 <div class="add-box glass-panel neon-glow-green">
                     <h3 id="giveawayFormTitle" class="neon-text-green">Create New Post</h3>
                     <form id="giveawayForm" class="admin-form">
                         <input type="hidden" id="giveEditId" value="">
-                        
                         <label>Post Thumbnail/Image:</label>
                         <input type="file" id="giveImage" class="cyber-input glass-panel" accept="image/*">
-                        
                         <input type="text" id="giveTitle" class="cyber-input glass-panel" placeholder="Post Title (e.g. 10 FREE KEYS!)" required>
                         <textarea id="giveDesc" class="cyber-input glass-panel" rows="4" placeholder="Type your giveaway details..." required></textarea>
                         <input type="url" id="giveLink" class="cyber-input glass-panel" placeholder="Action Link (e.g. https://t.me/...)" required>
@@ -85,15 +84,35 @@
                         <button type="button" id="giveCancelBtn" class="cyber-btn neon-border-red hidden" style="margin-top: 10px;">Cancel Edit</button>
                     </form>
                 </div>
-
                 <h3 class="neon-text-green" style="margin: 20px 0 10px;">Current Giveaways</h3>
                 <div id="adminGiveawayList" class="giveaway-list"></div>
+            </div>
+
+            <!-- ================= 3. GLOBAL STORE SETTINGS TAB ================= -->
+            <div id="sectionSettings" class="admin-section hidden">
+                <div class="add-box glass-panel neon-glow-red">
+                    <h3 class="neon-text-red">Global Store Settings</h3>
+                    <p style="margin-bottom: 15px; font-size:0.9rem; color:var(--text-muted);">These links will automatically update the social icons and checkout buttons across the whole website.</p>
+                    <form id="settingsForm" class="admin-form">
+                        <label class="neon-text-green" style="display:block; text-align:left; margin-bottom:5px;">WhatsApp Number (Format: 919876543210)</label>
+                        <input type="number" id="setWhatsapp" class="cyber-input glass-panel" placeholder="e.g. 919876543210" required>
+                        
+                        <label class="neon-text-blue" style="display:block; text-align:left; margin-bottom:5px;">Telegram Username/Link</label>
+                        <input type="text" id="setTelegram" class="cyber-input glass-panel" placeholder="e.g. https://t.me/AZCarromAdmin" required>
+                        
+                        <label class="neon-text-red" style="display:block; text-align:left; margin-bottom:5px;">YouTube Channel Link</label>
+                        <input type="url" id="setYoutube" class="cyber-input glass-panel" placeholder="e.g. https://youtube.com/..." required>
+                        
+                        <button type="submit" class="cyber-btn neon-border-red">Save Settings</button>
+                        <p id="settingsSuccess" class="neon-text-green hidden" style="margin-top: 10px;">Settings Saved Successfully!</p>
+                    </form>
+                </div>
             </div>
 
         </div>
     </main>
 
-    <!-- ================= BOTTOM NAVIGATION ================= -->
+    <!-- Bottom Nav -->
     <nav class="bottom-nav glass-panel">
         <a href="index.html" class="nav-item">
             <span class="nav-icon">🏠</span>
