@@ -24,44 +24,40 @@
 
     <!-- ================= MAIN CONTENT ================= -->
     <main class="main-content">
-        <h2 class="section-heading neon-text-blue">Available Scripts</h2>
+        <!-- 🔴 TEXT UPDATE FIXED HERE 🔴 -->
+        <h2 class="section-heading neon-text-blue">Available Products</h2>
         
         <!-- Products will be injected here automatically by app.js -->
         <div id="productList" class="product-list"></div>
     </main>
 
-    <!-- ================= FLOATING SOCIAL MEDIA BAR ================= -->
+    <!-- ================= DYNAMIC FLOATING SOCIAL MEDIA BAR ================= -->
+    <!-- Links are now automatically injected via app.js using Global Store Settings -->
     <div class="social-floating">
-        <!-- 🔴 REPLACE THE '#' WITH YOUR YOUTUBE LINK 🔴 -->
-        <a href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo4.png" alt="YouTube"></a>
-        
-        <!-- 🔴 REPLACE THE '#' WITH YOUR WHATSAPP GROUP LINK 🔴 -->
-        <a href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo5.png" alt="WhatsApp"></a>
-        
-        <!-- 🔴 REPLACE THE '#' WITH YOUR TELEGRAM GROUP LINK 🔴 -->
-        <a href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo6.png" alt="Telegram"></a>
+        <a id="socialYT" href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo4.png" alt="YouTube"></a>
+        <a id="socialWA" href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo5.png" alt="WhatsApp"></a>
+        <a id="socialTG" href="#" class="social-icon glass-panel" target="_blank"><img src="images/Logo6.png" alt="Telegram"></a>
     </div>
 
-    <!-- ================= PRODUCT MODAL (HIDDEN BY DEFAULT) ================= -->
+    <!-- ================= PRODUCT MODAL ================= -->
     <div id="productModal" class="modal hidden">
         <div class="modal-content glass-panel neon-glow-blue">
             <button id="closeModal" class="close-btn">&times;</button>
             <img id="modalImg" src="" alt="Product" class="modal-product-img">
             <h2 id="modalTitle" class="neon-text-blue">Product Name</h2>
             <div id="modalDesc" class="modal-desc">Full detailed description will appear here...</div>
-            <div class="modal-meta">
-                <span id="modalDuration" class="neon-text-red">Duration</span>
-                <span id="modalPrice" class="neon-text-green">Price</span>
+            
+            <!-- 🔴 DYNAMIC PRICING TIERS CONTAINER 🔴 -->
+            <h4 class="neon-text-red" style="text-align: left; margin-bottom: 10px;">Select Duration:</h4>
+            <div id="modalTiersContainer" class="pricing-tiers-list">
+                <!-- Selectable tiers injected via JS -->
             </div>
             
             <!-- ================= MODAL CHECKOUT BUTTONS ================= -->
-            <div class="modal-buttons">
-                <!-- Telegram Buy Button -->
+            <div class="modal-buttons" style="margin-top: 15px;">
                 <button id="btnBuyTelegram" class="cyber-btn neon-border-blue flex-btn">
                     <span>✈️</span> Buy via Telegram
                 </button>
-                
-                <!-- WhatsApp Buy Button -->
                 <button id="btnBuyWhatsApp" class="cyber-btn neon-border-green flex-btn">
                     <span>💬</span> Buy via WhatsApp
                 </button>
