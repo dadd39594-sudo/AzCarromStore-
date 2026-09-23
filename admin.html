@@ -9,20 +9,16 @@
     <script src="app.js" defer></script>
 </head>
 <body>
-    <!-- Top Header -->
+    <!-- ================= TOP HEADER ================= -->
     <header class="top-header glass-panel">
         <div class="header-left">
             <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo">
-            <h1 class="store-title">AZ Carrom Store</h1>
-            <svg class="verified-tick" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z" fill="#00f3ff"/>
-            </svg>
+            <h1 class="store-title">Admin Dashboard</h1>
         </div>
     </header>
 
-    <!-- Main Content -->
     <main class="main-content">
-        <!-- 1. Login Section -->
+        <!-- ================= LOGIN SECTION ================= -->
         <div id="adminLogin" class="admin-auth glass-panel neon-glow-red">
             <h2 class="neon-text-red">ADMIN SECURE LOGIN</h2>
             <form id="adminForm">
@@ -32,36 +28,72 @@
             </form>
         </div>
 
-        <!-- 2. Dashboard Section (Hidden Default) -->
+        <!-- ================= DASHBOARD SECTION (Hidden until login) ================= -->
         <div id="adminDashboard" class="admin-dashboard hidden">
-            <div class="dashboard-header">
-                <h2 class="neon-text-blue">Product Management</h2>
-                <button id="openAddFormBtn" class="cyber-btn neon-border-green small-btn">+ Add New</button>
-            </div>
             
-            <div id="adminProductList" class="product-list admin-list">
-                <!-- Products injected dynamically -->
+            <button id="logoutBtn" class="cyber-btn neon-border-red small-btn" style="float: right; margin-bottom:15px;">Log Out</button>
+            <div style="clear: both;"></div>
+
+            <!-- TOGGLE TABS -->
+            <div class="admin-tabs glass-panel">
+                <button id="tabProducts" class="tab-btn active neon-text-blue">Manage Products</button>
+                <button id="tabGiveaways" class="tab-btn neon-text-green">Manage Giveaways</button>
             </div>
+
+            <!-- ================= MANAGE PRODUCTS TAB ================= -->
+            <div id="sectionProducts" class="admin-section">
+                <div class="add-box glass-panel neon-glow-blue">
+                    <h3 id="productFormTitle" class="neon-text-blue">Add New Product</h3>
+                    <form id="productForm" class="admin-form">
+                        <input type="hidden" id="prodEditId" value="">
+                        
+                        <label>Product Image (Small Size):</label>
+                        <input type="file" id="prodImage" class="cyber-input glass-panel" accept="image/*">
+                        
+                        <input type="text" id="prodName" class="cyber-input glass-panel" placeholder="Product Name (e.g. AZ VIP Script)" required>
+                        <textarea id="prodDesc" class="cyber-input glass-panel" rows="3" placeholder="Full Detailed Description..." required></textarea>
+                        
+                        <div class="flex-inputs">
+                            <input type="text" id="prodDuration" class="cyber-input glass-panel" placeholder="Duration (e.g. 7 Days)" required>
+                            <input type="text" id="prodPrice" class="cyber-input glass-panel" placeholder="Price (e.g. $10)" required>
+                        </div>
+                        
+                        <button type="submit" id="prodSubmitBtn" class="cyber-btn neon-border-blue">Save Product</button>
+                        <button type="button" id="prodCancelBtn" class="cyber-btn neon-border-red hidden" style="margin-top: 10px;">Cancel Edit</button>
+                    </form>
+                </div>
+
+                <h3 class="neon-text-blue" style="margin: 20px 0 10px;">Current Products</h3>
+                <div id="adminProductList" class="product-list"></div>
+            </div>
+
+            <!-- ================= MANAGE GIVEAWAYS TAB ================= -->
+            <div id="sectionGiveaways" class="admin-section hidden">
+                <div class="add-box glass-panel neon-glow-green">
+                    <h3 id="giveawayFormTitle" class="neon-text-green">Create New Post</h3>
+                    <form id="giveawayForm" class="admin-form">
+                        <input type="hidden" id="giveEditId" value="">
+                        
+                        <label>Post Thumbnail/Image:</label>
+                        <input type="file" id="giveImage" class="cyber-input glass-panel" accept="image/*">
+                        
+                        <input type="text" id="giveTitle" class="cyber-input glass-panel" placeholder="Post Title (e.g. 10 FREE KEYS!)" required>
+                        <textarea id="giveDesc" class="cyber-input glass-panel" rows="4" placeholder="Type your giveaway details..." required></textarea>
+                        <input type="url" id="giveLink" class="cyber-input glass-panel" placeholder="Action Link (e.g. https://t.me/...)" required>
+                        
+                        <button type="submit" id="giveSubmitBtn" class="cyber-btn neon-border-green">Publish Post</button>
+                        <button type="button" id="giveCancelBtn" class="cyber-btn neon-border-red hidden" style="margin-top: 10px;">Cancel Edit</button>
+                    </form>
+                </div>
+
+                <h3 class="neon-text-green" style="margin: 20px 0 10px;">Current Giveaways</h3>
+                <div id="adminGiveawayList" class="giveaway-list"></div>
+            </div>
+
         </div>
     </main>
 
-    <!-- Add New Product Modal (Hidden) -->
-    <div id="addProductModal" class="modal hidden">
-        <div class="modal-content glass-panel neon-glow-green">
-            <button id="closeAddForm" class="close-btn">&times;</button>
-            <h2 class="neon-text-green">Add New Script</h2>
-            <form id="newProductForm" class="add-form">
-                <input type="text" id="newImg" class="cyber-input glass-panel" placeholder="Image Path (e.g. images/Logo2.png)" required>
-                <input type="text" id="newName" class="cyber-input glass-panel" placeholder="Product Name" required>
-                <input type="text" id="newDesc" class="cyber-input glass-panel" placeholder="Short Details/Status" required>
-                <input type="text" id="newDuration" class="cyber-input glass-panel" placeholder="Duration (e.g. 7 Days)" required>
-                <input type="text" id="newPrice" class="cyber-input glass-panel" placeholder="Price (e.g. $10)" required>
-                <button type="submit" class="cyber-btn neon-border-green">Save Product</button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Mobile Bottom Navigation -->
+    <!-- ================= BOTTOM NAVIGATION ================= -->
     <nav class="bottom-nav glass-panel">
         <a href="index.html" class="nav-item">
             <span class="nav-icon">🏠</span>
