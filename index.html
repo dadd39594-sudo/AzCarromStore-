@@ -1,1 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberTools | Auto-Play Software</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="app.js" defer></script>
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar glass-panel">
+        <div class="logo neon-text-blue">CYBER_TOOLS</div>
+        <div class="nav-links">
+            <a href="index.html" class="active">Store</a>
+            <a href="giveaway.html">Giveaway</a>
+            <a href="admin.html">Admin</a>
+        </div>
+    </nav>
 
+    <!-- Main Content -->
+    <main class="container">
+        <h1 class="page-title neon-text-red">PREMIUM AUTO-PLAY TOOLS</h1>
+        
+        <!-- WhatsApp Style Product List -->
+        <div class="product-list">
+            <!-- Product 1 -->
+            <div class="product-item glass-panel" onclick="openModal('AimBot Omega v2', '$49.99/mo', 'Ultimate precision tracking with humanized curve adjustments.')">
+                <div class="product-icon neon-border-blue">
+                    <span>🎯</span>
+                </div>
+                <div class="product-info">
+                    <h3 class="product-title">AimBot Omega v2</h3>
+                    <p class="product-desc">Undetected auto-aim & recoil control...</p>
+                </div>
+            </div>
+
+            <!-- Product 2 -->
+            <div class="product-item glass-panel" onclick="openModal('ESP Vision Hack', '$29.99/mo', 'See through walls with customizable skeletal wireframes.')">
+                <div class="product-icon neon-border-green">
+                    <span>👁️</span>
+                </div>
+                <div class="product-info">
+                    <h3 class="product-title">ESP Vision Hack</h3>
+                    <p class="product-desc">Advanced wall-hack & item radar...</p>
+                </div>
+            </div>
+
+            <!-- Product 3 -->
+            <div class="product-item glass-panel" onclick="openModal('Macro Scripts Pro', '$19.99/mo', 'Perfect timing auto-looting, movement, and burst fire macros.')">
+                <div class="product-icon neon-border-red">
+                    <span>⚡</span>
+                </div>
+                <div class="product-info">
+                    <h3 class="product-title">Macro Scripts Pro</h3>
+                    <p class="product-desc">Automated movement & action scripts...</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Hidden Glassmorphism Modal -->
+    <div id="pricingModal" class="modal hidden">
+        <div class="modal-content glass-panel neon-glow-blue">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle" class="neon-text-blue">Product Name</h2>
+            <p id="modalDesc" class="modal-desc">Product description goes here.</p>
+            <div class="price-tag neon-text-green" id="modalPrice">$0.00</div>
+            <button class="cyber-btn neon-border-green">Purchase Access</button>
+        </div>
+    </div>
+</body>
+</html>
