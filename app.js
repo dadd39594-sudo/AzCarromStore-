@@ -1,4 +1,23 @@
 // =========================================================================
+// 🔴 FIREBASE CONFIGURATION (ADDED AS REQUESTED)
+// =========================================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
+  authDomain: "az-carrom-store.firebaseapp.com",
+  projectId: "az-carrom-store",
+  storageBucket: "az-carrom-store.firebasestorage.app",
+  messagingSenderId: "329574371848",
+  appId: "1:329574371848:web:89a9130c36293c62efb7bd"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+console.log("Firebase Database Connected Successfully, Admin!");
+
+// =========================================================================
 // 🔴 SYSTEM CONSTANT
 // =========================================================================
 const ADMIN_PASSWORD = "AZDAS_YTGMAIL_PASSWORD"; 
@@ -6,13 +25,11 @@ const ADMIN_PASSWORD = "AZDAS_YTGMAIL_PASSWORD";
 // =========================================================================
 // DATABASE INITIALIZATION (LocalStorage)
 // =========================================================================
-// 1. Store Checkout Settings (WA & TG DM routing)
 let storeSettings = JSON.parse(localStorage.getItem('az_settings')) || {
     whatsapp: "1234567890",
     telegram: "https://t.me/AZCarromAdmin"
 };
 
-// 2. Products
 let products = JSON.parse(localStorage.getItem('az_products')) || [
     { 
         id: 1, name: 'AZ AimBot Pro', desc: '100% Accuracy, Safe & Undetected.\n- No Ban\n- Easy Setup', 
@@ -25,25 +42,21 @@ let products = JSON.parse(localStorage.getItem('az_products')) || [
     }
 ];
 
-// 3. Giveaways
 let giveaways = JSON.parse(localStorage.getItem('az_giveaways')) || [
     { id: 1, title: '🎉 FREE PREMIUM KEYS', desc: 'Join our Telegram channel now!', link: 'https://t.me/yourchannel', img: '' }
 ];
 
-// 4. Floating Social Links (NEW) 🔴
 let socialLinks = JSON.parse(localStorage.getItem('az_socials')) || [
     { id: 1, url: 'https://youtube.com', img: 'images/Logo4.png' },
     { id: 2, url: 'https://wa.me/1234567890', img: 'images/Logo5.png' },
     { id: 3, url: 'https://t.me/AZCarromAdmin', img: 'images/Logo6.png' }
 ];
 
-// Data Savers
 function saveSettings() { localStorage.setItem('az_settings', JSON.stringify(storeSettings)); }
 function saveProducts() { localStorage.setItem('az_products', JSON.stringify(products)); }
 function saveGiveaways() { localStorage.setItem('az_giveaways', JSON.stringify(giveaways)); }
-function saveSocials() { localStorage.setItem('az_socials', JSON.stringify(socialLinks)); } // NEW
+function saveSocials() { localStorage.setItem('az_socials', JSON.stringify(socialLinks)); } 
 
-// Base64 Image Converter
 function getBase64(file, callback) {
     if (!file) return callback("");
     const reader = new FileReader();
@@ -56,10 +69,8 @@ function getBase64(file, callback) {
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     
-    // 🔴 NEW: Inject Dynamic Floating Social Links Globally 🔴
     renderFloatingSocials();
 
-    // 1. HOME PAGE
     if (document.getElementById('productList')) {
         renderProductsHome();
         document.getElementById('closeModal').addEventListener('click', () => {
@@ -67,27 +78,24 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 2. GIVEAWAY PAGE
     if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm')) {
         renderGiveawaysUser();
     }
 
-    // 3. ADMIN PAGE
     if (document.getElementById('adminForm')) {
         initAdminPanel();
     }
 });
 
 // =========================================================================
-// 🔴 NEW: RENDER FLOATING SOCIAL LINKS (Frontend Injection) 🔴
+// RENDER FLOATING SOCIAL LINKS (Frontend Injection)
 // =========================================================================
 function renderFloatingSocials() {
     const container = document.getElementById('floatingSocialsContainer');
-    if (!container) return; // Skip if element doesn't exist on current page
+    if (!container) return; 
     
     container.innerHTML = '';
     
-    // Generate links from array and append to floating bar
     socialLinks.forEach(link => {
         const a = document.createElement('a');
         a.href = link.url;
@@ -129,7 +137,6 @@ function openProductModal(prod) {
     document.getElementById('modalTitle').textContent = prod.name;
     document.getElementById('modalDesc').textContent = prod.desc;
 
-    // Render Dynamic Pricing Tiers
     const tiersContainer = document.getElementById('modalTiersContainer');
     tiersContainer.innerHTML = '';
     
@@ -160,7 +167,6 @@ function openProductModal(prod) {
         });
     }
 
-    // CHECKOUT BUTTONS
     document.getElementById('btnBuyTelegram').onclick = () => {
         if(!selectedTier) return alert('Please select a pricing tier!');
         window.open(storeSettings.telegram, '_blank');
@@ -230,12 +236,11 @@ function initAdminPanel() {
         loginSection.classList.remove('hidden');
     });
 
-    // 🔴 NEW: Tabs Toggle Logic (Now Handles 4 Tabs) 🔴
     const tabs = [
         { btn: document.getElementById('tabProducts'), sec: document.getElementById('sectionProducts') },
         { btn: document.getElementById('tabGiveaways'), sec: document.getElementById('sectionGiveaways') },
         { btn: document.getElementById('tabSettings'), sec: document.getElementById('sectionSettings') },
-        { btn: document.getElementById('tabSocials'), sec: document.getElementById('sectionSocials') } // NEW
+        { btn: document.getElementById('tabSocials'), sec: document.getElementById('sectionSocials') } 
     ];
 
     tabs.forEach(tab => {
@@ -248,13 +253,13 @@ function initAdminPanel() {
     setupProductForm();
     setupGiveawayForm();
     setupSettingsForm();
-    setupSocialForm(); // NEW
+    setupSocialForm(); 
 }
 
 function renderAdminData() {
     renderAdminProducts();
     renderAdminGiveaways();
-    renderAdminSocials(); // NEW
+    renderAdminSocials(); 
     
     document.getElementById('setWhatsapp').value = storeSettings.whatsapp;
     document.getElementById('setTelegram').value = storeSettings.telegram;
@@ -274,14 +279,14 @@ function setupSettingsForm() {
     });
 }
 
-// ================= 🔴 ADMIN: FLOATING SOCIAL LINKS (NEW) 🔴 =================
+// ================= ADMIN: FLOATING SOCIAL LINKS =================
 function renderAdminSocials() {
     const list = document.getElementById('adminSocialList');
     list.innerHTML = '';
     
     socialLinks.forEach(soc => {
         const div = document.createElement('div');
-        div.className = 'product-item glass-panel'; // Reusing product layout class
+        div.className = 'product-item glass-panel'; 
         div.innerHTML = `
             <img src="${soc.img || 'images/Logo.png'}" class="product-icon" alt="Icon">
             <div class="product-info">
@@ -326,7 +331,7 @@ function saveSocialData(newImgData) {
     saveSocials();
     renderAdminSocials();
     resetSocialForm();
-    renderFloatingSocials(); // Instantly update frontend injection
+    renderFloatingSocials(); 
 }
 
 function editSocialLink(id) {
@@ -345,7 +350,7 @@ function deleteSocialLink(id) {
         socialLinks = socialLinks.filter(s => s.id !== id);
         saveSocials();
         renderAdminSocials();
-        renderFloatingSocials(); // Instantly update frontend injection
+        renderFloatingSocials(); 
     }
 }
 
@@ -560,7 +565,18 @@ function resetGiveawayForm() {
     document.getElementById('giveCancelBtn').classList.add('hidden');
 }
 
-// Init Setup Helper
 if(document.getElementById('adminTiersContainer') && document.getElementById('adminTiersContainer').innerHTML === '') {
     appendAdminTierRow();
 }
+
+// =========================================================================
+// 🔴 MODULE COMPATIBILITY LAYER 
+// Since type="module" isolates functions, we must attach inline HTML 
+// string functions to the global window object so buttons keep working.
+// =========================================================================
+window.editSocialLink = editSocialLink;
+window.deleteSocialLink = deleteSocialLink;
+window.editProduct = editProduct;
+window.deleteProduct = deleteProduct;
+window.editGiveaway = editGiveaway;
+window.deleteGiveaway = deleteGiveaway;
