@@ -58,7 +58,7 @@ function setup========================
 // =========================================================================
 const ADMIN_PASSWORD = "SettingsForm() {
     document.getElementById('settingsForm').addEventListener('submit', async (e) => {
-AZDAS_YTGMAIL_PASSWORD"; 
+"AZDAS_YTGMAIL_PASSWORD"; 
 
 // =========================================================================
 // GLOBAL DATA ARRAYS (Pop        e.preventDefault();
