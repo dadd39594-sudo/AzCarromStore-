@@ -3,10 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <!-- ================= FORCE NO-CACHE META TAGS ================= -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <!-- ============================================================ -->
+
     <title>AZ Carrom Store | Admin</title>
     <link rel="icon" href="images/Logo.png">
-    <link rel="stylesheet" href="style.css">
-    <script src="app.js" defer></script>
+    
+    <!-- ================= VERSIONED ASSET LINKS ================= -->
+    <link rel="stylesheet" href="style.css?v=3.0">
+    <script src="app.js?v=3.0" defer></script>
+    <!-- ========================================================= -->
 </head>
 <body>
     <header class="top-header glass-panel">
@@ -33,7 +43,7 @@
             <button id="logoutBtn" class="cyber-btn neon-border-red small-btn" style="float: right; margin-bottom:15px;">Log Out</button>
             <div style="clear: both;"></div>
 
-            <!-- 🔴 NEW: TOGGLE TABS (NOW 4 TABS TO INCLUDE SOCIALS) 🔴 -->
+            <!-- TOGGLE TABS -->
             <div class="admin-tabs glass-panel">
                 <button id="tabProducts" class="tab-btn active neon-text-blue">Products</button>
                 <button id="tabGiveaways" class="tab-btn neon-text-green">Giveaways</button>
@@ -107,7 +117,7 @@
                 </div>
             </div>
 
-            <!-- ================= 4. FLOATING SOCIAL LINKS TAB (NEW) ================= -->
+            <!-- ================= 4. FLOATING SOCIAL LINKS TAB ================= -->
             <div id="sectionSocials" class="admin-section hidden">
                 <div class="add-box glass-panel neon-glow-blue">
                     <h3 id="socialFormTitle" class="neon-text-blue">Add New Social Link</h3>
