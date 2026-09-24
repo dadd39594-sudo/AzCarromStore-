@@ -3,11 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <!-- ================= FORCE NO-CACHE META TAGS ================= -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <!-- ============================================================ -->
+
     <title>AZ Carrom Store | Home</title>
     <link rel="icon" href="images/Logo.png">
-    <link rel="stylesheet" href="style.css">
+    
+    <!-- ================= VERSIONED ASSET LINKS ================= -->
+    <link rel="stylesheet" href="style.css?v=3.0">
     <!-- Load JavaScript -->
-    <script src="app.js" defer></script>
+    <script src="app.js?v=3.0" defer></script>
+    <!-- ========================================================= -->
 </head>
 <body>
     <!-- ================= TOP HEADER ================= -->
@@ -31,7 +41,7 @@
     </main>
 
     <!-- ================= DYNAMIC FLOATING SOCIAL MEDIA BAR ================= -->
-    <!-- 🔴 NEW: The hardcoded links are removed. app.js will inject the array of links here 🔴 -->
+    <!-- The hardcoded links are removed. app.js will inject the array of links here -->
     <div id="floatingSocialsContainer" class="social-floating">
         <!-- Selectable dynamic social links injected via JS -->
     </div>
