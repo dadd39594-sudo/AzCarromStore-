@@ -59,8 +59,9 @@
                     <form id="productForm" class="admin-form">
                         <input type="hidden" id="prodEditId" value="">
                         
-                        <label>Product Image (Small Size):</label>
-                        <input type="file" id="prodImage" class="cyber-input glass-panel" accept="image/*">
+                        <!-- INSTANT URL IMAGE INPUT -->
+                        <label>Product Image URL (Small Size):</label>
+                        <input type="url" id="prodImageUrl" class="cyber-input glass-panel" placeholder="Paste Image URL here">
                         
                         <input type="text" id="prodName" class="cyber-input glass-panel" placeholder="Product Name (e.g. AZ VIP Script)" required>
                         <textarea id="prodDesc" class="cyber-input glass-panel" rows="3" placeholder="Full Detailed Description..." required></textarea>
@@ -86,8 +87,11 @@
                     <h3 id="giveawayFormTitle" class="neon-text-green">Create New Post</h3>
                     <form id="giveawayForm" class="admin-form">
                         <input type="hidden" id="giveEditId" value="">
-                        <label>Post Thumbnail/Image:</label>
-                        <input type="file" id="giveImage" class="cyber-input glass-panel" accept="image/*">
+                        
+                        <!-- INSTANT URL IMAGE INPUT -->
+                        <label>Post Thumbnail/Image URL:</label>
+                        <input type="url" id="giveImageUrl" class="cyber-input glass-panel" placeholder="Paste Image URL here">
+                        
                         <input type="text" id="giveTitle" class="cyber-input glass-panel" placeholder="Post Title (e.g. 10 FREE KEYS!)" required>
                         <textarea id="giveDesc" class="cyber-input glass-panel" rows="4" placeholder="Type your giveaway details..." required></textarea>
                         <input type="url" id="giveLink" class="cyber-input glass-panel" placeholder="Action Link (e.g. https://t.me/...)" required>
@@ -126,8 +130,9 @@
                     <form id="socialForm" class="admin-form">
                         <input type="hidden" id="socEditId" value="">
                         
-                        <label style="display:block; text-align:left; margin-bottom:5px;">Upload Icon (Small Square Image):</label>
-                        <input type="file" id="socImage" class="cyber-input glass-panel" accept="image/*">
+                        <!-- INSTANT URL IMAGE INPUT -->
+                        <label style="display:block; text-align:left; margin-bottom:5px;">Icon URL (Small Square Image):</label>
+                        <input type="url" id="socImageUrl" class="cyber-input glass-panel" placeholder="Paste Image URL here">
                         
                         <label style="display:block; text-align:left; margin-bottom:5px;">Destination URL:</label>
                         <input type="url" id="socUrl" class="cyber-input glass-panel" placeholder="e.g. https://youtube.com/..." required>
@@ -137,7 +142,7 @@
                     </form>
                 </div>
                 <h3 class="neon-text-blue" style="margin: 20px 0 10px;">Current Social Links</h3>
-                <div id="adminSocialList" class="product-list"></div> <!-- Reusing product-list class for row layout -->
+                <div id="adminSocialList" class="product-list"></div>
             </div>
 
         </div>
