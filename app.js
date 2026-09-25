@@ -70,14 +70,6 @@ async function loadDataFromFirestore() {
     }
 }
 
-// Convert image to Base64 String
-function getBase64(file, callback) {
-    if (!file) return callback("");
-    const reader = new FileReader();
-    reader.onload = () => callback(reader.result);
-    reader.readAsDataURL(file);
-}
-
 // =========================================================================
 // PAGE LOAD LOGIC (Executes on Every Page)
 // =========================================================================
@@ -329,35 +321,30 @@ function renderAdminSocials() {
 }
 
 function setupSocialForm() {
-    document.getElementById('socialForm').addEventListener('submit', (e) => {
+    document.getElementById('socialForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const file = document.getElementById('socImage').files[0];
-        
-        if (file) {
-            getBase64(file, async (base64Img) => await saveSocialData(base64Img));
-        } else {
-            saveSocialData(null);
-        }
+        const imgUrl = document.getElementById('socImageUrl').value;
+        await saveSocialData(imgUrl);
     });
 
     document.getElementById('socCancelBtn').addEventListener('click', resetSocialForm);
 }
 
-async function saveSocialData(newImgData) {
+async function saveSocialData(imgUrl) {
     const editId = document.getElementById('socEditId').value;
-    const socData = { url: document.getElementById('socUrl').value };
+    const socData = { 
+        url: document.getElementById('socUrl').value,
+        img: imgUrl || ''
+    };
 
     try {
         if (editId) {
             let existing = socialLinks.find(s => s.id === editId);
             existing.url = socData.url;
-            if (newImgData !== null) {
-                existing.img = newImgData;
-                socData.img = newImgData;
-            }
+            existing.img = socData.img;
+            
             await updateDoc(doc(db, "socials", editId), socData);
         } else {
-            socData.img = newImgData || '';
             const docRef = await addDoc(collection(db, "socials"), socData);
             socialLinks.push({ id: docRef.id, ...socData });
         }
@@ -374,6 +361,7 @@ function editSocialLink(id) {
     const soc = socialLinks.find(s => s.id === id);
     document.getElementById('socEditId').value = soc.id;
     document.getElementById('socUrl').value = soc.url;
+    document.getElementById('socImageUrl').value = soc.img || '';
     
     document.getElementById('socialFormTitle').textContent = "Edit Social Link";
     document.getElementById('socSubmitBtn').textContent = "Update Link";
@@ -442,20 +430,16 @@ function setupProductForm() {
     document.getElementById('addTierBtn').addEventListener('click', () => appendAdminTierRow());
     const form = document.getElementById('productForm');
     
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const file = document.getElementById('prodImage').files[0];
-        if (file) {
-            getBase64(file, async (base64Img) => await saveProductData(base64Img));
-        } else {
-            saveProductData(null);
-        }
+        const imgUrl = document.getElementById('prodImageUrl').value;
+        await saveProductData(imgUrl);
     });
     
     document.getElementById('prodCancelBtn').addEventListener('click', resetProductForm);
 }
 
-async function saveProductData(newImgData) {
+async function saveProductData(imgUrl) {
     const editId = document.getElementById('prodEditId').value;
     const tierRows = document.querySelectorAll('#adminTiersContainer .tier-row');
     const extractedTiers = [];
@@ -469,7 +453,8 @@ async function saveProductData(newImgData) {
     const prodData = {
         name: document.getElementById('prodName').value,
         desc: document.getElementById('prodDesc').value,
-        tiers: extractedTiers
+        tiers: extractedTiers,
+        img: imgUrl || ''
     };
 
     try {
@@ -478,13 +463,10 @@ async function saveProductData(newImgData) {
             existing.name = prodData.name;
             existing.desc = prodData.desc;
             existing.tiers = prodData.tiers;
-            if (newImgData !== null) {
-                existing.img = newImgData;
-                prodData.img = newImgData;
-            }
+            existing.img = prodData.img;
+            
             await updateDoc(doc(db, "products", editId), prodData);
         } else {
-            prodData.img = newImgData || '';
             const docRef = await addDoc(collection(db, "products"), prodData);
             products.push({ id: docRef.id, ...prodData });
         }
@@ -501,6 +483,7 @@ function editProduct(id) {
     document.getElementById('prodEditId').value = prod.id;
     document.getElementById('prodName').value = prod.name;
     document.getElementById('prodDesc').value = prod.desc;
+    document.getElementById('prodImageUrl').value = prod.img || '';
     
     const tContainer = document.getElementById('adminTiersContainer');
     tContainer.innerHTML = '';
@@ -559,24 +542,21 @@ function renderAdminGiveaways() {
 }
 
 function setupGiveawayForm() {
-    document.getElementById('giveawayForm').addEventListener('submit', (e) => {
+    document.getElementById('giveawayForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const file = document.getElementById('giveImage').files[0];
-        if (file) {
-            getBase64(file, async (base64Img) => await saveGiveawayData(base64Img));
-        } else {
-            saveGiveawayData(null);
-        }
+        const imgUrl = document.getElementById('giveImageUrl').value;
+        await saveGiveawayData(imgUrl);
     });
     document.getElementById('giveCancelBtn').addEventListener('click', resetGiveawayForm);
 }
 
-async function saveGiveawayData(newImgData) {
+async function saveGiveawayData(imgUrl) {
     const editId = document.getElementById('giveEditId').value;
     const giveData = {
         title: document.getElementById('giveTitle').value,
         desc: document.getElementById('giveDesc').value,
-        link: document.getElementById('giveLink').value
+        link: document.getElementById('giveLink').value,
+        img: imgUrl || ''
     };
 
     try {
@@ -585,13 +565,10 @@ async function saveGiveawayData(newImgData) {
             existing.title = giveData.title;
             existing.desc = giveData.desc;
             existing.link = giveData.link;
-            if (newImgData !== null) {
-                existing.img = newImgData;
-                giveData.img = newImgData;
-            }
+            existing.img = giveData.img;
+            
             await updateDoc(doc(db, "giveaways", editId), giveData);
         } else {
-            giveData.img = newImgData || '';
             const docRef = await addDoc(collection(db, "giveaways"), giveData);
             giveaways.push({ id: docRef.id, ...giveData });
         }
@@ -609,6 +586,7 @@ function editGiveaway(id) {
     document.getElementById('giveTitle').value = give.title;
     document.getElementById('giveDesc').value = give.desc;
     document.getElementById('giveLink').value = give.link;
+    document.getElementById('giveImageUrl').value = give.img || '';
     
     document.getElementById('giveawayFormTitle').textContent = "Edit Post";
     document.getElementById('giveSubmitBtn').textContent = "Update Post";
