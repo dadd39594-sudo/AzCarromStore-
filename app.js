@@ -2,7 +2,7 @@
 // 🔴 FIREBASE CONFIGURATION
 // =========================================================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
-import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, getDoc, setDoc, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, getDoc, setDoc, enableIndexedDbPersistence, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
@@ -43,64 +43,83 @@ let giveaways = [];
 let socialLinks = [];
 
 // =========================================================================
-// FIREBASE: FETCH DATA (READ)
+// FIREBASE: FETCH DATA (READ VIA REAL-TIME SNAPSHOTS)
 // =========================================================================
-async function loadDataFromFirestore() {
-    try {
-        // 1. Fetch Store Settings
-        const settingsSnap = await getDoc(doc(db, "settings", "global"));
-        if (settingsSnap.exists()) {
-            storeSettings = settingsSnap.data();
+function loadDataFromFirestore() {
+    // 1. Listen to Store Settings
+    onSnapshot(doc(db, "settings", "global"), (docSnap) => {
+        if (docSnap.exists()) {
+            storeSettings = docSnap.data();
         } else {
             // Create default if empty
-            await setDoc(doc(db, "settings", "global"), storeSettings); 
+            setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
         }
+        
+        // Update Admin UI immediately if inputs exist
+        if (document.getElementById('setWhatsapp')) {
+            document.getElementById('setWhatsapp').value = storeSettings.whatsapp || '';
+        }
+        if (document.getElementById('setTelegram')) {
+            document.getElementById('setTelegram').value = storeSettings.telegram || '';
+        }
+    }, (error) => console.error("Error fetching settings snapshot:", error));
 
-        // 2. Fetch Products
+    // 2. Listen to Products
+    onSnapshot(collection(db, "products"), (snapshot) => {
         products = [];
-        const prodSnap = await getDocs(collection(db, "products"));
-        prodSnap.forEach(document => {
+        snapshot.forEach(document => {
             products.push({ id: document.id, ...document.data() });
         });
+        
+        // Instantly render UI if containers exist on current page
+        if (document.getElementById('productList')) renderProductsHome();
+        if (document.getElementById('adminProductList')) renderAdminProducts();
+    }, (error) => console.error("Error fetching products snapshot:", error));
 
-        // 3. Fetch Giveaways
+    // 3. Listen to Giveaways
+    onSnapshot(collection(db, "giveaways"), (snapshot) => {
         giveaways = [];
-        const giveSnap = await getDocs(collection(db, "giveaways"));
-        giveSnap.forEach(document => {
+        snapshot.forEach(document => {
             giveaways.push({ id: document.id, ...document.data() });
         });
+        
+        // Instantly render UI if containers exist on current page
+        if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm')) {
+            renderGiveawaysUser();
+        }
+        if (document.getElementById('adminGiveawayList')) {
+            renderAdminGiveaways();
+        }
+    }, (error) => console.error("Error fetching giveaways snapshot:", error));
 
-        // 4. Fetch Social Links
+    // 4. Listen to Social Links
+    onSnapshot(collection(db, "socials"), (snapshot) => {
         socialLinks = [];
-        const socSnap = await getDocs(collection(db, "socials"));
-        socSnap.forEach(document => {
+        snapshot.forEach(document => {
             socialLinks.push({ id: document.id, ...document.data() });
         });
-
-    } catch (error) {
-        console.error("Error fetching data from Firestore:", error);
-    }
+        
+        // Instantly render UI
+        renderFloatingSocials();
+        if (document.getElementById('adminSocialList')) {
+            renderAdminSocials();
+        }
+    }, (error) => console.error("Error fetching socials snapshot:", error));
 }
 
 // =========================================================================
 // PAGE LOAD LOGIC (Executes on Every Page)
 // =========================================================================
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
     
-    // Fetch everything from Firebase BEFORE rendering the UI
-    await loadDataFromFirestore();
-    
-    renderFloatingSocials();
+    // Start Real-Time Listeners (Instantly loads cached data & syncs in background)
+    loadDataFromFirestore();
 
+    // Setup static DOM events
     if (document.getElementById('productList')) {
-        renderProductsHome();
         document.getElementById('closeModal').addEventListener('click', () => {
             document.getElementById('productModal').classList.add('hidden');
         });
-    }
-
-    if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm')) {
-        renderGiveawaysUser();
     }
 
     if (document.getElementById('adminForm')) {
@@ -278,6 +297,7 @@ function initAdminPanel() {
 }
 
 function renderAdminData() {
+    // Initial renders; will instantly be overwritten/populated by onSnapshot data
     renderAdminProducts();
     renderAdminGiveaways();
     renderAdminSocials(); 
@@ -401,7 +421,6 @@ function resetSocialForm() {
     document.getElementById('socSubmitBtn').textContent = "Save Social Link";
     document.getElementById('socCancelBtn').classList.add('hidden');
 }
-
 
 // ================= ADMIN: PRODUCTS TAB =================
 function renderAdminProducts() {
