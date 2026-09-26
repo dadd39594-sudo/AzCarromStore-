@@ -218,6 +218,17 @@ function openProductModal(prod) {
         window.open(`https://wa.me/${storeSettings.whatsapp}?text=${textMsg}`, '_blank');
     };
 
+    // 🔴 DYNAMIC DOWNLOAD/UPDATE BUTTON LOGIC 🔴
+    const btnDownloadUpdate = document.getElementById('btnDownloadUpdate');
+    if (btnDownloadUpdate) {
+        if (prod.updateLink && prod.updateLink.trim() !== '') {
+            btnDownloadUpdate.style.display = 'flex'; // Show button
+            btnDownloadUpdate.onclick = () => window.open(prod.updateLink, '_blank');
+        } else {
+            btnDownloadUpdate.style.display = 'none'; // Hide button if no link
+        }
+    }
+
     modal.classList.remove('hidden');
 }
 
@@ -422,6 +433,7 @@ function resetSocialForm() {
     document.getElementById('socCancelBtn').classList.add('hidden');
 }
 
+
 // ================= ADMIN: PRODUCTS TAB =================
 function renderAdminProducts() {
     const list = document.getElementById('adminProductList');
@@ -484,6 +496,7 @@ async function saveProductData(imgUrl) {
     const prodData = {
         name: document.getElementById('prodName').value,
         desc: document.getElementById('prodDesc').value,
+        updateLink: document.getElementById('productUpdateLink').value, // 🔴 READ NEW FIELD 🔴
         tiers: extractedTiers,
         img: imgUrl || ''
     };
@@ -493,6 +506,7 @@ async function saveProductData(imgUrl) {
             let existing = products.find(p => p.id === editId);
             existing.name = prodData.name;
             existing.desc = prodData.desc;
+            existing.updateLink = prodData.updateLink; // 🔴 UPDATE NEW FIELD 🔴
             existing.tiers = prodData.tiers;
             existing.img = prodData.img;
             
@@ -514,6 +528,7 @@ function editProduct(id) {
     document.getElementById('prodEditId').value = prod.id;
     document.getElementById('prodName').value = prod.name;
     document.getElementById('prodDesc').value = prod.desc;
+    document.getElementById('productUpdateLink').value = prod.updateLink || ''; // 🔴 POPULATE NEW FIELD 🔴
     document.getElementById('prodImageUrl').value = prod.img || '';
     
     const tContainer = document.getElementById('adminTiersContainer');
