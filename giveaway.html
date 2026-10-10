@@ -10,28 +10,36 @@
     <meta http-equiv="Expires" content="0">
     <!-- ============================================================ -->
 
-    <title>AZ Carrom Store | Giveaway</title>
+    <title>AZ Carrom Store | Home</title>
     <link rel="icon" href="images/Logo.png">
+    
+    <!-- ================= MONETAG PUSH NOTIFICATION ================= -->
+    <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
     <link rel="stylesheet" href="style.css?v=3.0">
-    <!-- Load JavaScript as Module -->
     <!-- ========================================================= -->
+<meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
 </head>
 <body>
+    <!-- ================= TOP HEADER ================= -->
     <header class="top-header glass-panel">
         <div class="header-left">
             <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo">
             <h1 class="store-title">AZ Carrom Store</h1>
+            <!-- CSS/SVG Verified Blue Tick -->
             <svg class="verified-tick" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z" fill="#00f3ff"/>
             </svg>
         </div>
     </header>
 
+    <!-- ================= MAIN CONTENT ================= -->
     <main class="main-content">
-        <h2 class="section-heading neon-text-green">Active Giveaways</h2>
-        <div id="giveawayList" class="giveaway-list"></div>
+        <h2 class="section-heading neon-text-blue">Available Products</h2>
+        
+        <!-- Products will be injected here automatically by app.js -->
+        <div id="productList" class="product-list"></div>
     </main>
 
     <!-- ================= DYNAMIC FLOATING SOCIAL MEDIA BAR ================= -->
@@ -39,34 +47,50 @@
         <!-- Selectable dynamic social links injected via JS -->
     </div>
 
-    <!-- ================= LEGAL FOOTER ================= -->
+    <!-- ================= PRODUCT MODAL ================= -->
+    <div id="productModal" class="modal hidden">
+        <div class="modal-content glass-panel neon-glow-blue">
+            <button id="closeModal" class="close-btn">&times;</button>
+            <img id="modalImg" src="" alt="Product" class="modal-product-img">
+            <h2 id="modalTitle" class="neon-text-blue">Product Name</h2>
+            <div id="modalDesc" class="modal-desc">Full detailed description will appear here...</div>
+            
+            <!-- DYNAMIC PRICING TIERS CONTAINER -->
+            <h4 class="neon-text-red" style="text-align: left; margin-bottom: 10px;">Select Duration:</h4>
+            <div id="modalTiersContainer" class="pricing-tiers-list">
+                <!-- Selectable tiers injected via JS -->
+            </div>
+            
+            <!-- MODAL CHECKOUT BUTTONS -->
+            <div class="modal-buttons" style="margin-top: 15px;">
+                <button id="btnBuyTelegram" class="cyber-btn neon-border-blue flex-btn">
+                    <span>✈️</span> Buy via Telegram
+                </button>
+                <button id="btnBuyWhatsApp" class="cyber-btn neon-border-green flex-btn">
+                    <span>💬</span> Buy via WhatsApp
+                </button>
+                <!-- NEW DOWNLOAD/UPDATE BUTTON -->
+                <button id="btnDownloadUpdate" class="cyber-btn neon-border-purple flex-btn" style="width: 100%; margin-top: 15px;">
+                    <span>📥</span> Get Latest Update
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= LEGAL FOOTER (NEWLY ADDED) ================= -->
     <div class="legal-footer" style="text-align: center; padding: 10px; margin-bottom: 80px; font-size: 0.85rem;">
         <a href="privacy.html" class="neon-text-green" style="text-decoration: none; margin: 0 5px;">Privacy Policy</a> <span style="color: #444;">|</span> 
         <a href="terms.html" class="neon-text-blue" style="text-decoration: none; margin: 0 5px;">Terms & Conditions</a> <span style="color: #444;">|</span> 
         <a href="refund.html" class="neon-text-red" style="text-decoration: none; margin: 0 5px;">Refund Policy</a>
     </div>
 
-    <!-- ================= ADSTERRA AD ================= -->
-    <div class="ad-container" style="text-align: center; margin-bottom: 85px; width: 100%; overflow: hidden;">
-        <script>
-          atOptions = {
-            'key' : '907a5d8749e698efd95ed945aa6b2fc2',
-            'format' : 'iframe',
-            'height' : 250,
-            'width' : 300,
-            'params' : {}
-          };
-        </script>
-        <script src="https://www.highrevenueformat.com/907a5d8749e698efd95ed945aa6b2fc2/invoke.js"></script>
-    </div>
-
     <!-- ================= BOTTOM NAVIGATION ================= -->
     <nav class="bottom-nav glass-panel">
-        <a href="index.html" class="nav-item">
+        <a href="index.html" class="nav-item active">
             <span class="nav-icon">🏠</span>
             <span class="nav-text">Home</span>
         </a>
-        <a href="giveaway.html" class="nav-item active">
+        <a href="giveaway.html" class="nav-item">
             <span class="nav-icon">🎁</span>
             <span class="nav-text">Giveaway</span>
         </a>
