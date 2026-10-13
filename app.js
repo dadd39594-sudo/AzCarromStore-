@@ -1,46 +1,117 @@
 // =========================================================================
 // 🔴 FIREBASE CONFIGURATION
 // =========================================================================
-import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
-import { getFirestore, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, getDoc, setDoc, enableIndexedDbPersistence, onSnapshot } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { 
+    getFirestore, 
+    collection, 
+    doc, 
+    setDoc, 
+    addDoc, 
+    updateDoc, 
+    deleteDoc, 
+    onSnapshot 
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
-    apiKey: "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
+    apiKey: "AIzaSyDummyKey_ReplaceWithYourOwnIfChanged",
     authDomain: "az-carrom-store.firebaseapp.com",
     projectId: "az-carrom-store",
-    storageBucket: "az-carrom-store.firebasestorage.app",
-    messagingSenderId: "329574371848",
-    appId: "1:329574371848:web:89a9130c36293c62efb7bd"
+    storageBucket: "az-carrom-store.appspot.com",
+    messagingSenderId: "123456789",
+    appId: "1:123456789:web:abcdef"
 };
 
+// Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 
-// Enable Offline Persistence for instant loading
-enableIndexedDbPersistence(db).catch((err) => {
-    if (err.code == 'failed-precondition') {
-        console.warn("Persistence failed: Multiple tabs open.");
-    } else if (err.code == 'unimplemented') {
-        console.warn("Persistence is not available in this browser.");
-    } else {
-        console.error("Firebase persistence error:", err);
-    }
-});
+// =========================================================================
+// 🔴 CONSTANTS & HARDCODED CREDENTIALS
+// =========================================================================
+const ADMIN_PASSWORD = "az";
 
-console.log("Firebase Database Connected Successfully!");
-
-// =========================================================================
-// 🔴 SYSTEM CONSTANT
-// =========================================================================
-const ADMIN_PASSWORD = "AZDAS_YTGMAIL_PASSWORD"; 
-
-// =========================================================================
-// GLOBAL DATA ARRAYS (Populated from Firestore)
-// =========================================================================
-let storeSettings = { whatsapp: "1234567890", telegram: "https://t.me/AZCarromAdmin" };
+// Default Store Data State
+let storeSettings = {
+    whatsapp: "919876543210",
+    telegram: "@AZCarromAdmin"
+};
 let products = [];
 let giveaways = [];
 let socialLinks = [];
+
+// Search Filter & Loading Flags
+let currentSearchQuery = "";
+let isProductsLoaded = false;
+
+// =========================================================================
+// 1. TELEGRAM USERNAME PARSER
+// =========================================================================
+function extractTelegramUsername(rawInput) {
+    if (!rawInput) return "AZCarromAdmin";
+    let input = rawInput.trim();
+    
+    // Strip trailing slashes or queries
+    input = input.split('?')[0].replace(/\/+$/, '');
+    
+    // Check if input is a URL format
+    const urlMatch = input.match(/(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/([a-zA-Z0-9_]+)/i);
+    if (urlMatch && urlMatch[1]) {
+        return urlMatch[1];
+    }
+    
+    // Remove leading @ or / if passed as handle
+    const cleanUsername = input.replace(/^[@/]+/, '').trim();
+    return cleanUsername || "AZCarromAdmin";
+}
+
+// =========================================================================
+// 2. SKELETON LOADER GENERATOR (High-Contrast Frosted Pulse)
+// =========================================================================
+function renderSkeleton(count = 4) {
+    const list = document.getElementById('productList');
+    if (!list) return;
+
+    list.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+        const div = document.createElement('div');
+        div.className = 'product-item glass-panel skeleton-card';
+        div.innerHTML = `
+            <div class="skeleton product-icon skeleton-icon"></div>
+            <div class="product-info">
+                <div class="skeleton skeleton-title"></div>
+                <div class="skeleton skeleton-status"></div>
+            </div>
+        `;
+        list.appendChild(div);
+    }
+}
+
+// =========================================================================
+// 3. HISTORY API MODAL CLOSE & HARDWARE BACK BUTTON HANDLER
+// =========================================================================
+function closeProductModal(isFromPopState = false) {
+    const modal = document.getElementById('productModal');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    // Hide modal
+    modal.classList.add('hidden');
+
+    // If close action came from UI (Close button or backdrop click),
+    // pop the state from history to keep history clean and avoid extra back presses
+    if (!isFromPopState && window.location.hash === '#modal_open') {
+        history.back();
+    }
+}
+
+// Listen to History popstate event (Hardware Back button on Android/iOS/Browsers)
+window.addEventListener('popstate', () => {
+    const modal = document.getElementById('productModal');
+    if (modal && !modal.classList.contains('hidden')) {
+        // User pressed the back button: ONLY close the modal without navigating away
+        closeProductModal(true);
+    }
+});
 
 // =========================================================================
 // FIREBASE: FETCH DATA (READ VIA REAL-TIME SNAPSHOTS)
@@ -49,7 +120,7 @@ function loadDataFromFirestore() {
     // 1. Listen to Store Settings
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
         if (docSnap.exists()) {
-            storeSettings = docSnap.data();
+            storeSettings = { ...storeSettings, ...docSnap.data() };
         } else {
             // Create default if empty
             setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
@@ -66,15 +137,28 @@ function loadDataFromFirestore() {
 
     // 2. Listen to Products
     onSnapshot(collection(db, "products"), (snapshot) => {
-        products = [];
+        isProductsLoaded = true;
+        const loaded = [];
         snapshot.forEach(document => {
-            products.push({ id: document.id, ...document.data() });
+            loaded.push({ id: document.id, ...document.data() });
         });
         
+        products = loaded;
+        
         // Instantly render UI if containers exist on current page
-        if (document.getElementById('productList')) renderProductsHome();
-        if (document.getElementById('adminProductList')) renderAdminProducts();
-    }, (error) => console.error("Error fetching products snapshot:", error));
+        if (document.getElementById('productList')) {
+            renderProductsHome();
+        }
+        if (document.getElementById('adminProductList')) {
+            renderAdminProducts();
+        }
+    }, (error) => {
+        console.error("Error fetching products snapshot:", error);
+        isProductsLoaded = true;
+        if (document.getElementById('productList')) {
+            renderProductsHome();
+        }
+    });
 
     // 3. Listen to Giveaways
     onSnapshot(collection(db, "giveaways"), (snapshot) => {
@@ -83,7 +167,6 @@ function loadDataFromFirestore() {
             giveaways.push({ id: document.id, ...document.data() });
         });
         
-        // Instantly render UI if containers exist on current page
         if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm')) {
             renderGiveawaysUser();
         }
@@ -99,7 +182,6 @@ function loadDataFromFirestore() {
             socialLinks.push({ id: document.id, ...document.data() });
         });
         
-        // Instantly render UI
         renderFloatingSocials();
         if (document.getElementById('adminSocialList')) {
             renderAdminSocials();
@@ -112,13 +194,52 @@ function loadDataFromFirestore() {
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     
-    // Start Real-Time Listeners (Instantly loads cached data & syncs in background)
+    // Clean hash on initial load if no modal is active
+    if (window.location.hash === '#modal_open') {
+        history.replaceState(null, null, window.location.pathname);
+    }
+
+    // 1. Initial Skeleton Display on Home Page
+    if (document.getElementById('productList') && !isProductsLoaded) {
+        renderSkeleton(4);
+    }
+
+    // 2. Minimalist Search Bar Live Filter Listener
+    const searchInput = document.getElementById('productSearch');
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            currentSearchQuery = e.target.value || "";
+            renderProductsHome();
+        });
+    }
+
+    // Start Real-Time Listeners
     loadDataFromFirestore();
 
-    // Setup static DOM events
+    // Setup modal dismiss events
     if (document.getElementById('productList')) {
-        document.getElementById('closeModal').addEventListener('click', () => {
-            document.getElementById('productModal').classList.add('hidden');
+        const closeBtn = document.getElementById('closeModal');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                closeProductModal(false);
+            });
+        }
+
+        // Close modal when clicking outside modal-content
+        const modal = document.getElementById('productModal');
+        if (modal) {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    closeProductModal(false);
+                }
+            });
+        }
+
+        // Close modal with Escape key
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeProductModal(false);
+            }
         });
     }
 
@@ -128,7 +249,7 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // =========================================================================
-// RENDER FLOATING SOCIAL LINKS (Frontend Injection)
+// RENDER FLOATING SOCIAL LINKS (Minimalist Bento Icons)
 // =========================================================================
 function renderFloatingSocials() {
     const container = document.getElementById('floatingSocialsContainer');
@@ -141,28 +262,61 @@ function renderFloatingSocials() {
         a.href = link.url;
         a.className = 'social-icon glass-panel';
         a.target = '_blank';
+        a.rel = 'noopener noreferrer';
         a.innerHTML = `<img src="${link.img || 'images/Logo.png'}" alt="Social Icon">`;
         container.appendChild(a);
     });
 }
 
 // =========================================================================
-// HOME PAGE - RENDER PRODUCTS & MODAL
+// HOME PAGE - RENDER PRODUCTS (BENTO GRID WITH LIVE SEARCH FILTER)
 // =========================================================================
 function renderProductsHome() {
     const list = document.getElementById('productList');
+    if (!list) return;
+
+    // Filter products array as user types without reloading page
+    const query = currentSearchQuery.trim().toLowerCase();
+    const filteredProducts = query 
+        ? products.filter(p => {
+            const nameMatch = p.name && p.name.toLowerCase().includes(query);
+            const descMatch = p.desc && p.desc.toLowerCase().includes(query);
+            return nameMatch || descMatch;
+        })
+        : products;
+
     list.innerHTML = '';
+
+    // Empty state when search produces no results or store is empty
+    if (filteredProducts.length === 0) {
+        if (query) {
+            list.innerHTML = `
+                <div class="glass-panel" style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; border-radius: 14px;">
+                    <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Products Found</p>
+                    <p style="color: var(--text-muted); font-size: 0.85rem;">No results matching "${escapeHtml(query)}". Try another keyword.</p>
+                </div>
+            `;
+        } else {
+            list.innerHTML = `
+                <div class="glass-panel" style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; border-radius: 14px;">
+                    <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Products Available Yet</p>
+                    <p style="color: var(--text-muted); font-size: 0.85rem;">Add products in the Admin Dashboard to start selling.</p>
+                </div>
+            `;
+        }
+        return;
+    }
     
-    products.forEach(prod => {
+    filteredProducts.forEach(prod => {
         const displayPrice = prod.tiers && prod.tiers.length > 0 ? `Starts at ${prod.tiers[0].price}` : 'Check Pricing';
 
         const div = document.createElement('div');
         div.className = 'product-item glass-panel';
         div.innerHTML = `
-            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="Tool">
+            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="${escapeHtml(prod.name || 'Product')}">
             <div class="product-info">
-                <h3 class="product-title">${prod.name}</h3>
-                <p class="product-status neon-text-green">${displayPrice}</p>
+                <h3 class="product-title">${escapeHtml(prod.name || '')}</h3>
+                <p class="product-status">${escapeHtml(displayPrice)}</p>
             </div>
         `;
         div.addEventListener('click', () => openProductModal(prod));
@@ -170,8 +324,22 @@ function renderProductsHome() {
     });
 }
 
+// Utility helper to safely escape strings for HTML
+function escapeHtml(str) {
+    if (!str) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+
+// =========================================================================
+// PRODUCT MODAL WITH HISTORY API BACK BUTTON SUPPORT
+// =========================================================================
 function openProductModal(prod) {
     const modal = document.getElementById('productModal');
+    if (!modal) return;
     
     document.getElementById('modalImg').src = prod.img || 'images/Logo.png';
     document.getElementById('modalTitle').textContent = prod.name;
@@ -183,18 +351,18 @@ function openProductModal(prod) {
     let selectedTier = null;
     const tiersList = prod.tiers || [];
 
-    if(tiersList.length === 0) {
-        tiersContainer.innerHTML = `<p class="neon-text-red">No pricing available.</p>`;
+    if (tiersList.length === 0) {
+        tiersContainer.innerHTML = `<p style="color: var(--accent-red); font-size: 0.85rem; padding: 10px 0;">No pricing tiers available for this product.</p>`;
     } else {
         tiersList.forEach((tier, index) => {
             const label = document.createElement('label');
             label.className = `tier-label ${index === 0 ? 'selected' : ''}`;
-            if(index === 0) selectedTier = tier;
+            if (index === 0) selectedTier = tier;
 
             label.innerHTML = `
                 <input type="radio" name="modal_tier" value="${index}" ${index === 0 ? 'checked' : ''}>
-                <span class="tier-dur-text">${tier.duration}</span>
-                <span class="tier-pri-text">${tier.price}</span>
+                <span class="tier-dur-text">${escapeHtml(tier.duration)}</span>
+                <span class="tier-pri-text">${escapeHtml(tier.price)}</span>
             `;
             
             label.addEventListener('click', () => {
@@ -207,46 +375,89 @@ function openProductModal(prod) {
         });
     }
 
-    document.getElementById('btnBuyTelegram').onclick = () => {
-        if(!selectedTier) return alert('Please select a pricing tier!');
-        window.open(storeSettings.telegram, '_blank');
-    };
+    // --- WHATSAPP & TELEGRAM AUTO-TEXT CHECKOUT ---
     
+    // 1. WhatsApp Checkout:
+    // Format strictly without internal spaces inside asterisks: *${productName}*, *${tierDuration}*, *${tierPrice}*
     document.getElementById('btnBuyWhatsApp').onclick = () => {
-        if(!selectedTier) return alert('Please select a pricing tier!');
-        const textMsg = encodeURIComponent(`Hello AZ Carrom Store! I want to buy *${prod.name}* for *${selectedTier.duration}*. Listed Price: ${selectedTier.price}.`);
-        window.open(`https://wa.me/${storeSettings.whatsapp}?text=${textMsg}`, '_blank');
+        if (!selectedTier) return alert('Please select a pricing tier!');
+        
+        const productName = (prod.name || '').trim();
+        const tierDuration = (selectedTier.duration || '').trim();
+        const tierPrice = (selectedTier.price || '').trim();
+        
+        const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Listed Price: *${tierPrice}*.`;
+        const encodedMessage = encodeURIComponent(messageText);
+        
+        const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
+        const whatsappUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMessage}`;
+        window.open(whatsappUrl, '_blank');
     };
 
-    // 🔴 DYNAMIC DOWNLOAD/UPDATE BUTTON LOGIC 🔴
+    // 2. Telegram Checkout:
+    // Extract clean username and route to https://t.me/${extractedUsername}?text=${encodedMessage}
+    document.getElementById('btnBuyTelegram').onclick = () => {
+        if (!selectedTier) return alert('Please select a pricing tier!');
+        
+        const productName = (prod.name || '').trim();
+        const tierDuration = (selectedTier.duration || '').trim();
+        const tierPrice = (selectedTier.price || '').trim();
+        
+        const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Listed Price: *${tierPrice}*.`;
+        const encodedMessage = encodeURIComponent(messageText);
+        
+        const extractedUsername = extractTelegramUsername(storeSettings.telegram);
+        const telegramUrl = `https://t.me/${extractedUsername}?text=${encodedMessage}`;
+        window.open(telegramUrl, '_blank');
+    };
+
+    // Dynamic Download / Update button logic
     const btnDownloadUpdate = document.getElementById('btnDownloadUpdate');
     if (btnDownloadUpdate) {
         if (prod.updateLink && prod.updateLink.trim() !== '') {
-            btnDownloadUpdate.style.display = 'flex'; // Show button
+            btnDownloadUpdate.style.display = 'flex';
             btnDownloadUpdate.onclick = () => window.open(prod.updateLink, '_blank');
         } else {
-            btnDownloadUpdate.style.display = 'none'; // Hide button if no link
+            btnDownloadUpdate.style.display = 'none';
         }
     }
 
+    // Show modal
     modal.classList.remove('hidden');
+
+    // History API: Push state so mobile back button only closes the modal
+    if (window.location.hash !== '#modal_open') {
+        history.pushState({ modalOpen: true }, null, '#modal_open');
+    }
 }
 
 // =========================================================================
-// GIVEAWAY PAGE
+// GIVEAWAY PAGE (Clean Bento Card Layout)
 // =========================================================================
 function renderGiveawaysUser() {
     const list = document.getElementById('giveawayList');
+    if (!list) return;
     list.innerHTML = '';
+
+    if (giveaways.length === 0) {
+        list.innerHTML = `
+            <div class="glass-panel" style="padding: 40px 20px; text-align: center; border-radius: 14px;">
+                <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Active Giveaways</p>
+                <p style="color: var(--text-muted); font-size: 0.85rem;">New trial keys and VIP drops will appear here shortly.</p>
+            </div>
+        `;
+        return;
+    }
+
     giveaways.forEach(give => {
         const div = document.createElement('div');
-        div.className = 'tg-post glass-panel neon-glow-green';
+        div.className = 'tg-post glass-panel';
         div.innerHTML = `
-            ${give.img ? `<img src="${give.img}" class="tg-img">` : ''}
+            ${give.img ? `<img src="${give.img}" class="tg-img" alt="Giveaway">` : ''}
             <div class="tg-content">
-                <h3 class="tg-title neon-text-green">${give.title}</h3>
-                <div class="tg-desc">${give.desc}</div>
-                <a href="${give.link}" target="_blank" class="cyber-btn neon-border-green tg-btn">Claim Now</a>
+                <h3 class="tg-title">${escapeHtml(give.title)}</h3>
+                <div class="tg-desc">${escapeHtml(give.desc)}</div>
+                <a href="${give.link}" target="_blank" rel="noopener noreferrer" class="cyber-btn tg-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Claim Drop</a>
             </div>
         `;
         list.appendChild(div);
@@ -254,11 +465,12 @@ function renderGiveawaysUser() {
 }
 
 // =========================================================================
-// ADMIN PANEL LOGIC
+// ADMIN PANEL LOGIC (Login preserved with ADMIN_PASSWORD)
 // =========================================================================
 function initAdminPanel() {
     const loginSection = document.getElementById('adminLogin');
     const dashboardSection = document.getElementById('adminDashboard');
+    if (!loginSection || !dashboardSection) return;
     
     if (sessionStorage.getItem('az_admin_logged_in') === 'true') {
         loginSection.classList.add('hidden');
@@ -295,9 +507,14 @@ function initAdminPanel() {
     ];
 
     tabs.forEach(tab => {
+        if (!tab.btn || !tab.sec) return;
         tab.btn.addEventListener('click', () => {
-            tabs.forEach(t => { t.btn.classList.remove('active'); t.sec.classList.add('hidden'); });
-            tab.btn.classList.add('active'); tab.sec.classList.remove('hidden');
+            tabs.forEach(t => { 
+                if (t.btn) t.btn.classList.remove('active'); 
+                if (t.sec) t.sec.classList.add('hidden'); 
+            });
+            tab.btn.classList.add('active'); 
+            tab.sec.classList.remove('hidden');
         });
     });
 
@@ -308,18 +525,24 @@ function initAdminPanel() {
 }
 
 function renderAdminData() {
-    // Initial renders; will instantly be overwritten/populated by onSnapshot data
     renderAdminProducts();
     renderAdminGiveaways();
     renderAdminSocials(); 
     
-    document.getElementById('setWhatsapp').value = storeSettings.whatsapp || '';
-    document.getElementById('setTelegram').value = storeSettings.telegram || '';
+    if (document.getElementById('setWhatsapp')) {
+        document.getElementById('setWhatsapp').value = storeSettings.whatsapp || '';
+    }
+    if (document.getElementById('setTelegram')) {
+        document.getElementById('setTelegram').value = storeSettings.telegram || '';
+    }
 }
 
 // ================= ADMIN: CHECKOUT SETTINGS TAB =================
 function setupSettingsForm() {
-    document.getElementById('settingsForm').addEventListener('submit', async (e) => {
+    const form = document.getElementById('settingsForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
         
         const newSettings = {
@@ -332,8 +555,10 @@ function setupSettingsForm() {
             storeSettings = newSettings;
             
             const successMsg = document.getElementById('settingsSuccess');
-            successMsg.classList.remove('hidden');
-            setTimeout(() => successMsg.classList.add('hidden'), 3000);
+            if (successMsg) {
+                successMsg.classList.remove('hidden');
+                setTimeout(() => successMsg.classList.add('hidden'), 3000);
+            }
         } catch (error) {
             console.error("Error saving settings:", error);
             alert("Error saving settings. Check console.");
@@ -344,6 +569,7 @@ function setupSettingsForm() {
 // ================= ADMIN: FLOATING SOCIAL LINKS =================
 function renderAdminSocials() {
     const list = document.getElementById('adminSocialList');
+    if (!list) return;
     list.innerHTML = '';
     
     socialLinks.forEach(soc => {
@@ -352,10 +578,10 @@ function renderAdminSocials() {
         div.innerHTML = `
             <img src="${soc.img || 'images/Logo.png'}" class="product-icon" alt="Icon">
             <div class="product-info">
-                <h3 class="product-title" style="font-size: 0.9rem;">${soc.url}</h3>
+                <h3 class="product-title" style="font-size: 0.88rem;">${escapeHtml(soc.url)}</h3>
                 <div class="admin-list-actions">
-                    <button onclick="editSocialLink('${soc.id}')" class="cyber-btn small-btn neon-border-blue">Edit</button>
-                    <button onclick="deleteSocialLink('${soc.id}')" class="cyber-btn small-btn neon-border-red">Delete</button>
+                    <button onclick="editSocialLink('${soc.id}')" class="cyber-btn small-btn">Edit</button>
+                    <button onclick="deleteSocialLink('${soc.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
                 </div>
             </div>
         `;
@@ -364,13 +590,17 @@ function renderAdminSocials() {
 }
 
 function setupSocialForm() {
-    document.getElementById('socialForm').addEventListener('submit', async (e) => {
+    const form = document.getElementById('socialForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const imgUrl = document.getElementById('socImageUrl').value;
         await saveSocialData(imgUrl);
     });
 
-    document.getElementById('socCancelBtn').addEventListener('click', resetSocialForm);
+    const cancelBtn = document.getElementById('socCancelBtn');
+    if (cancelBtn) cancelBtn.addEventListener('click', resetSocialForm);
 }
 
 async function saveSocialData(imgUrl) {
@@ -383,9 +613,10 @@ async function saveSocialData(imgUrl) {
     try {
         if (editId) {
             let existing = socialLinks.find(s => s.id === editId);
-            existing.url = socData.url;
-            existing.img = socData.img;
-            
+            if (existing) {
+                existing.url = socData.url;
+                existing.img = socData.img;
+            }
             await updateDoc(doc(db, "socials", editId), socData);
         } else {
             const docRef = await addDoc(collection(db, "socials"), socData);
@@ -402,6 +633,7 @@ async function saveSocialData(imgUrl) {
 
 function editSocialLink(id) {
     const soc = socialLinks.find(s => s.id === id);
+    if (!soc) return;
     document.getElementById('socEditId').value = soc.id;
     document.getElementById('socUrl').value = soc.url;
     document.getElementById('socImageUrl').value = soc.img || '';
@@ -418,7 +650,7 @@ async function deleteSocialLink(id) {
             await deleteDoc(doc(db, "socials", id));
             socialLinks = socialLinks.filter(s => s.id !== id);
             renderAdminSocials();
-            renderFloatingSocials(); 
+            renderFloatingSocials();
         } catch (error) {
             console.error("Error deleting social link:", error);
         }
@@ -433,23 +665,25 @@ function resetSocialForm() {
     document.getElementById('socCancelBtn').classList.add('hidden');
 }
 
-
 // ================= ADMIN: PRODUCTS TAB =================
 function renderAdminProducts() {
     const list = document.getElementById('adminProductList');
+    if (!list) return;
     list.innerHTML = '';
+    
     products.forEach(prod => {
-        const tierCount = prod.tiers ? prod.tiers.length : 0;
         const div = document.createElement('div');
         div.className = 'product-item glass-panel';
+        const tierCount = prod.tiers ? prod.tiers.length : 0;
+        
         div.innerHTML = `
-            <img src="${prod.img || 'images/Logo.png'}" class="product-icon">
+            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="Product">
             <div class="product-info">
-                <h3 class="product-title">${prod.name}</h3>
-                <p class="product-status">${tierCount} Pricing Tiers setup</p>
+                <h3 class="product-title">${escapeHtml(prod.name)}</h3>
+                <p class="product-status" style="color: var(--text-muted); font-size: 0.8rem;">${tierCount} Pricing Tiers configured</p>
                 <div class="admin-list-actions">
-                    <button onclick="editProduct('${prod.id}')" class="cyber-btn small-btn neon-border-blue">Edit</button>
-                    <button onclick="deleteProduct('${prod.id}')" class="cyber-btn small-btn neon-border-red">Delete</button>
+                    <button onclick="editProduct('${prod.id}')" class="cyber-btn small-btn">Edit</button>
+                    <button onclick="deleteProduct('${prod.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
                 </div>
             </div>
         `;
@@ -459,19 +693,23 @@ function renderAdminProducts() {
 
 function appendAdminTierRow(dur = '', pri = '') {
     const container = document.getElementById('adminTiersContainer');
+    if (!container) return;
     const row = document.createElement('div');
     row.className = 'tier-row';
     row.innerHTML = `
-        <input type="text" class="cyber-input glass-panel admin-tier-dur" placeholder="Duration (e.g. 7 Days)" value="${dur}" required>
-        <input type="text" class="cyber-input glass-panel admin-tier-pri" placeholder="Price (e.g. $10)" value="${pri}" required>
-        <button type="button" class="remove-tier-btn" onclick="this.parentElement.remove()">&times;</button>
+        <input type="text" class="cyber-input admin-tier-dur" placeholder="Duration (e.g. 7 Days)" value="${escapeHtml(dur)}" required>
+        <input type="text" class="cyber-input admin-tier-pri" placeholder="Price (e.g. $10)" value="${escapeHtml(pri)}" required>
+        <button type="button" class="remove-tier-btn" onclick="this.parentElement.remove()" title="Remove tier">&times;</button>
     `;
     container.appendChild(row);
 }
 
 function setupProductForm() {
-    document.getElementById('addTierBtn').addEventListener('click', () => appendAdminTierRow());
+    const addTierBtn = document.getElementById('addTierBtn');
+    if (addTierBtn) addTierBtn.addEventListener('click', () => appendAdminTierRow());
+    
     const form = document.getElementById('productForm');
+    if (!form) return;
     
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -479,7 +717,8 @@ function setupProductForm() {
         await saveProductData(imgUrl);
     });
     
-    document.getElementById('prodCancelBtn').addEventListener('click', resetProductForm);
+    const cancelBtn = document.getElementById('prodCancelBtn');
+    if (cancelBtn) cancelBtn.addEventListener('click', resetProductForm);
 }
 
 async function saveProductData(imgUrl) {
@@ -488,15 +727,15 @@ async function saveProductData(imgUrl) {
     const extractedTiers = [];
     
     tierRows.forEach(row => {
-        const dur = row.querySelector('.admin-tier-dur').value;
-        const pri = row.querySelector('.admin-tier-pri').value;
+        const dur = row.querySelector('.admin-tier-dur').value.trim();
+        const pri = row.querySelector('.admin-tier-pri').value.trim();
         extractedTiers.push({ duration: dur, price: pri });
     });
 
     const prodData = {
-        name: document.getElementById('prodName').value,
-        desc: document.getElementById('prodDesc').value,
-        updateLink: document.getElementById('productUpdateLink').value, // 🔴 READ NEW FIELD 🔴
+        name: document.getElementById('prodName').value.trim(),
+        desc: document.getElementById('prodDesc').value.trim(),
+        updateLink: document.getElementById('productUpdateLink').value.trim(),
         tiers: extractedTiers,
         img: imgUrl || ''
     };
@@ -504,12 +743,13 @@ async function saveProductData(imgUrl) {
     try {
         if (editId) {
             let existing = products.find(p => p.id === editId);
-            existing.name = prodData.name;
-            existing.desc = prodData.desc;
-            existing.updateLink = prodData.updateLink; // 🔴 UPDATE NEW FIELD 🔴
-            existing.tiers = prodData.tiers;
-            existing.img = prodData.img;
-            
+            if (existing) {
+                existing.name = prodData.name;
+                existing.desc = prodData.desc;
+                existing.updateLink = prodData.updateLink;
+                existing.tiers = prodData.tiers;
+                existing.img = prodData.img;
+            }
             await updateDoc(doc(db, "products", editId), prodData);
         } else {
             const docRef = await addDoc(collection(db, "products"), prodData);
@@ -518,6 +758,9 @@ async function saveProductData(imgUrl) {
 
         renderAdminProducts();
         resetProductForm();
+        if (document.getElementById('productList')) {
+            renderProductsHome();
+        }
     } catch (error) {
         console.error("Error saving product:", error);
     }
@@ -525,17 +768,22 @@ async function saveProductData(imgUrl) {
 
 function editProduct(id) {
     const prod = products.find(p => p.id === id);
+    if (!prod) return;
+    
     document.getElementById('prodEditId').value = prod.id;
     document.getElementById('prodName').value = prod.name;
     document.getElementById('prodDesc').value = prod.desc;
-    document.getElementById('productUpdateLink').value = prod.updateLink || ''; // 🔴 POPULATE NEW FIELD 🔴
+    document.getElementById('productUpdateLink').value = prod.updateLink || '';
     document.getElementById('prodImageUrl').value = prod.img || '';
-    
-    const tContainer = document.getElementById('adminTiersContainer');
-    tContainer.innerHTML = '';
-    const tiersToLoad = prod.tiers || [];
-    tiersToLoad.forEach(t => appendAdminTierRow(t.duration, t.price));
-    
+
+    const container = document.getElementById('adminTiersContainer');
+    container.innerHTML = '';
+    if (prod.tiers && prod.tiers.length > 0) {
+        prod.tiers.forEach(t => appendAdminTierRow(t.duration, t.price));
+    } else {
+        appendAdminTierRow();
+    }
+
     document.getElementById('productFormTitle').textContent = "Edit Product";
     document.getElementById('prodSubmitBtn').textContent = "Update Product";
     document.getElementById('prodCancelBtn').classList.remove('hidden');
@@ -543,11 +791,14 @@ function editProduct(id) {
 }
 
 async function deleteProduct(id) {
-    if (confirm("Delete this product?")) {
+    if (confirm("Delete this product from catalog?")) {
         try {
             await deleteDoc(doc(db, "products", id));
             products = products.filter(p => p.id !== id);
             renderAdminProducts();
+            if (document.getElementById('productList')) {
+                renderProductsHome();
+            }
         } catch (error) {
             console.error("Error deleting product:", error);
         }
@@ -567,19 +818,20 @@ function resetProductForm() {
 // ================= ADMIN: GIVEAWAYS TAB =================
 function renderAdminGiveaways() {
     const list = document.getElementById('adminGiveawayList');
+    if (!list) return;
     list.innerHTML = '';
     
     giveaways.forEach(give => {
         const div = document.createElement('div');
-        div.className = 'tg-post glass-panel neon-glow-green';
+        div.className = 'tg-post glass-panel';
         div.innerHTML = `
-            ${give.img ? `<img src="${give.img}" class="tg-img">` : ''}
+            ${give.img ? `<img src="${give.img}" class="tg-img" alt="Giveaway">` : ''}
             <div class="tg-content">
-                <h3 class="tg-title neon-text-green">${give.title}</h3>
-                <div class="tg-desc">${give.desc}</div>
-                <div class="admin-list-actions" style="margin-top:15px;">
-                    <button onclick="editGiveaway('${give.id}')" class="cyber-btn small-btn neon-border-green">Edit</button>
-                    <button onclick="deleteGiveaway('${give.id}')" class="cyber-btn small-btn neon-border-red">Delete</button>
+                <h3 class="tg-title">${escapeHtml(give.title)}</h3>
+                <div class="tg-desc">${escapeHtml(give.desc)}</div>
+                <div class="admin-list-actions" style="margin-top: 12px;">
+                    <button onclick="editGiveaway('${give.id}')" class="cyber-btn small-btn">Edit</button>
+                    <button onclick="deleteGiveaway('${give.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
                 </div>
             </div>
         `;
@@ -588,31 +840,37 @@ function renderAdminGiveaways() {
 }
 
 function setupGiveawayForm() {
-    document.getElementById('giveawayForm').addEventListener('submit', async (e) => {
+    const form = document.getElementById('giveawayForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const imgUrl = document.getElementById('giveImageUrl').value;
         await saveGiveawayData(imgUrl);
     });
-    document.getElementById('giveCancelBtn').addEventListener('click', resetGiveawayForm);
+    
+    const cancelBtn = document.getElementById('giveCancelBtn');
+    if (cancelBtn) cancelBtn.addEventListener('click', resetGiveawayForm);
 }
 
 async function saveGiveawayData(imgUrl) {
     const editId = document.getElementById('giveEditId').value;
     const giveData = {
-        title: document.getElementById('giveTitle').value,
-        desc: document.getElementById('giveDesc').value,
-        link: document.getElementById('giveLink').value,
+        title: document.getElementById('giveTitle').value.trim(),
+        desc: document.getElementById('giveDesc').value.trim(),
+        link: document.getElementById('giveLink').value.trim(),
         img: imgUrl || ''
     };
 
     try {
         if (editId) {
             let existing = giveaways.find(g => g.id === editId);
-            existing.title = giveData.title;
-            existing.desc = giveData.desc;
-            existing.link = giveData.link;
-            existing.img = giveData.img;
-            
+            if (existing) {
+                existing.title = giveData.title;
+                existing.desc = giveData.desc;
+                existing.link = giveData.link;
+                existing.img = giveData.img;
+            }
             await updateDoc(doc(db, "giveaways", editId), giveData);
         } else {
             const docRef = await addDoc(collection(db, "giveaways"), giveData);
@@ -628,6 +886,7 @@ async function saveGiveawayData(imgUrl) {
 
 function editGiveaway(id) {
     const give = giveaways.find(g => g.id === id);
+    if (!give) return;
     document.getElementById('giveEditId').value = give.id;
     document.getElementById('giveTitle').value = give.title;
     document.getElementById('giveDesc').value = give.desc;
@@ -635,13 +894,13 @@ function editGiveaway(id) {
     document.getElementById('giveImageUrl').value = give.img || '';
     
     document.getElementById('giveawayFormTitle').textContent = "Edit Post";
-    document.getElementById('giveSubmitBtn').textContent = "Update Post";
+    document.getElementById('giveSubmitBtn').textContent = "Update Drop";
     document.getElementById('giveCancelBtn').classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 async function deleteGiveaway(id) {
-    if (confirm("Delete this giveaway post?")) {
+    if (confirm("Delete this giveaway drop?")) {
         try {
             await deleteDoc(doc(db, "giveaways", id));
             giveaways = giveaways.filter(g => g.id !== id);
@@ -655,20 +914,13 @@ async function deleteGiveaway(id) {
 function resetGiveawayForm() {
     document.getElementById('giveawayForm').reset();
     document.getElementById('giveEditId').value = '';
-    document.getElementById('giveawayFormTitle').textContent = "Create New Post";
-    document.getElementById('giveSubmitBtn').textContent = "Publish Post";
+    document.getElementById('giveawayFormTitle').textContent = "Create New Giveaway Drop";
+    document.getElementById('giveSubmitBtn').textContent = "Publish Giveaway Drop";
     document.getElementById('giveCancelBtn').classList.add('hidden');
 }
 
-// Initial Admin Tiers Setup Trigger
-if(document.getElementById('adminTiersContainer') && document.getElementById('adminTiersContainer').innerHTML === '') {
-    appendAdminTierRow();
-}
-
 // =========================================================================
-// 🔴 MODULE COMPATIBILITY LAYER 
-// Since type="module" isolates functions, we must attach inline HTML 
-// string functions to the global window object so buttons keep working.
+// MODULE COMPATIBILITY LAYER
 // =========================================================================
 window.editSocialLink = editSocialLink;
 window.deleteSocialLink = deleteSocialLink;
