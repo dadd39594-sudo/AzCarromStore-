@@ -29,7 +29,7 @@ const db = getFirestore(app);
 // =========================================================================
 // 🔴 CONSTANTS & HARDCODED CREDENTIALS
 // =========================================================================
-const ADMIN_PASSWORD = "az";
+const ADMIN_PASSWORD = "AZDAS_YTGMAIL_PASSWORD";
 
 // Default Store Data State
 let storeSettings = {
