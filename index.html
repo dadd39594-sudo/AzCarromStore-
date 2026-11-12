@@ -12,13 +12,17 @@
 
     <title>AZ Carrom Store | Premium Digital Tools & Scripts</title>
     <meta name="description" content="AZ Carrom Store - High-contrast frosted glass digital store for VIP Carrom Scripts, Aim Guides, and instant checkout.">
+    <meta property="og:title" content="AZ Carrom Store | Premium Digital Tools & Scripts" />
+    <meta property="og:description" content="AZ Carrom Store - High-contrast frosted glass digital store for VIP Carrom Scripts, Aim Guides, and instant checkout." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="images/Logo.png">
     
     <!-- ================= MONETAG PUSH NOTIFICATION ================= -->
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=5.0">
+    <link rel="stylesheet" href="style.css?v=6.0">
     <!-- ========================================================= -->
     <meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
 </head>
@@ -26,12 +30,29 @@
     <!-- ================= TOP HEADER (FROSTED GLASS) ================= -->
     <header class="top-header glass-panel">
         <div class="header-left">
-            <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo">
+            <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
             <h1 class="store-title">AZ Carrom Store</h1>
             <!-- Verified Blue Tick -->
             <svg class="verified-tick" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z" fill="#00f3ff"/>
             </svg>
+        </div>
+
+        <!-- Right-Side Notification Bell & Dropdown -->
+        <div class="header-right">
+            <button id="notifBellBtn" class="notif-bell-btn" aria-label="Notifications">
+                <span class="bell-icon">🔔</span>
+                <span id="notifBadge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notifDropdown" class="notif-dropdown glass-panel hidden">
+                <div class="notif-dropdown-header">
+                    <span>Recent Drops &amp; Updates</span>
+                    <span class="notif-sub">Live Feed</span>
+                </div>
+                <div id="notifList" class="notif-list">
+                    <p class="notif-empty">No recent updates yet.</p>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -98,7 +119,7 @@
     <div id="productModal" class="modal hidden">
         <div class="modal-content glass-panel">
             <button id="closeModal" class="close-btn" aria-label="Close modal">&times;</button>
-            <img id="modalImg" src="images/Logo.png" alt="Product" class="modal-product-img">
+            <img id="modalImg" src="images/Logo.png" alt="Product" class="modal-product-img" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
             <h2 id="modalTitle">Product Name</h2>
             <div id="modalDesc" class="modal-desc">Product description will appear here...</div>
             
@@ -149,6 +170,6 @@
         </a>
     </nav>
 
-    <script type="module" src="app.js?v=5.0"></script>
+    <script type="module" src="app.js?v=6.0"></script>
 </body>
 </html>
