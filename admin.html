@@ -14,26 +14,27 @@
     <link rel="icon" href="images/Logo.png">
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=5.0">
+    <link rel="stylesheet" href="style.css?v=6.0">
     <!-- ========================================================= -->
 </head>
 <body>
     <!-- ================= TOP HEADER (FROSTED GLASS) ================= -->
     <header class="top-header glass-panel">
         <div class="header-left">
-            <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo">
+            <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
             <h1 class="store-title">Admin Console</h1>
         </div>
     </header>
 
     <main class="main-content">
-        <!-- ================= LOGIN SECTION ================= -->
+        <!-- ================= LOGIN SECTION (FIREBASE AUTH) ================= -->
         <div id="adminLogin" class="admin-auth glass-panel">
             <h2>Authorized Access Only</h2>
             <p style="color: var(--text-muted); font-size: 0.82rem; margin-bottom: 20px;">
-                Enter system credentials to manage store catalog and routing.
+                Enter Firebase Admin credentials to manage store catalog and routing.
             </p>
             <form id="adminForm">
+                <input type="email" id="adminEmail" class="cyber-input" placeholder="Enter Admin Email..." required autocomplete="username" style="margin-bottom: 12px;">
                 <input type="password" id="adminPass" class="cyber-input" placeholder="Enter System Password..." required autocomplete="current-password">
                 <p id="loginError" class="error-msg hidden" style="margin-top: 10px;">Unauthorized credentials. Access denied.</p>
                 <button type="submit" class="cyber-btn" style="margin-top: 14px; background: #0284c7; color: #fff; border: none;">Sign In to Console</button>
@@ -153,7 +154,7 @@
                 <div id="adminGiveawayList" class="giveaway-list"></div>
             </div>
 
-            <!-- ================= 3. CHECKOUT SETTINGS TAB ================= -->
+            <!-- ================= 3. CHECKOUT SETTINGS & BACKUP TAB ================= -->
             <div id="sectionSettings" class="admin-section hidden">
                 <div class="add-box glass-panel">
                     <h3>Checkout Routing Settings</h3>
@@ -178,6 +179,32 @@
                             <p id="settingsSuccess" class="hidden" style="margin-top: 10px; text-align: center; color: var(--accent-emerald); font-size: 0.85rem; font-weight: 500;">Settings Saved Successfully!</p>
                         </div>
                     </form>
+                </div>
+
+                <!-- 1-CLICK DATABASE BACKUP & RESTORE CARD -->
+                <div class="add-box glass-panel">
+                    <h3>Database Backup &amp; Restore</h3>
+                    <p style="margin-bottom: 20px; font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
+                        Export a complete JSON snapshot of your store settings, products, giveaways, and social links, or restore from a previous backup file.
+                    </p>
+                    
+                    <div class="admin-form-grid">
+                        <div class="form-group full-width">
+                            <label class="form-label">1. Export Current Database</label>
+                            <button type="button" id="btnExportBackup" class="cyber-btn" style="background: rgba(0, 243, 255, 0.14); border: 1px solid rgba(0, 243, 255, 0.35); color: var(--accent-cyan);">
+                                📥 Download Full Backup (.json)
+                            </button>
+                        </div>
+
+                        <div class="form-group full-width" style="margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border-subtle);">
+                            <label class="form-label">2. Restore Database from JSON File</label>
+                            <input type="file" id="backupFileInput" accept=".json" class="cyber-input" style="margin-bottom: 12px; padding: 9px 12px; cursor: pointer;">
+                            <button type="button" id="btnImportBackup" class="cyber-btn" style="background: var(--accent-emerald); color: #ffffff; border: none;">
+                                📤 Restore Database from Backup
+                            </button>
+                            <p id="backupStatusMsg" class="hidden" style="margin-top: 10px; text-align: center; color: var(--accent-emerald); font-size: 0.85rem; font-weight: 500;"></p>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -235,6 +262,6 @@
             <span class="nav-text">Admin</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=5.0"></script>
+    <script type="module" src="app.js?v=6.0"></script>
 </body>
 </html>
