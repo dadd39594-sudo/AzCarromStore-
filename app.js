@@ -19,13 +19,14 @@ import {
     signOut 
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
 
+// ⚠️ IMPORTANT: Paste your REAL firebaseConfig values below!
 const firebaseConfig = {
-    apiKey: "AIzaSyDummyKey_ReplaceWithYourOwnIfChanged",
+    apiKey: "PASTE_YOUR_REAL_API_KEY_HERE",
     authDomain: "az-carrom-store.firebaseapp.com",
     projectId: "az-carrom-store",
     storageBucket: "az-carrom-store.appspot.com",
-    messagingSenderId: "123456789",
-    appId: "1:123456789:web:abcdef"
+    messagingSenderId: "PASTE_YOUR_REAL_SENDER_ID_HERE",
+    appId: "PASTE_YOUR_REAL_APP_ID_HERE"
 };
 
 // Initialize Firebase, Firestore & Auth
@@ -323,8 +324,8 @@ function loadDataFromFirestore() {
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
         if (docSnap.exists()) {
             storeSettings = { ...storeSettings, ...docSnap.data() };
-        } else {
-            // Create default if empty
+        } else if (auth.currentUser) {
+            // Only create default document if an authenticated admin is logged in
             setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
         }
         
@@ -598,8 +599,7 @@ function openProductModal(prod) {
 
     // --- WHATSAPP & TELEGRAM AUTO-TEXT CHECKOUT ---
     
-    // 1. WhatsApp Checkout:
-    // Format strictly without internal spaces inside asterisks: *${productName}*, *${tierDuration}*, *${tierPrice}*
+    // 1. WhatsApp Checkout
     document.getElementById('btnBuyWhatsApp').onclick = () => {
         if (!selectedTier) return alert('Please select a pricing tier!');
         
@@ -615,8 +615,7 @@ function openProductModal(prod) {
         window.open(whatsappUrl, '_blank');
     };
 
-    // 2. Telegram Checkout:
-    // Extract clean username and route to https://t.me/${extractedUsername}?text=${encodedMessage}
+    // 2. Telegram Checkout
     document.getElementById('btnBuyTelegram').onclick = () => {
         if (!selectedTier) return alert('Please select a pricing tier!');
         
@@ -718,13 +717,29 @@ function initAdminPanel() {
 
         if (loginError) loginError.classList.add('hidden');
 
+        // Check if user forgot to replace the dummy API key
+        if (!firebaseConfig.apiKey || firebaseConfig.apiKey.includes("DummyKey") || firebaseConfig.apiKey.includes("PASTE_YOUR_REAL")) {
+            if (loginError) {
+                loginError.textContent = "Config Error: Please paste your real Firebase apiKey in app.js (line 23)!";
+                loginError.classList.remove('hidden');
+            }
+            return;
+        }
+
         try {
             await signInWithEmailAndPassword(auth, email, pass);
             if (passInput) passInput.value = '';
         } catch (error) {
             console.error("Firebase Auth Error:", error);
             if (loginError) {
-                loginError.textContent = "Unauthorized credentials. Access denied.";
+                // Show accurate diagnostic message based on Firebase error code
+                if (error.code === 'auth/api-key-not-valid.-please-pass-a-valid-api-key.') {
+                    loginError.textContent = "Invalid Firebase API Key in app.js! Please replace firebaseConfig with your real keys.";
+                } else if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
+                    loginError.textContent = "Invalid email or password. Please double-check your credentials.";
+                } else {
+                    loginError.textContent = `Login Error (${error.code || 'Auth'}): ${error.message}`;
+                }
                 loginError.classList.remove('hidden');
             }
         }
