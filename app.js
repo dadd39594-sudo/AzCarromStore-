@@ -27,12 +27,13 @@ const ALLOWED_ADMIN_EMAIL = "dadd39594@gmail.com";
 // Read from window.__ENV__ first, with fallback strings
 const env = window.__ENV__ || {};
 const firebaseConfig = {
-    apiKey: env.FIREBASE_API_KEY || "PASTE_YOUR_REAL_API_KEY_HERE",
-    authDomain: env.FIREBASE_AUTH_DOMAIN || "az-carrom-store.firebaseapp.com",
-    projectId: env.FIREBASE_PROJECT_ID || "az-carrom-store",
-    storageBucket: env.FIREBASE_STORAGE_BUCKET || "az-carrom-store.appspot.com",
-    messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || "PASTE_YOUR_REAL_SENDER_ID_HERE",
-    appId: env.FIREBASE_APP_ID || "PASTE_YOUR_REAL_APP_ID_HERE"
+  apiKey: "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
+  authDomain: "az-carrom-store.firebaseapp.com",
+  databaseURL: "https://az-carrom-store-default-rtdb.firebaseio.com",
+  projectId: "az-carrom-store",
+  storageBucket: "az-carrom-store.firebasestorage.app",
+  messagingSenderId: "329574371848",
+  appId: "1:329574371848:web:89a9130c36293c62efb7bd"
 };
 
 // Initialize Firebase, Firestore & Auth
