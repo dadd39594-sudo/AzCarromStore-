@@ -14,20 +14,25 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { 
     getAuth, 
-    signInWithEmailAndPassword, 
+    GoogleAuthProvider, 
+    signInWithPopup, 
     onAuthStateChanged, 
-    signOut 
+    signOut, 
+    deleteUser 
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
 
-// ⚠️ IMPORTANT: Paste your REAL firebaseConfig values below!
+// Strict Owner Email Whitelist
+const ALLOWED_ADMIN_EMAIL = "dadd39594@gmail.com";
+
+// Read from window.__ENV__ first, with fallback strings
+const env = window.__ENV__ || {};
 const firebaseConfig = {
-  apiKey: "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
-  authDomain: "az-carrom-store.firebaseapp.com",
-  databaseURL: "https://az-carrom-store-default-rtdb.firebaseio.com",
-  projectId: "az-carrom-store",
-  storageBucket: "az-carrom-store.firebasestorage.app",
-  messagingSenderId: "329574371848",
-  appId: "1:329574371848:web:89a9130c36293c62efb7bd"
+    apiKey: env.FIREBASE_API_KEY || "PASTE_YOUR_REAL_API_KEY_HERE",
+    authDomain: env.FIREBASE_AUTH_DOMAIN || "az-carrom-store.firebaseapp.com",
+    projectId: env.FIREBASE_PROJECT_ID || "az-carrom-store",
+    storageBucket: env.FIREBASE_STORAGE_BUCKET || "az-carrom-store.appspot.com",
+    messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || "PASTE_YOUR_REAL_SENDER_ID_HERE",
+    appId: env.FIREBASE_APP_ID || "PASTE_YOUR_REAL_APP_ID_HERE"
 };
 
 // Initialize Firebase, Firestore & Auth
@@ -325,8 +330,8 @@ function loadDataFromFirestore() {
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
         if (docSnap.exists()) {
             storeSettings = { ...storeSettings, ...docSnap.data() };
-        } else if (auth.currentUser) {
-            // Only create default document if an authenticated admin is logged in
+        } else {
+            if (!auth.currentUser || !auth.currentUser.email || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
             setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
         }
         
@@ -687,64 +692,61 @@ function renderGiveawaysUser() {
 }
 
 // =========================================================================
-// ADMIN PANEL LOGIC (Firebase Authentication + Backup & Restore)
+// ADMIN PANEL LOGIC (Strict Google Authentication + Backup & Restore)
 // =========================================================================
 function initAdminPanel() {
     const loginSection = document.getElementById('adminLogin');
     const dashboardSection = document.getElementById('adminDashboard');
     const loginError = document.getElementById('loginError');
+    const googleSignInBtn = document.getElementById('googleSignInBtn');
     if (!loginSection || !dashboardSection) return;
     
-    // Listen to Firebase Auth session state
-    onAuthStateChanged(auth, (user) => {
+    // Listen to Firebase Auth session state and enforce strict owner email check
+    onAuthStateChanged(auth, async (user) => {
         if (user) {
-            loginSection.classList.add('hidden');
-            dashboardSection.classList.remove('hidden');
-            if (loginError) loginError.classList.add('hidden');
-            renderAdminData();
+            if (user.email && user.email.toLowerCase() === ALLOWED_ADMIN_EMAIL.toLowerCase()) {
+                loginSection.classList.add('hidden');
+                dashboardSection.classList.remove('hidden');
+                if (loginError) loginError.classList.add('hidden');
+                renderAdminData();
+            } else {
+                // Unauthorized Google account: delete user record and sign out immediately
+                await deleteUser(user).catch(() => {});
+                await signOut(auth);
+                dashboardSection.classList.add('hidden');
+                loginSection.classList.remove('hidden');
+                if (loginError) {
+                    loginError.textContent = "Access Denied: Only the authorized owner Gmail can access this console.";
+                    loginError.classList.remove('hidden');
+                }
+            }
         } else {
             dashboardSection.classList.add('hidden');
             loginSection.classList.remove('hidden');
         }
     });
 
-    // Sign in with Firebase Email & Password
-    document.getElementById('adminForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const emailInput = document.getElementById('adminEmail');
-        const passInput = document.getElementById('adminPass');
-        const email = emailInput ? emailInput.value.trim() : '';
-        const pass = passInput ? passInput.value : '';
-
-        if (loginError) loginError.classList.add('hidden');
-
-        // Check if user forgot to replace the dummy API key
-        if (!firebaseConfig.apiKey || firebaseConfig.apiKey.includes("DummyKey") || firebaseConfig.apiKey.includes("PASTE_YOUR_REAL")) {
-            if (loginError) {
-                loginError.textContent = "Config Error: Please paste your real Firebase apiKey in app.js (line 23)!";
-                loginError.classList.remove('hidden');
-            }
-            return;
-        }
-
-        try {
-            await signInWithEmailAndPassword(auth, email, pass);
-            if (passInput) passInput.value = '';
-        } catch (error) {
-            console.error("Firebase Auth Error:", error);
-            if (loginError) {
-                // Show accurate diagnostic message based on Firebase error code
-                if (error.code === 'auth/api-key-not-valid.-please-pass-a-valid-api-key.') {
-                    loginError.textContent = "Invalid Firebase API Key in app.js! Please replace firebaseConfig with your real keys.";
-                } else if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
-                    loginError.textContent = "Invalid email or password. Please double-check your credentials.";
-                } else {
+    // Sign in with Google Popup when #googleSignInBtn is clicked
+    if (googleSignInBtn) {
+        googleSignInBtn.addEventListener('click', async () => {
+            if (loginError) loginError.classList.add('hidden');
+            try {
+                await signInWithPopup(auth, new GoogleAuthProvider());
+            } catch (error) {
+                console.error("Google Sign-In Error:", error);
+                if (loginError) {
                     loginError.textContent = `Login Error (${error.code || 'Auth'}): ${error.message}`;
+                    loginError.classList.remove('hidden');
                 }
-                loginError.classList.remove('hidden');
             }
-        }
-    });
+        });
+    }
+
+    // Prevent default submit on #adminForm if triggered
+    const adminForm = document.getElementById('adminForm');
+    if (adminForm) {
+        adminForm.addEventListener('submit', (e) => e.preventDefault());
+    }
 
     // Logout via Firebase signOut(auth)
     const logoutBtn = document.getElementById('logoutBtn');
@@ -804,6 +806,7 @@ function setupSettingsForm() {
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
         
         const newSettings = {
             whatsapp: document.getElementById('setWhatsapp').value,
@@ -836,6 +839,8 @@ function setupBackupAndRestore() {
     // 1. Export Full Backup (.json)
     if (btnExport) {
         btnExport.addEventListener('click', () => {
+            if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+
             const backupPayload = {
                 exportedAt: Date.now(),
                 storeSettings,
@@ -861,6 +866,8 @@ function setupBackupAndRestore() {
     // 2. Restore Database from Backup (.json)
     if (btnImport && fileInput) {
         btnImport.addEventListener('click', async () => {
+            if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+
             const file = fileInput.files && fileInput.files[0];
             if (!file) {
                 alert("Please select a backup .json file first!");
@@ -869,6 +876,7 @@ function setupBackupAndRestore() {
 
             const reader = new FileReader();
             reader.onload = async (event) => {
+                if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
                 try {
                     const backupData = JSON.parse(event.target.result);
                     btnImport.disabled = true;
@@ -988,6 +996,8 @@ function setupSocialForm() {
 }
 
 async function saveSocialData(imgUrl) {
+    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+
     const editId = document.getElementById('socEditId').value;
     const socData = { 
         url: document.getElementById('socUrl').value,
@@ -1029,6 +1039,8 @@ function editSocialLink(id) {
 }
 
 async function deleteSocialLink(id) {
+    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+
     if (confirm("Delete this floating social link?")) {
         try {
             await deleteDoc(doc(db, "socials", id));
@@ -1112,6 +1124,8 @@ function setupProductForm() {
 }
 
 async function saveProductData(imgUrl) {
+    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+
     const editId = document.getElementById('prodEditId').value;
     const tierRows = document.querySelectorAll('#adminTiersContainer .tier-row');
     const extractedTiers = [];
@@ -1186,6 +1200,8 @@ function editProduct(id) {
 }
 
 async function deleteProduct(id) {
+    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+
     if (confirm("Delete this product from catalog?")) {
         try {
             await deleteDoc(doc(db, "products", id));
@@ -1250,6 +1266,8 @@ function setupGiveawayForm() {
 }
 
 async function saveGiveawayData(imgUrl) {
+    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+
     const editId = document.getElementById('giveEditId').value;
     const giveData = {
         title: document.getElementById('giveTitle').value.trim(),
@@ -1301,6 +1319,8 @@ function editGiveaway(id) {
 }
 
 async function deleteGiveaway(id) {
+    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+
     if (confirm("Delete this giveaway drop?")) {
         try {
             await deleteDoc(doc(db, "giveaways", id));
