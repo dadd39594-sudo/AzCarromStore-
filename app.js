@@ -1,7 +1,7 @@
 // =========================================================================
-// 🔴 FIREBASE CONFIGURATION
+// 🔴 FIREBASE CONFIGURATION (v9.23.0 Modular SDK)
 // =========================================================================
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
 import { 
     getFirestore, 
     collection, 
@@ -11,7 +11,13 @@ import {
     updateDoc, 
     deleteDoc, 
     onSnapshot 
-} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { 
+    getAuth, 
+    signInWithEmailAndPassword, 
+    onAuthStateChanged, 
+    signOut 
+} from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
 
 const firebaseConfig = {
     apiKey: "AIzaSyDummyKey_ReplaceWithYourOwnIfChanged",
@@ -22,16 +28,14 @@ const firebaseConfig = {
     appId: "1:123456789:web:abcdef"
 };
 
-// Initialize Firebase
+// Initialize Firebase, Firestore & Auth
 const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
+const auth = getAuth(app);
 
 // =========================================================================
-// 🔴 CONSTANTS & HARDCODED CREDENTIALS
+// 🔴 GLOBAL STATE
 // =========================================================================
-const ADMIN_PASSWORD = "AZDAS_YTGMAIL_PASSWORD";
-
-// Default Store Data State
 let storeSettings = {
     whatsapp: "919876543210",
     telegram: "@AZCarromAdmin"
@@ -43,6 +47,49 @@ let socialLinks = [];
 // Search Filter & Loading Flags
 let currentSearchQuery = "";
 let isProductsLoaded = false;
+let isGiveawaysLoaded = false;
+
+// Track notified item IDs in current session so we don't spam system notifications
+const notifiedItemIds = new Set();
+const FORTY_EIGHT_HOURS_MS = 172800000; // 48 hours in milliseconds
+
+// =========================================================================
+// 0. ANTI-INSPECT & CODE PROTECTION SHIELD
+// =========================================================================
+function initSecurityShield() {
+    // 1. Disable Right-Click Context Menu
+    document.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        return false;
+    });
+
+    // 2. Block DevTools & Source Inspection Keyboard Shortcuts
+    window.addEventListener('keydown', (e) => {
+        const key = (e.key || '').toUpperCase();
+        const isCtrlOrCmd = e.ctrlKey || e.metaKey;
+
+        // Block F12
+        if (e.key === 'F12' || e.keyCode === 123) {
+            e.preventDefault();
+            e.stopPropagation();
+            return false;
+        }
+
+        // Block Ctrl+Shift+I (Inspect), Ctrl+Shift+J (Console), Ctrl+Shift+C (Element Inspector)
+        if (isCtrlOrCmd && e.shiftKey && (key === 'I' || key === 'J' || key === 'C')) {
+            e.preventDefault();
+            e.stopPropagation();
+            return false;
+        }
+
+        // Block Ctrl+U (View Source) and Ctrl+S (Save Page)
+        if (isCtrlOrCmd && (key === 'U' || key === 'S')) {
+            e.preventDefault();
+            e.stopPropagation();
+            return false;
+        }
+    });
+}
 
 // =========================================================================
 // 1. TELEGRAM USERNAME PARSER
@@ -66,7 +113,7 @@ function extractTelegramUsername(rawInput) {
 }
 
 // =========================================================================
-// 2. SKELETON LOADER GENERATOR (High-Contrast Frosted Pulse)
+// 2. SKELETON LOADERS (Home Products & Giveaway Drops)
 // =========================================================================
 function renderSkeleton(count = 4) {
     const list = document.getElementById('productList');
@@ -81,6 +128,27 @@ function renderSkeleton(count = 4) {
             <div class="product-info">
                 <div class="skeleton skeleton-title"></div>
                 <div class="skeleton skeleton-status"></div>
+            </div>
+        `;
+        list.appendChild(div);
+    }
+}
+
+function renderGiveawaySkeleton(count = 2) {
+    const list = document.getElementById('giveawayList');
+    if (!list) return;
+
+    list.innerHTML = '';
+    for (let i = 0; i < count; i++) {
+        const div = document.createElement('div');
+        div.className = 'tg-post glass-panel skeleton-card';
+        div.innerHTML = `
+            <div class="skeleton skeleton-tg-img"></div>
+            <div class="tg-content">
+                <div class="skeleton skeleton-tg-title"></div>
+                <div class="skeleton skeleton-tg-desc"></div>
+                <div class="skeleton skeleton-tg-desc" style="width: 70%; margin-bottom: 16px;"></div>
+                <div class="skeleton skeleton-tg-btn"></div>
             </div>
         `;
         list.appendChild(div);
@@ -112,6 +180,140 @@ window.addEventListener('popstate', () => {
         closeProductModal(true);
     }
 });
+
+// =========================================================================
+// 4. REAL-TIME PUSH NOTIFICATIONS, HEADER BELL & "NEW" BADGE HELPERS
+// =========================================================================
+function isItemNew(createdAt) {
+    if (!createdAt || typeof createdAt !== 'number') return false;
+    return (Date.now() - createdAt) < FORTY_EIGHT_HOURS_MS;
+}
+
+function formatRelativeTime(timestamp) {
+    if (!timestamp) return "Recently added";
+    const diffSec = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+    if (diffSec < 60) return "Just now";
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHrs = Math.floor(diffMin / 60);
+    if (diffHrs < 24) return `${diffHrs}h ago`;
+    const diffDays = Math.floor(diffHrs / 24);
+    return `${diffDays}d ago`;
+}
+
+function setupNotificationBell() {
+    const bellBtn = document.getElementById('notifBellBtn');
+    const dropdown = document.getElementById('notifDropdown');
+    const badge = document.getElementById('notifBadge');
+    if (!bellBtn || !dropdown) return;
+
+    bellBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        dropdown.classList.toggle('hidden');
+
+        // Request Web Notification permission if not granted yet
+        if ('Notification' in window && Notification.permission === 'default') {
+            Notification.requestPermission().catch(() => {});
+        }
+
+        // Mark all current notifications as seen
+        localStorage.setItem('az_last_seen_time', String(Date.now()));
+        if (badge) {
+            badge.textContent = '0';
+            badge.classList.add('hidden');
+        }
+    });
+
+    // Close notification dropdown when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!dropdown.classList.contains('hidden') && !dropdown.contains(e.target) && e.target !== bellBtn) {
+            dropdown.classList.add('hidden');
+        }
+    });
+}
+
+function evaluateNotificationsAndFeed() {
+    const badge = document.getElementById('notifBadge');
+    const notifList = document.getElementById('notifList');
+    const lastSeenTime = parseInt(localStorage.getItem('az_last_seen_time') || '0', 10);
+
+    // Combine products and giveaways into a unified feed sorted newest first
+    const combinedItems = [
+        ...products.map(p => ({
+            id: `prod_${p.id}`,
+            rawId: p.id,
+            type: 'Product',
+            title: p.name || 'New Product',
+            img: p.img || 'images/Logo.png',
+            createdAt: p.createdAt || 0,
+            href: 'index.html'
+        })),
+        ...giveaways.map(g => ({
+            id: `give_${g.id}`,
+            rawId: g.id,
+            type: 'Giveaway',
+            title: g.title || 'New Giveaway Drop',
+            img: g.img || 'images/Logo.png',
+            createdAt: g.createdAt || 0,
+            href: 'giveaway.html'
+        }))
+    ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+
+    // Count items newer than az_last_seen_time
+    const unseenItems = combinedItems.filter(item => item.createdAt > lastSeenTime);
+
+    // 1. Update Unread Counter Badge
+    if (badge) {
+        if (unseenItems.length > 0) {
+            badge.textContent = unseenItems.length > 99 ? '99+' : String(unseenItems.length);
+            badge.classList.remove('hidden');
+        } else {
+            badge.textContent = '0';
+            badge.classList.add('hidden');
+        }
+    }
+
+    // 2. Trigger Browser System Notification for newly arrived unseen items if permission granted
+    if ('Notification' in window && Notification.permission === 'granted') {
+        unseenItems.forEach(item => {
+            if (!notifiedItemIds.has(item.id)) {
+                notifiedItemIds.add(item.id);
+                try {
+                    new Notification("AZ Carrom Store - New Drop! 🔥", {
+                        body: item.title,
+                        icon: "images/Logo.png"
+                    });
+                } catch (err) {
+                    console.warn("System notification blocked or unsupported in this context:", err);
+                }
+            }
+        });
+    }
+
+    // 3. Render Frosted-Glass Dropdown List (top 8 recent items)
+    if (notifList) {
+        const recentItems = combinedItems.slice(0, 8);
+        if (recentItems.length === 0) {
+            notifList.innerHTML = `<p class="notif-empty">No recent drops or products yet.</p>`;
+        } else {
+            notifList.innerHTML = '';
+            recentItems.forEach(item => {
+                const a = document.createElement('a');
+                a.href = item.href;
+                a.className = 'notif-item';
+                const badgeHtml = isItemNew(item.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
+                a.innerHTML = `
+                    <img src="${escapeHtml(item.img)}" class="notif-item-img" alt="${escapeHtml(item.title)}" onerror="this.src='https://placehold.co/60x60/0f1526/00f3ff?text=AZ'">
+                    <div class="notif-item-info">
+                        <div class="notif-item-title">${escapeHtml(item.title)} ${badgeHtml}</div>
+                        <div class="notif-item-meta">${escapeHtml(item.type)} • ${formatRelativeTime(item.createdAt)}</div>
+                    </div>
+                `;
+                notifList.appendChild(a);
+            });
+        }
+    }
+}
 
 // =========================================================================
 // FIREBASE: FETCH DATA (READ VIA REAL-TIME SNAPSHOTS)
@@ -152,6 +354,7 @@ function loadDataFromFirestore() {
         if (document.getElementById('adminProductList')) {
             renderAdminProducts();
         }
+        evaluateNotificationsAndFeed();
     }, (error) => {
         console.error("Error fetching products snapshot:", error);
         isProductsLoaded = true;
@@ -162,10 +365,12 @@ function loadDataFromFirestore() {
 
     // 3. Listen to Giveaways
     onSnapshot(collection(db, "giveaways"), (snapshot) => {
-        giveaways = [];
+        isGiveawaysLoaded = true;
+        const loaded = [];
         snapshot.forEach(document => {
-            giveaways.push({ id: document.id, ...document.data() });
+            loaded.push({ id: document.id, ...document.data() });
         });
+        giveaways = loaded;
         
         if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm')) {
             renderGiveawaysUser();
@@ -173,7 +378,14 @@ function loadDataFromFirestore() {
         if (document.getElementById('adminGiveawayList')) {
             renderAdminGiveaways();
         }
-    }, (error) => console.error("Error fetching giveaways snapshot:", error));
+        evaluateNotificationsAndFeed();
+    }, (error) => {
+        console.error("Error fetching giveaways snapshot:", error);
+        isGiveawaysLoaded = true;
+        if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm')) {
+            renderGiveawaysUser();
+        }
+    });
 
     // 4. Listen to Social Links
     onSnapshot(collection(db, "socials"), (snapshot) => {
@@ -193,18 +405,26 @@ function loadDataFromFirestore() {
 // PAGE LOAD LOGIC (Executes on Every Page)
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
-    
+    // Activate Anti-Inspect & Code Protection Shield across all pages
+    initSecurityShield();
+
     // Clean hash on initial load if no modal is active
     if (window.location.hash === '#modal_open') {
         history.replaceState(null, null, window.location.pathname);
     }
 
-    // 1. Initial Skeleton Display on Home Page
+    // 1. Initial Skeleton Display on Home Page & Giveaway Page
     if (document.getElementById('productList') && !isProductsLoaded) {
         renderSkeleton(4);
     }
+    if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm') && !isGiveawaysLoaded) {
+        renderGiveawaySkeleton(2);
+    }
 
-    // 2. Minimalist Search Bar Live Filter Listener
+    // 2. Setup Header Notification Bell
+    setupNotificationBell();
+
+    // 3. Minimalist Search Bar Live Filter Listener
     const searchInput = document.getElementById('productSearch');
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
@@ -263,13 +483,13 @@ function renderFloatingSocials() {
         a.className = 'social-icon glass-panel';
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.innerHTML = `<img src="${link.img || 'images/Logo.png'}" alt="Social Icon">`;
+        a.innerHTML = `<img src="${link.img || 'images/Logo.png'}" alt="Social Icon" onerror="this.src='https://placehold.co/44x44/0f1526/00f3ff?text=AZ'">`;
         container.appendChild(a);
     });
 }
 
 // =========================================================================
-// HOME PAGE - RENDER PRODUCTS (BENTO GRID WITH LIVE SEARCH FILTER)
+// HOME PAGE - RENDER PRODUCTS (BENTO GRID WITH LIVE SEARCH & "NEW" BADGE)
 // =========================================================================
 function renderProductsHome() {
     const list = document.getElementById('productList');
@@ -309,13 +529,14 @@ function renderProductsHome() {
     
     filteredProducts.forEach(prod => {
         const displayPrice = prod.tiers && prod.tiers.length > 0 ? `Starts at ${prod.tiers[0].price}` : 'Check Pricing';
+        const newBadgeMarkup = isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
 
         const div = document.createElement('div');
         div.className = 'product-item glass-panel';
         div.innerHTML = `
-            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="${escapeHtml(prod.name || 'Product')}">
+            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="${escapeHtml(prod.name || 'Product')}" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
             <div class="product-info">
-                <h3 class="product-title">${escapeHtml(prod.name || '')}</h3>
+                <h3 class="product-title">${escapeHtml(prod.name || '')}${newBadgeMarkup}</h3>
                 <p class="product-status">${escapeHtml(displayPrice)}</p>
             </div>
         `;
@@ -342,7 +563,7 @@ function openProductModal(prod) {
     if (!modal) return;
     
     document.getElementById('modalImg').src = prod.img || 'images/Logo.png';
-    document.getElementById('modalTitle').textContent = prod.name;
+    document.getElementById('modalTitle').innerHTML = `${escapeHtml(prod.name || '')}${isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : ''}`;
     document.getElementById('modalDesc').textContent = prod.desc;
 
     const tiersContainer = document.getElementById('modalTiersContainer');
@@ -432,7 +653,7 @@ function openProductModal(prod) {
 }
 
 // =========================================================================
-// GIVEAWAY PAGE (Clean Bento Card Layout)
+// GIVEAWAY PAGE (Clean Bento Card Layout + "NEW 🔥" Badge)
 // =========================================================================
 function renderGiveawaysUser() {
     const list = document.getElementById('giveawayList');
@@ -450,12 +671,13 @@ function renderGiveawaysUser() {
     }
 
     giveaways.forEach(give => {
+        const newBadgeMarkup = isItemNew(give.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
         const div = document.createElement('div');
         div.className = 'tg-post glass-panel';
         div.innerHTML = `
             ${give.img ? `<img src="${give.img}" class="tg-img" alt="Giveaway">` : ''}
             <div class="tg-content">
-                <h3 class="tg-title">${escapeHtml(give.title)}</h3>
+                <h3 class="tg-title">${escapeHtml(give.title)}${newBadgeMarkup}</h3>
                 <div class="tg-desc">${escapeHtml(give.desc)}</div>
                 <a href="${give.link}" target="_blank" rel="noopener noreferrer" class="cyber-btn tg-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Claim Drop</a>
             </div>
@@ -465,39 +687,60 @@ function renderGiveawaysUser() {
 }
 
 // =========================================================================
-// ADMIN PANEL LOGIC (Login preserved with ADMIN_PASSWORD)
+// ADMIN PANEL LOGIC (Firebase Authentication + Backup & Restore)
 // =========================================================================
 function initAdminPanel() {
     const loginSection = document.getElementById('adminLogin');
     const dashboardSection = document.getElementById('adminDashboard');
+    const loginError = document.getElementById('loginError');
     if (!loginSection || !dashboardSection) return;
     
-    if (sessionStorage.getItem('az_admin_logged_in') === 'true') {
-        loginSection.classList.add('hidden');
-        dashboardSection.classList.remove('hidden');
-        renderAdminData();
-    }
-
-    document.getElementById('adminForm').addEventListener('submit', (e) => {
-        e.preventDefault();
-        const pass = document.getElementById('adminPass').value;
-        if (pass === ADMIN_PASSWORD) {
-            sessionStorage.setItem('az_admin_logged_in', 'true');
-            document.getElementById('adminPass').value = '';
-            document.getElementById('loginError').classList.add('hidden');
+    // Listen to Firebase Auth session state
+    onAuthStateChanged(auth, (user) => {
+        if (user) {
             loginSection.classList.add('hidden');
             dashboardSection.classList.remove('hidden');
+            if (loginError) loginError.classList.add('hidden');
             renderAdminData();
         } else {
-            document.getElementById('loginError').classList.remove('hidden');
+            dashboardSection.classList.add('hidden');
+            loginSection.classList.remove('hidden');
         }
     });
 
-    document.getElementById('logoutBtn').addEventListener('click', () => {
-        sessionStorage.removeItem('az_admin_logged_in');
-        dashboardSection.classList.add('hidden');
-        loginSection.classList.remove('hidden');
+    // Sign in with Firebase Email & Password
+    document.getElementById('adminForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const emailInput = document.getElementById('adminEmail');
+        const passInput = document.getElementById('adminPass');
+        const email = emailInput ? emailInput.value.trim() : '';
+        const pass = passInput ? passInput.value : '';
+
+        if (loginError) loginError.classList.add('hidden');
+
+        try {
+            await signInWithEmailAndPassword(auth, email, pass);
+            if (passInput) passInput.value = '';
+        } catch (error) {
+            console.error("Firebase Auth Error:", error);
+            if (loginError) {
+                loginError.textContent = "Unauthorized credentials. Access denied.";
+                loginError.classList.remove('hidden');
+            }
+        }
     });
+
+    // Logout via Firebase signOut(auth)
+    const logoutBtn = document.getElementById('logoutBtn');
+    if (logoutBtn) {
+        logoutBtn.addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Error signing out:", error);
+            }
+        });
+    }
 
     const tabs = [
         { btn: document.getElementById('tabProducts'), sec: document.getElementById('sectionProducts') },
@@ -521,6 +764,7 @@ function initAdminPanel() {
     setupProductForm();
     setupGiveawayForm();
     setupSettingsForm();
+    setupBackupAndRestore();
     setupSocialForm(); 
 }
 
@@ -566,6 +810,130 @@ function setupSettingsForm() {
     });
 }
 
+// ================= ADMIN: 1-CLICK DATABASE BACKUP & RESTORE =================
+function setupBackupAndRestore() {
+    const btnExport = document.getElementById('btnExportBackup');
+    const btnImport = document.getElementById('btnImportBackup');
+    const fileInput = document.getElementById('backupFileInput');
+    const statusMsg = document.getElementById('backupStatusMsg');
+
+    // 1. Export Full Backup (.json)
+    if (btnExport) {
+        btnExport.addEventListener('click', () => {
+            const backupPayload = {
+                exportedAt: Date.now(),
+                storeSettings,
+                products,
+                giveaways,
+                socialLinks
+            };
+
+            const jsonString = JSON.stringify(backupPayload, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'az_carrom_backup.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+    }
+
+    // 2. Restore Database from Backup (.json)
+    if (btnImport && fileInput) {
+        btnImport.addEventListener('click', async () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) {
+                alert("Please select a backup .json file first!");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const backupData = JSON.parse(event.target.result);
+                    btnImport.disabled = true;
+                    btnImport.textContent = "⏳ Restoring Database...";
+
+                    // Restore Settings
+                    if (backupData.storeSettings && typeof backupData.storeSettings === 'object') {
+                        await setDoc(doc(db, "settings", "global"), {
+                            whatsapp: backupData.storeSettings.whatsapp || "919876543210",
+                            telegram: backupData.storeSettings.telegram || "@AZCarromAdmin"
+                        });
+                    }
+
+                    // Restore Products
+                    if (Array.isArray(backupData.products)) {
+                        for (const item of backupData.products) {
+                            const { id, ...data } = item;
+                            const payload = {
+                                ...data,
+                                createdAt: data.createdAt || Date.now()
+                            };
+                            if (id) {
+                                await setDoc(doc(db, "products", String(id)), payload);
+                            } else {
+                                await addDoc(collection(db, "products"), payload);
+                            }
+                        }
+                    }
+
+                    // Restore Giveaways
+                    if (Array.isArray(backupData.giveaways)) {
+                        for (const item of backupData.giveaways) {
+                            const { id, ...data } = item;
+                            const payload = {
+                                ...data,
+                                createdAt: data.createdAt || Date.now()
+                            };
+                            if (id) {
+                                await setDoc(doc(db, "giveaways", String(id)), payload);
+                            } else {
+                                await addDoc(collection(db, "giveaways"), payload);
+                            }
+                        }
+                    }
+
+                    // Restore Social Links
+                    if (Array.isArray(backupData.socialLinks)) {
+                        for (const item of backupData.socialLinks) {
+                            const { id, ...data } = item;
+                            if (id) {
+                                await setDoc(doc(db, "socials", String(id)), data);
+                            } else {
+                                await addDoc(collection(db, "socials"), data);
+                            }
+                        }
+                    }
+
+                    fileInput.value = '';
+                    if (statusMsg) {
+                        statusMsg.textContent = "Database Restored Successfully!";
+                        statusMsg.style.color = "var(--accent-emerald)";
+                        statusMsg.classList.remove('hidden');
+                        setTimeout(() => statusMsg.classList.add('hidden'), 4000);
+                    }
+                } catch (err) {
+                    console.error("Error restoring database from backup:", err);
+                    if (statusMsg) {
+                        statusMsg.textContent = "Failed to restore backup. Invalid JSON or permission error.";
+                        statusMsg.style.color = "var(--accent-red)";
+                        statusMsg.classList.remove('hidden');
+                    }
+                } finally {
+                    btnImport.disabled = false;
+                    btnImport.textContent = "📤 Restore Database from Backup";
+                }
+            };
+            reader.readAsText(file);
+        });
+    }
+}
+
 // ================= ADMIN: FLOATING SOCIAL LINKS =================
 function renderAdminSocials() {
     const list = document.getElementById('adminSocialList');
@@ -576,7 +944,7 @@ function renderAdminSocials() {
         const div = document.createElement('div');
         div.className = 'product-item glass-panel'; 
         div.innerHTML = `
-            <img src="${soc.img || 'images/Logo.png'}" class="product-icon" alt="Icon">
+            <img src="${soc.img || 'images/Logo.png'}" class="product-icon" alt="Icon" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
             <div class="product-info">
                 <h3 class="product-title" style="font-size: 0.88rem;">${escapeHtml(soc.url)}</h3>
                 <div class="admin-list-actions">
@@ -675,11 +1043,12 @@ function renderAdminProducts() {
         const div = document.createElement('div');
         div.className = 'product-item glass-panel';
         const tierCount = prod.tiers ? prod.tiers.length : 0;
+        const newBadgeMarkup = isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
         
         div.innerHTML = `
-            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="Product">
+            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="Product" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
             <div class="product-info">
-                <h3 class="product-title">${escapeHtml(prod.name)}</h3>
+                <h3 class="product-title">${escapeHtml(prod.name)}${newBadgeMarkup}</h3>
                 <p class="product-status" style="color: var(--text-muted); font-size: 0.8rem;">${tierCount} Pricing Tiers configured</p>
                 <div class="admin-list-actions">
                     <button onclick="editProduct('${prod.id}')" class="cyber-btn small-btn">Edit</button>
@@ -711,6 +1080,11 @@ function setupProductForm() {
     const form = document.getElementById('productForm');
     if (!form) return;
     
+    // Ensure at least 1 default tier input row is shown on load
+    if (document.getElementById('adminTiersContainer') && document.getElementById('adminTiersContainer').children.length === 0) {
+        appendAdminTierRow();
+    }
+
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const imgUrl = document.getElementById('prodImageUrl').value;
@@ -743,15 +1117,20 @@ async function saveProductData(imgUrl) {
     try {
         if (editId) {
             let existing = products.find(p => p.id === editId);
+            // Keep existing createdAt when editing
+            prodData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
             if (existing) {
                 existing.name = prodData.name;
                 existing.desc = prodData.desc;
                 existing.updateLink = prodData.updateLink;
                 existing.tiers = prodData.tiers;
                 existing.img = prodData.img;
+                existing.createdAt = prodData.createdAt;
             }
             await updateDoc(doc(db, "products", editId), prodData);
         } else {
+            // Automatically save createdAt: Date.now() when creating a new Product
+            prodData.createdAt = Date.now();
             const docRef = await addDoc(collection(db, "products"), prodData);
             products.push({ id: docRef.id, ...prodData });
         }
@@ -822,12 +1201,13 @@ function renderAdminGiveaways() {
     list.innerHTML = '';
     
     giveaways.forEach(give => {
+        const newBadgeMarkup = isItemNew(give.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
         const div = document.createElement('div');
         div.className = 'tg-post glass-panel';
         div.innerHTML = `
             ${give.img ? `<img src="${give.img}" class="tg-img" alt="Giveaway">` : ''}
             <div class="tg-content">
-                <h3 class="tg-title">${escapeHtml(give.title)}</h3>
+                <h3 class="tg-title">${escapeHtml(give.title)}${newBadgeMarkup}</h3>
                 <div class="tg-desc">${escapeHtml(give.desc)}</div>
                 <div class="admin-list-actions" style="margin-top: 12px;">
                     <button onclick="editGiveaway('${give.id}')" class="cyber-btn small-btn">Edit</button>
@@ -865,14 +1245,19 @@ async function saveGiveawayData(imgUrl) {
     try {
         if (editId) {
             let existing = giveaways.find(g => g.id === editId);
+            // Keep existing createdAt when editing
+            giveData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
             if (existing) {
                 existing.title = giveData.title;
                 existing.desc = giveData.desc;
                 existing.link = giveData.link;
                 existing.img = giveData.img;
+                existing.createdAt = giveData.createdAt;
             }
             await updateDoc(doc(db, "giveaways", editId), giveData);
         } else {
+            // Automatically save createdAt: Date.now() when creating a new Giveaway
+            giveData.createdAt = Date.now();
             const docRef = await addDoc(collection(db, "giveaways"), giveData);
             giveaways.push({ id: docRef.id, ...giveData });
         }
