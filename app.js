@@ -79,6 +79,7 @@ let adSecondsLeft = 15;
 let adScreenTapCount = 0;
 let isAdCompleted = false;
 let adCooldownUntil = 0;
+let activeAdRewardItem = null;
 
 // Track notified item IDs in current session so we don't spam system notifications
 const notifiedItemIds = new Set();
@@ -565,13 +566,13 @@ function loadDataFromFirestore() {
         if (document.getElementById('setEmailWebhook')) {
             document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
         }
-        if (document.getElementById('setAdTitle')) {
+        if (document.getElementById('setAdTitle') && !document.getElementById('rewEditId')?.value) {
             document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
         }
-        if (document.getElementById('setAdPoints')) {
+        if (document.getElementById('setAdPoints') && !document.getElementById('rewEditId')?.value) {
             document.getElementById('setAdPoints').value = storeSettings.adPoints || 10;
         }
-        if (document.getElementById('setAdMediaUrl')) {
+        if (document.getElementById('setAdMediaUrl') && !document.getElementById('rewEditId')?.value) {
             document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
         }
         if (document.getElementById('setAdCtaUrl')) {
@@ -831,7 +832,7 @@ function initEarnPage() {
             const url = getReferralUrlForCurrentUser();
             navigator.clipboard.writeText(url).catch(() => {});
             if (earnToast) {
-                earnToast.textContent = `Referral link copied! Share ${url} to earn +20 Pts per friend.`;
+                earnToast.textContent = `✅ Referral link copied! Share ${url} to earn +20 Pts per friend.`;
                 earnToast.classList.remove('hidden');
                 setTimeout(() => earnToast.classList.add('hidden'), 4000);
             }
@@ -840,24 +841,30 @@ function initEarnPage() {
 
     if (btnWatchAd) {
         btnWatchAd.addEventListener('click', () => {
-            if (!auth.currentUser || !currentUserProfile) {
-                if (loginGateModal) loginGateModal.classList.remove('hidden');
-                return;
-            }
-            const now = Date.now();
-            if (now < adCooldownUntil) {
-                const waitSec = Math.ceil((adCooldownUntil - now) / 1000);
-                alert(`Please wait ${waitSec}s cooldown before watching the next ad.`);
-                return;
-            }
-            start15SecondAdPopup();
+            triggerWatchAdFlow(null);
         });
     }
 
     setupAdAntiAutoClickerListeners();
 }
 
-function start15SecondAdPopup() {
+function triggerWatchAdFlow(rewardItem = null) {
+    const loginGateModal = document.getElementById('loginGateModal');
+    if (!auth.currentUser || !currentUserProfile) {
+        if (loginGateModal) loginGateModal.classList.remove('hidden');
+        return;
+    }
+    const now = Date.now();
+    if (now < adCooldownUntil) {
+        const waitSec = Math.ceil((adCooldownUntil - now) / 1000);
+        alert(`Please wait ${waitSec}s cooldown before watching the next ad.`);
+        return;
+    }
+    activeAdRewardItem = rewardItem || null;
+    start15SecondAdPopup(activeAdRewardItem);
+}
+
+function start15SecondAdPopup(rewardItem = null) {
     const adModal = document.getElementById('adWatchModal');
     const countdownBadge = document.getElementById('adCountdownBadge');
     const closeBtn = document.getElementById('adCloseBtn');
@@ -865,7 +872,11 @@ function start15SecondAdPopup() {
     const mediaStage = document.getElementById('adMediaStage');
     if (!adModal || !countdownBadge || !closeBtn || !mediaStage) return;
 
-    const ptsReward = Number(storeSettings.adPoints) || 10;
+    const ptsReward = Number((rewardItem && rewardItem.adPoints) || storeSettings.adPoints) || 10;
+    const effectiveAdTitle = (rewardItem && rewardItem.adTitle) ? rewardItem.adTitle : (storeSettings.adTitle || "AZ Carrom VIP Sponsor");
+    const mediaUrl = ((rewardItem && rewardItem.adMediaUrl) ? rewardItem.adMediaUrl : (storeSettings.adMediaUrl || "")).trim();
+    const ctaUrl = (storeSettings.adCtaUrl || "https://t.me/AZCarromAdmin").trim();
+
     adSecondsLeft = 15;
     adScreenTapCount = 0;
     isAdCompleted = false;
@@ -873,12 +884,8 @@ function start15SecondAdPopup() {
     // Hide close button during 15s countdown
     closeBtn.className = 'ad-random-close-btn hidden';
     closeBtn.textContent = `✕ Claim +${ptsReward} Pts`;
-    sponsorTitle.textContent = storeSettings.adTitle || "AZ Carrom VIP Sponsor";
+    sponsorTitle.textContent = effectiveAdTitle;
     countdownBadge.textContent = `15s remaining...`;
-
-    // Render Ad Video, Image, or Fallback Promo Stage
-    const mediaUrl = (storeSettings.adMediaUrl || "").trim();
-    const ctaUrl = (storeSettings.adCtaUrl || "https://t.me/AZCarromAdmin").trim();
 
     if (mediaUrl && /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl)) {
         mediaStage.innerHTML = `
@@ -903,7 +910,7 @@ function start15SecondAdPopup() {
             <div class="glass-panel" style="max-width: 480px; width: 100%; padding: 32px 24px; border-radius: 20px; text-align: center; border: 1px solid rgba(0,243,255,0.35);">
                 <div style="font-size: 3rem; margin-bottom: 12px;">🎯</div>
                 <span class="new-badge" style="margin-bottom: 10px;">OFFICIAL SPONSOR</span>
-                <h2 class="distinct-title" style="font-size: 1.35rem; margin-bottom: 10px;">${escapeHtml(storeSettings.adTitle || 'AZ Carrom VIP Aim Guide & Scripts')}</h2>
+                <h2 class="distinct-title" style="font-size: 1.35rem; margin-bottom: 10px;">${escapeHtml(effectiveAdTitle || 'AZ Carrom VIP Aim Guide & Scripts')}</h2>
                 <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.6;">
                     Dominate every match with 100% precision laser lines, auto-pocket prediction, and anti-ban protection. Keep watching until the 15s timer finishes to claim your points!
                 </p>
@@ -986,7 +993,7 @@ function setupAdAntiAutoClickerListeners() {
             return;
         }
 
-        const ptsReward = Number(storeSettings.adPoints) || 10;
+        const ptsReward = Number((activeAdRewardItem && activeAdRewardItem.adPoints) || storeSettings.adPoints) || 10;
         isAdCompleted = false;
         adModal.classList.add('hidden');
         adCooldownUntil = Date.now() + 5000; // 5-second cooldown
@@ -1014,11 +1021,12 @@ function renderEarnRewards() {
     if (!list) return;
     list.innerHTML = '';
 
+    // No hardcoded fake rewards: show clean empty state if rewards collection is empty
     if (rewards.length === 0) {
         list.innerHTML = `
-            <div class="glass-panel" style="grid-column: 1 / -1; padding: 36px 20px; text-align: center; border-radius: 14px;">
-                <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Unlockable Rewards Configured Yet</p>
-                <p style="color: var(--text-muted); font-size: 0.85rem;">Keep earning points! New VIP rewards will be added soon.</p>
+            <div class="tg-post glass-panel" style="padding: 36px 20px; text-align: center;">
+                <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Active Reward Drops Yet</p>
+                <p style="color: var(--text-muted); font-size: 0.85rem;">Add rewards in Admin Console to publish unlockable VIP drops here.</p>
             </div>
         `;
         return;
@@ -1029,35 +1037,51 @@ function renderEarnRewards() {
 
     rewards.forEach(rew => {
         const cost = Number(rew.pointsCost) || 100;
+        const perAdPts = Number(rew.adPoints || storeSettings.adPoints) || 10;
         const isAlreadyClaimed = claimedList.includes(rew.id);
         const canUnlock = isAlreadyClaimed || (userPoints >= cost);
         const progressPct = isAlreadyClaimed ? 100 : Math.min(100, Math.floor((userPoints / cost) * 100));
         const newBadgeMarkup = isItemNew(rew.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
 
         const card = document.createElement('div');
-        card.className = 'reward-card glass-panel';
+        card.className = `tg-post reward-post glass-panel ${canUnlock ? 'unlocked-card' : ''}`;
         card.innerHTML = `
-            ${rew.img ? `<img src="${escapeHtml(rew.img)}" class="reward-img" alt="${escapeHtml(rew.title)}" onerror="this.src='https://placehold.co/400x200/0f1526/00f3ff?text=VIP+Reward'">` : ''}
-            <div class="reward-body">
-                <span class="reward-cost-pill">💎 ${cost} Points Target</span>
-                <h3 class="tg-title" style="font-size: 1.05rem;">${escapeHtml(rew.title)}${newBadgeMarkup}</h3>
-                <p class="tg-desc" style="font-size: 0.84rem; margin-bottom: 8px; flex: 1;">${escapeHtml(rew.desc)}</p>
-                
-                <div class="reward-progress-track">
-                    <div class="reward-progress-fill" style="width: ${progressPct}%;"></div>
-                </div>
-                <div class="reward-progress-text">
-                    ${isAlreadyClaimed ? '✅ Already Unlocked by You' : `${userPoints} / ${cost} Points (${progressPct}%)`}
+            ${rew.img ? `<img src="${escapeHtml(rew.img)}" class="tg-img reward-banner-img" alt="${escapeHtml(rew.title)}" onerror="this.src='https://placehold.co/600x240/0f1526/00f3ff?text=VIP+Reward'">` : ''}
+            <div class="tg-content">
+                <div class="reward-top-meta">
+                    <span class="reward-cost-pill">💎 ${cost} Points Target</span>
+                    <span class="reward-status-tag ${canUnlock ? 'ready' : ''}">
+                        ${isAlreadyClaimed ? '✅ Claimed' : canUnlock ? '🔓 Target Completed' : `${Math.max(0, cost - userPoints)} Pts Remaining`}
+                    </span>
                 </div>
 
-                <button type="button" class="cyber-btn reward-action-btn" style="${canUnlock ? 'background: var(--accent-emerald); color: #fff; border: none;' : 'background: rgba(255,255,255,0.05); color: var(--text-muted);'}">
-                    ${canUnlock ? '🔓 Unlocked • Get It Now!' : `🔒 Locked • Need ${Math.max(0, cost - userPoints)} More Pts`}
+                <h3 class="tg-title">${escapeHtml(rew.title)}${newBadgeMarkup}</h3>
+                <div class="tg-desc">${escapeHtml(rew.desc)}</div>
+                
+                <div class="reward-progress-box">
+                    <div class="reward-progress-track">
+                        <div class="reward-progress-fill" style="width: ${progressPct}%;"></div>
+                    </div>
+                    <div class="reward-progress-text">
+                        <span>${isAlreadyClaimed ? '✅ Unlocked in Your Account' : `${userPoints} / ${cost} Points`}</span>
+                        <strong style="color: ${canUnlock ? 'var(--accent-emerald)' : 'var(--accent-cyan)'};">${progressPct}% Completed</strong>
+                    </div>
+                </div>
+
+                <button type="button" class="cyber-btn reward-action-btn ${canUnlock ? 'reward-claim-ready-btn' : 'reward-watch-btn'}">
+                    ${canUnlock ? '🔓 Claim Reward Now' : `🎬 Watch 15s Ad (+${perAdPts} Points)`}
                 </button>
             </div>
         `;
 
         const btn = card.querySelector('.reward-action-btn');
-        btn.addEventListener('click', () => handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed));
+        btn.addEventListener('click', () => {
+            if (canUnlock) {
+                handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed);
+            } else {
+                triggerWatchAdFlow(rew);
+            }
+        });
         list.appendChild(card);
     });
 }
@@ -1073,7 +1097,7 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
     const userPoints = Number(currentUserProfile.points) || 0;
 
     if (!canUnlock) {
-        alert(`🔒 You need ${cost - userPoints} more points to unlock "${rew.title}". Watch 15s ads or share your referral link!`);
+        triggerWatchAdFlow(rew);
         return;
     }
 
@@ -1163,11 +1187,11 @@ function renderLeaderboard() {
         row.innerHTML = `
             <div class="leader-left">
                 <div class="rank-badge ${rankClass}">#${rank}</div>
-                <div style="min-width: 0;">
+                <div style="min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                     <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                         ${escapeHtml(u.name || 'AZ Player')}
                     </div>
-                    <div style="font-size: 0.74rem; color: var(--accent-cyan);">${escapeHtml(u.username || '@player')}</div>
+                    <span class="username-pill" style="padding: 2px 9px; font-size: 0.7rem;">${escapeHtml(u.username || '@player')}</span>
                 </div>
             </div>
             <div style="font-size: 0.92rem; font-weight: 700; color: var(--accent-emerald); flex-shrink: 0;">
@@ -1477,13 +1501,13 @@ function renderAdminData() {
     if (document.getElementById('setEmailWebhook')) {
         document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
     }
-    if (document.getElementById('setAdTitle')) {
+    if (document.getElementById('setAdTitle') && !document.getElementById('rewEditId')?.value) {
         document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
     }
-    if (document.getElementById('setAdPoints')) {
+    if (document.getElementById('setAdPoints') && !document.getElementById('rewEditId')?.value) {
         document.getElementById('setAdPoints').value = storeSettings.adPoints || 10;
     }
-    if (document.getElementById('setAdMediaUrl')) {
+    if (document.getElementById('setAdMediaUrl') && !document.getElementById('rewEditId')?.value) {
         document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
     }
     if (document.getElementById('setAdCtaUrl')) {
@@ -1523,36 +1547,8 @@ function setupSettingsForm() {
     });
 }
 
-// ================= ADMIN: REWARDS & 15S ADS TAB =================
+// ================= ADMIN: UNIFIED EARN REWARDS & 15S ADS TAB =================
 function setupRewardsAndAdForm() {
-    const adForm = document.getElementById('adConfigForm');
-    if (adForm) {
-        adForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!isSuperAdmin()) return;
-
-            const updatedSettings = {
-                ...storeSettings,
-                adTitle: document.getElementById('setAdTitle').value.trim(),
-                adPoints: Number(document.getElementById('setAdPoints').value) || 10,
-                adMediaUrl: document.getElementById('setAdMediaUrl').value.trim(),
-                adCtaUrl: document.getElementById('setAdCtaUrl').value.trim()
-            };
-
-            try {
-                await setDoc(doc(db, "settings", "global"), updatedSettings);
-                storeSettings = updatedSettings;
-                const msg = document.getElementById('adConfigSuccess');
-                if (msg) {
-                    msg.classList.remove('hidden');
-                    setTimeout(() => msg.classList.add('hidden'), 3000);
-                }
-            } catch (err) {
-                console.error("Error saving ad config:", err);
-            }
-        });
-    }
-
     const rewForm = document.getElementById('rewardForm');
     if (rewForm) {
         rewForm.addEventListener('submit', async (e) => {
@@ -1571,14 +1567,19 @@ function renderAdminRewards() {
     list.innerHTML = '';
 
     rewards.forEach(rew => {
+        const newBadgeMarkup = isItemNew(rew.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
         const div = document.createElement('div');
-        div.className = 'product-item glass-panel';
+        div.className = 'tg-post glass-panel';
         div.innerHTML = `
-            <img src="${rew.img || 'images/Logo.png'}" class="product-icon" alt="Reward" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
-            <div class="product-info">
-                <h3 class="product-title">${escapeHtml(rew.title)}</h3>
-                <p class="product-status">💎 ${Number(rew.pointsCost) || 100} Points Target</p>
-                <div class="admin-list-actions">
+            ${rew.img ? `<img src="${escapeHtml(rew.img)}" class="tg-img reward-banner-img" alt="Reward">` : ''}
+            <div class="tg-content">
+                <div class="reward-top-meta">
+                    <span class="reward-cost-pill">💎 ${Number(rew.pointsCost) || 50} Points Target</span>
+                    <span class="reward-status-tag">🎬 +${Number(rew.adPoints || storeSettings.adPoints) || 10} Pts / 15s Ad</span>
+                </div>
+                <h3 class="tg-title">${escapeHtml(rew.title)}${newBadgeMarkup}</h3>
+                <div class="tg-desc">${escapeHtml(rew.desc)}</div>
+                <div class="admin-list-actions" style="margin-top: 12px;">
                     <button onclick="editReward('${rew.id}')" class="cyber-btn small-btn">Edit</button>
                     <button onclick="deleteReward('${rew.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
                 </div>
@@ -1592,15 +1593,33 @@ async function saveRewardData() {
     if (!isSuperAdmin()) return;
 
     const editId = document.getElementById('rewEditId').value;
+    const adTitleVal = (document.getElementById('setAdTitle')?.value || 'AZ Carrom VIP Sponsor').trim();
+    const adPointsVal = Number(document.getElementById('setAdPoints')?.value) || 10;
+    const adMediaUrlVal = (document.getElementById('setAdMediaUrl')?.value || '').trim();
+
     const rewData = {
         title: document.getElementById('rewTitle').value.trim(),
-        pointsCost: Number(document.getElementById('rewPointsCost').value) || 100,
+        pointsCost: Number(document.getElementById('rewPointsCost').value) || 50,
         img: document.getElementById('rewImageUrl').value.trim(),
         secretLink: document.getElementById('rewSecretLink').value.trim(),
-        desc: document.getElementById('rewDesc').value.trim()
+        desc: document.getElementById('rewDesc').value.trim(),
+        adTitle: adTitleVal,
+        adPoints: adPointsVal,
+        adMediaUrl: adMediaUrlVal
+    };
+
+    const updatedGlobalSettings = {
+        ...storeSettings,
+        adTitle: adTitleVal,
+        adPoints: adPointsVal,
+        adMediaUrl: adMediaUrlVal
     };
 
     try {
+        // Save global 15s Ad settings and Reward document simultaneously
+        await setDoc(doc(db, "settings", "global"), updatedGlobalSettings);
+        storeSettings = updatedGlobalSettings;
+
         if (editId) {
             const existing = rewards.find(r => r.id === editId);
             rewData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
@@ -1610,9 +1629,16 @@ async function saveRewardData() {
             await addDoc(collection(db, "rewards"), rewData);
             dispatchNewPostEmailAlert("VIP Reward", rewData.title, rewData.desc);
         }
+
+        const msg = document.getElementById('adConfigSuccess');
+        if (msg) {
+            msg.classList.remove('hidden');
+            setTimeout(() => msg.classList.add('hidden'), 3000);
+        }
+
         resetRewardForm();
     } catch (err) {
-        console.error("Error saving reward:", err);
+        console.error("Error saving reward & ad post:", err);
     }
 }
 
@@ -1622,13 +1648,23 @@ function editReward(id) {
 
     document.getElementById('rewEditId').value = rew.id;
     document.getElementById('rewTitle').value = rew.title || '';
-    document.getElementById('rewPointsCost').value = rew.pointsCost || 100;
+    document.getElementById('rewPointsCost').value = rew.pointsCost || 50;
     document.getElementById('rewImageUrl').value = rew.img || '';
     document.getElementById('rewSecretLink').value = rew.secretLink || '';
     document.getElementById('rewDesc').value = rew.desc || '';
 
-    document.getElementById('rewardFormTitle').textContent = "Edit Unlockable Reward";
-    document.getElementById('rewSubmitBtn').textContent = "Update Reward";
+    if (document.getElementById('setAdMediaUrl')) {
+        document.getElementById('setAdMediaUrl').value = rew.adMediaUrl !== undefined ? rew.adMediaUrl : (storeSettings.adMediaUrl || '');
+    }
+    if (document.getElementById('setAdTitle')) {
+        document.getElementById('setAdTitle').value = rew.adTitle || storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
+    }
+    if (document.getElementById('setAdPoints')) {
+        document.getElementById('setAdPoints').value = rew.adPoints || storeSettings.adPoints || 10;
+    }
+
+    document.getElementById('rewardFormTitle').textContent = "Edit Earn Reward & Ad Post";
+    document.getElementById('rewSubmitBtn').textContent = "Update Earn Reward";
     document.getElementById('rewCancelBtn').classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1648,8 +1684,17 @@ function resetRewardForm() {
     const form = document.getElementById('rewardForm');
     if (form) form.reset();
     document.getElementById('rewEditId').value = '';
-    document.getElementById('rewardFormTitle').textContent = "Add New Unlockable Reward";
-    document.getElementById('rewSubmitBtn').textContent = "Save Reward Item";
+    if (document.getElementById('setAdTitle')) {
+        document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
+    }
+    if (document.getElementById('setAdPoints')) {
+        document.getElementById('setAdPoints').value = storeSettings.adPoints || 10;
+    }
+    if (document.getElementById('setAdMediaUrl')) {
+        document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
+    }
+    document.getElementById('rewardFormTitle').textContent = "Upload New Earn Reward & Ad Post";
+    document.getElementById('rewSubmitBtn').textContent = "Publish Earn Reward";
     document.getElementById('rewCancelBtn').classList.add('hidden');
 }
 
