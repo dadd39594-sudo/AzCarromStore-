@@ -66,27 +66,29 @@
         </div>
 
         <!-- ================= 2. USER PROFILE CARD (VISIBLE WHEN LOGGED IN) ================= -->
-        <div id="userProfileCard" class="add-box glass-panel hidden" style="margin-top: 0;">
+        <div id="userProfileCard" class="add-box glass-panel profile-card-premium hidden" style="margin-top: 0;">
             <div class="profile-header-row">
-                <img id="profileAvatar" src="images/Logo.png" alt="Avatar" class="profile-avatar-lg" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
-                <div class="profile-meta">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                        <h2 id="profileName" class="distinct-title" style="font-size: 1.15rem;">Player Name</h2>
-                        <span id="profileUsername" class="username-pill">@player_000</span>
+                <div class="profile-identity-left">
+                    <img id="profileAvatar" src="images/Logo.png" alt="Avatar" class="profile-avatar-lg" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
+                    <div class="profile-meta">
+                        <div class="profile-name-row">
+                            <h2 id="profileName" class="distinct-title profile-fullname">Player Name</h2>
+                            <span id="profileUsername" class="username-pill">@player_000</span>
+                        </div>
+                        <p id="profileEmail" class="profile-email-text">user@gmail.com</p>
                     </div>
-                    <p id="profileEmail" style="font-size: 0.82rem; color: var(--text-secondary); margin-top: 3px;">user@gmail.com</p>
                 </div>
                 <button type="button" id="userLogoutBtn" class="cyber-btn small-btn logout-btn">Sign Out</button>
             </div>
 
-            <!-- Stats Bento Row -->
+            <!-- 3 Compact Side-by-Side Stats Boxes (Always 3 Columns on Mobile & Desktop) -->
             <div class="profile-stats-grid">
-                <div class="profile-stat-box">
-                    <span class="stat-label">Points Balance</span>
-                    <span id="profilePoints" class="stat-val neon-text-blue">0</span>
+                <div class="profile-stat-box stat-box-highlight">
+                    <span class="stat-label">Total Points</span>
+                    <span class="stat-val stat-points-glow">💎 <span id="profilePoints">0</span></span>
                 </div>
                 <div class="profile-stat-box">
-                    <span class="stat-label">15s Ads Watched</span>
+                    <span class="stat-label">Ads Watched</span>
                     <span id="profileAdsWatched" class="stat-val neon-text-green">0</span>
                 </div>
                 <div class="profile-stat-box">
@@ -95,14 +97,16 @@
                 </div>
             </div>
 
-            <!-- Referral Link Copy Box -->
+            <!-- Compact Referral Link Bar -->
             <div class="ref-box-wrapper">
-                <label class="form-label">Your Referral Link (Earn +20 Points per New Friend)</label>
-                <div class="ref-input-row">
-                    <input type="text" id="profileRefInput" class="cyber-input" readonly value="https://azcarromstore.onrender.com/?ref=user">
-                    <button type="button" id="btnCopyProfileRef" class="cyber-btn small-btn" style="background: var(--accent-emerald); color: #fff; border: none; flex-shrink: 0; padding: 10px 16px;">Copy Link</button>
+                <div class="ref-box-header">
+                    <span class="form-label" style="margin-bottom: 0;">Referral Link (+20 Pts / Friend)</span>
                 </div>
-                <p id="refCopyToast" class="hidden" style="margin-top: 6px; font-size: 0.78rem; color: var(--accent-emerald); font-weight: 600;">Referral link copied to clipboard!</p>
+                <div class="ref-input-row">
+                    <input type="text" id="profileRefInput" class="cyber-input ref-url-input" readonly value="https://azcarromstore.onrender.com/?ref=user">
+                    <button type="button" id="btnCopyProfileRef" class="cyber-btn compact-copy-btn">📋 Copy</button>
+                </div>
+                <p id="refCopyToast" class="hidden" style="margin-top: 6px; font-size: 0.76rem; color: var(--accent-emerald); font-weight: 600;">✅ Referral link copied to clipboard!</p>
             </div>
         </div>
 
@@ -110,27 +114,27 @@
         <div class="add-box glass-panel">
             <h3>App Preferences</h3>
             <div class="settings-toggle-list">
-                <!-- Dark / Light Mode Toggle -->
+                <!-- Dark / Light Mode iOS Toggle Switch -->
                 <div class="setting-row-item">
-                    <div>
-                        <div class="setting-item-title">Light Mode Theme</div>
-                        <div class="setting-item-sub">Switch between Default Dark Frosted Glass and Pearl Light Mode</div>
+                    <div class="setting-text-col">
+                        <div class="setting-item-title">Light Mode</div>
+                        <div class="setting-item-sub">Switch between Dark Frosted Glass and Pearl Light Mode</div>
                     </div>
-                    <label class="toggle-switch">
+                    <label class="switch" aria-label="Toggle Light Mode">
                         <input type="checkbox" id="toggleThemeSwitch">
-                        <span class="toggle-slider"></span>
+                        <span class="slider"></span>
                     </label>
                 </div>
 
-                <!-- Push Notifications Toggle -->
+                <!-- Browser Push Alerts iOS Toggle Switch -->
                 <div class="setting-row-item">
-                    <div>
+                    <div class="setting-text-col">
                         <div class="setting-item-title">Browser Push Alerts</div>
                         <div class="setting-item-sub">Receive instant system notifications when new VIP drops go live</div>
                     </div>
-                    <label class="toggle-switch">
+                    <label class="switch" aria-label="Toggle Browser Push Alerts">
                         <input type="checkbox" id="togglePushSwitch">
-                        <span class="toggle-slider"></span>
+                        <span class="slider"></span>
                     </label>
                 </div>
             </div>
@@ -249,80 +253,66 @@
                 <div id="adminGiveawayList" class="giveaway-list"></div>
             </div>
 
-            <!-- ================= TAB 3: REWARDS & 15S ADS MANAGER ================= -->
+            <!-- ================= TAB 3: UNIFIED EARN / REWARDS & AD UPLOAD SYSTEM ================= -->
             <div id="sectionRewards" class="admin-section hidden">
-                <!-- 15-Second Ad Configuration Card -->
                 <div class="add-box glass-panel">
-                    <h3>🎬 15-Second In-App Ad Configuration</h3>
+                    <h3 id="rewardFormTitle">Upload New Earn Reward &amp; Ad Post</h3>
                     <p style="margin-bottom: 18px; font-size: 0.84rem; color: var(--text-muted);">
-                        Configure the video or banner displayed inside the 15-second Anti-Auto-Clicker Ad Popup on the Earn page.
+                        Publish a Giveaway-style VIP reward card on the Earn page and configure the 15-second in-app ad that plays when users click "Watch 15s Ad".
                     </p>
-                    <form id="adConfigForm" class="admin-form-grid">
-                        <div class="form-group">
-                            <label class="form-label">Sponsor / Ad Title</label>
-                            <input type="text" id="setAdTitle" class="cyber-input" placeholder="e.g. AZ Carrom VIP Aim Pass" required>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label">Points Awarded per 15s Ad</label>
-                            <input type="number" id="setAdPoints" class="cyber-input" placeholder="10" min="1" required>
-                        </div>
-                        <div class="form-group full-width">
-                            <label class="form-label">Ad Video (.mp4) or Banner Image URL (Leave blank for built-in Promo Screen)</label>
-                            <input type="url" id="setAdMediaUrl" class="cyber-input" placeholder="https://example.com/promo-video.mp4 or image.png">
-                        </div>
-                        <div class="form-group full-width">
-                            <label class="form-label">Optional Sponsor CTA Link (Opened if user clicks CTA button)</label>
-                            <input type="url" id="setAdCtaUrl" class="cyber-input" placeholder="https://t.me/AZCarromAdmin">
-                        </div>
-                        <div class="form-actions full-width">
-                            <button type="submit" class="cyber-btn" style="background: #0284c7; color: #fff; border: none;">Save 15s Ad Configuration</button>
-                            <p id="adConfigSuccess" class="hidden" style="margin-top: 10px; text-align: center; color: var(--accent-emerald); font-size: 0.85rem; font-weight: 500;">15s Ad Settings Saved!</p>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- Add / Edit Unlockable Reward Card -->
-                <div class="add-box glass-panel">
-                    <h3 id="rewardFormTitle">Add New Unlockable Reward</h3>
                     <form id="rewardForm" class="admin-form-grid">
                         <input type="hidden" id="rewEditId" value="">
                         
                         <div class="form-group">
                             <label class="form-label">Reward Title</label>
-                            <input type="text" id="rewTitle" class="cyber-input" placeholder="e.g. 7-Day Free VIP Aim Key" required>
+                            <input type="text" id="rewTitle" class="cyber-input" placeholder="e.g. VIP Aim Trial Pass" required>
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Required Points to Unlock</label>
-                            <input type="number" id="rewPointsCost" class="cyber-input" placeholder="e.g. 500" min="10" required>
+                            <label class="form-label">Target Points Required</label>
+                            <input type="number" id="rewPointsCost" class="cyber-input" placeholder="e.g. 50" min="10" required>
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Reward Thumbnail URL</label>
-                            <input type="url" id="rewImageUrl" class="cyber-input" placeholder="https://example.com/reward.png">
+                            <label class="form-label">Reward Banner Image URL</label>
+                            <input type="url" id="rewImageUrl" class="cyber-input" placeholder="https://example.com/reward-banner.png">
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Secret Claim Link / Download URL</label>
+                            <label class="form-label">Secret Claim Link (Unlocked on Target)</label>
                             <input type="url" id="rewSecretLink" class="cyber-input" placeholder="https://t.me/AZCarromSecretKey" required>
                         </div>
 
+                        <div class="form-group">
+                            <label class="form-label">15s Ad Video/Banner URL (Optional - plays when watching ad)</label>
+                            <input type="url" id="setAdMediaUrl" class="cyber-input" placeholder="https://example.com/ad-video.mp4 or banner.png">
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Ad Sponsor Title &amp; Points Per Ad</label>
+                            <div style="display: grid; grid-template-columns: 1fr 95px; gap: 8px;">
+                                <input type="text" id="setAdTitle" class="cyber-input" placeholder="AZ Carrom VIP Sponsor" value="AZ Carrom VIP Sponsor" required>
+                                <input type="number" id="setAdPoints" class="cyber-input" placeholder="10" value="10" min="1" title="Points Awarded Per 15s Ad" required>
+                            </div>
+                        </div>
+
                         <div class="form-group full-width">
-                            <label class="form-label">Reward Description &amp; Instructions</label>
-                            <textarea id="rewDesc" class="cyber-input" rows="3" placeholder="What the user gets when they reach the target points..." required></textarea>
+                            <label class="form-label">Reward Description</label>
+                            <textarea id="rewDesc" class="cyber-input" rows="4" placeholder="Describe the reward, instructions, and what the user gets once unlocked..." required></textarea>
                         </div>
 
                         <div class="form-actions full-width">
-                            <button type="submit" id="rewSubmitBtn" class="cyber-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Save Reward Item</button>
+                            <button type="submit" id="rewSubmitBtn" class="cyber-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Publish Earn Reward</button>
                             <button type="button" id="rewCancelBtn" class="cyber-btn hidden" style="margin-top: 8px; background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.4);">Cancel Edit</button>
+                            <p id="adConfigSuccess" class="hidden" style="margin-top: 10px; text-align: center; color: var(--accent-emerald); font-size: 0.85rem; font-weight: 500;">Earn Reward &amp; 15s Ad Settings Published!</p>
                         </div>
                     </form>
                 </div>
 
                 <div class="section-heading" style="margin-top: 25px;">
-                    <span>Active Unlockable Rewards</span>
+                    <span>Active Earn Rewards</span>
                 </div>
-                <div id="adminRewardList" class="product-list"></div>
+                <div id="adminRewardList" class="giveaway-list"></div>
             </div>
 
             <!-- ================= TAB 4: CHECKOUT, EMAIL WEBHOOK & BACKUP ================= -->
