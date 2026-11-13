@@ -375,13 +375,25 @@ body {
 .username-pill {
     display: inline-flex;
     align-items: center;
-    padding: 3px 9px;
+    gap: 5px;
+    padding: 4px 12px;
     border-radius: 999px;
-    font-size: 0.75rem;
-    font-weight: 600;
-    background: rgba(0, 243, 255, 0.12);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: linear-gradient(135deg, rgba(0, 243, 255, 0.18) 0%, rgba(16, 185, 129, 0.14) 100%);
     color: var(--accent-cyan);
-    border: 1px solid rgba(0, 243, 255, 0.3);
+    border: 1px solid rgba(0, 243, 255, 0.45);
+    box-shadow: 0 0 14px rgba(0, 243, 255, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    white-space: nowrap;
+}
+body.light-mode .username-pill {
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.14) 0%, rgba(16, 185, 129, 0.12) 100%);
+    color: #0284c7;
+    border-color: rgba(2, 132, 199, 0.4);
+    box-shadow: 0 2px 10px rgba(2, 132, 199, 0.12);
 }
 
 /* ================= MAIN CONTAINER ================= */
@@ -686,130 +698,244 @@ textarea.cyber-input {
     display: block;
 }
 
-/* ================= EARN PAGE: HERO, REWARDS GRID & LEADERBOARD ================= */
+/* ================= EARN PAGE: HERO, REFERRAL BAR & GIVEAWAY-STYLE REWARD POSTS ================= */
 .earn-hero-card {
-    padding: 22px;
+    padding: 20px;
     border-radius: 18px;
+    background: linear-gradient(145deg, rgba(16, 23, 42, 0.72) 0%, rgba(10, 15, 28, 0.85) 100%);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     border: 1px solid rgba(0, 243, 255, 0.28);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 .earn-hero-top {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 16px;
-    flex-wrap: wrap;
-    margin-bottom: 18px;
+    gap: 14px;
+    margin-bottom: 16px;
 }
 .earn-user-badge-wrap {
     flex: 1;
-    min-width: 200px;
+    min-width: 0;
 }
+
+/* Sleek Glowing Balance Card/Badge */
 .points-balance-box {
-    background: rgba(0, 243, 255, 0.08);
-    border: 1px solid rgba(0, 243, 255, 0.35);
+    flex-shrink: 0;
+    background: linear-gradient(135deg, rgba(6, 12, 24, 0.9) 0%, rgba(0, 243, 255, 0.14) 100%);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(0, 243, 255, 0.5);
     border-radius: 14px;
-    padding: 12px 18px;
+    padding: 10px 16px;
     text-align: right;
-    min-width: 140px;
+    box-shadow:
+        0 0 24px rgba(0, 243, 255, 0.2),
+        inset 0 0 14px rgba(0, 243, 255, 0.08);
+}
+body.light-mode .points-balance-box {
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(2, 132, 199, 0.88) 100%);
+    border-color: rgba(0, 243, 255, 0.6);
 }
 .points-label {
     display: block;
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--text-secondary);
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #bae6fd;
+    margin-bottom: 2px;
 }
 .points-value {
     font-size: 1.55rem;
+    line-height: 1.15;
     font-weight: 800;
-    color: var(--accent-cyan);
+    color: #00f3ff;
+    text-shadow: 0 0 14px rgba(0, 243, 255, 0.6);
     display: flex;
     align-items: baseline;
     justify-content: flex-end;
     gap: 5px;
 }
+.points-gem {
+    font-size: 1.15rem;
+    filter: drop-shadow(0 0 6px rgba(0, 243, 255, 0.55));
+}
 .points-value small {
-    font-size: 0.75rem;
-    color: var(--text-secondary);
-}
-.earn-actions-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 12px;
-}
-.watch-ad-glow-btn {
-    background: linear-gradient(135deg, #0284c7 0%, #10b981 100%) !important;
-    color: #ffffff !important;
-    border: none !important;
-    box-shadow: 0 4px 20px rgba(16, 185, 129, 0.35);
-}
-.watch-ad-glow-btn:hover {
-    filter: brightness(1.08);
-}
-.ref-copy-btn {
-    background: rgba(0, 243, 255, 0.1) !important;
-    border: 1px solid rgba(0, 243, 255, 0.35) !important;
-    color: var(--accent-cyan) !important;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #e2e8f0;
+    text-shadow: none;
 }
 
-/* Rewards Cards */
-.rewards-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-    gap: 16px;
-}
-.reward-card {
-    border-radius: 16px;
-    overflow: hidden;
+/* Compact Frosted-Glass Referral Bar inside Earn Hero */
+.earn-referral-bar {
     display: flex;
-    flex-direction: column;
+    align-items: center;
     justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
 }
-.reward-img {
+body.light-mode .earn-referral-bar {
+    background: rgba(2, 132, 199, 0.06);
+    border-color: rgba(2, 132, 199, 0.22);
+}
+.earn-ref-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 0.83rem;
+    color: var(--text-primary);
+}
+.earn-ref-text strong {
+    color: var(--accent-emerald);
+    font-weight: 700;
+}
+.compact-copy-btn {
+    width: auto !important;
+    flex-shrink: 0;
+    padding: 8px 14px !important;
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    border-radius: 9px !important;
+    background: rgba(0, 243, 255, 0.12) !important;
+    border: 1px solid rgba(0, 243, 255, 0.4) !important;
+    color: var(--accent-cyan) !important;
+    white-space: nowrap;
+}
+.compact-copy-btn:hover {
+    background: rgba(0, 243, 255, 0.22) !important;
+    border-color: var(--accent-cyan) !important;
+}
+body.light-mode .compact-copy-btn {
+    background: #0284c7 !important;
+    color: #ffffff !important;
+    border-color: #0284c7 !important;
+}
+
+/* Giveaway-Style Reward Post Cards */
+.reward-post {
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.reward-post.unlocked-card {
+    border-color: rgba(16, 185, 129, 0.45);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 20px rgba(16, 185, 129, 0.14);
+}
+.reward-banner-img {
     width: 100%;
-    height: 155px;
+    max-height: 220px;
     object-fit: cover;
     background: #0e121e;
     border-bottom: 1px solid var(--border-card);
 }
-.reward-body {
-    padding: 18px;
-    flex: 1;
+.reward-top-meta {
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
 }
 .reward-cost-pill {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     font-size: 0.76rem;
     font-weight: 700;
-    color: var(--accent-emerald);
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: var(--accent-cyan);
+    background: rgba(0, 243, 255, 0.12);
+    border: 1px solid rgba(0, 243, 255, 0.38);
+    padding: 4px 11px;
+    border-radius: 999px;
+    box-shadow: 0 0 12px rgba(0, 243, 255, 0.15);
+}
+.reward-status-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
     padding: 3px 9px;
     border-radius: 999px;
-    margin-bottom: 8px;
-    align-self: flex-start;
+    color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.reward-status-tag.ready {
+    color: #10b981;
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(16, 185, 129, 0.38);
+}
+.reward-progress-box {
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+}
+body.light-mode .reward-progress-box {
+    background: rgba(15, 23, 42, 0.04);
 }
 .reward-progress-track {
     width: 100%;
-    height: 7px;
+    height: 9px;
     background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 999px;
     overflow: hidden;
-    margin: 10px 0 6px;
+    margin-bottom: 8px;
+}
+body.light-mode .reward-progress-track {
+    background: rgba(15, 23, 42, 0.1);
 }
 .reward-progress-fill {
     height: 100%;
     background: linear-gradient(90deg, #00f3ff, #10b981);
     border-radius: 999px;
-    transition: width 0.3s ease;
+    box-shadow: 0 0 10px rgba(0, 243, 255, 0.5);
+    transition: width 0.35s ease;
 }
 .reward-progress-text {
-    font-size: 0.74rem;
-    color: var(--text-muted);
-    margin-bottom: 14px;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Large Primary Bottom Buttons Inside Giveaway-Style Reward Cards */
+.reward-watch-btn {
+    width: 100%;
+    padding: 14px 18px !important;
+    font-size: 0.95rem !important;
+    font-weight: 700 !important;
+    background: linear-gradient(135deg, #0284c7 0%, #00c6ff 100%) !important;
+    border: 1px solid rgba(0, 243, 255, 0.5) !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 22px rgba(0, 243, 255, 0.28) !important;
+}
+.reward-watch-btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 26px rgba(0, 243, 255, 0.4) !important;
+}
+.reward-claim-ready-btn {
+    width: 100%;
+    padding: 14px 18px !important;
+    font-size: 0.95rem !important;
+    font-weight: 700 !important;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    border: 1px solid rgba(110, 231, 183, 0.65) !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 24px rgba(16, 185, 129, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35) !important;
+}
+.reward-claim-ready-btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 0 30px rgba(16, 185, 129, 0.75) !important;
 }
 
 /* Fullscreen 15s Ad Watch Modal & Randomized Close Positions */
@@ -954,61 +1080,116 @@ textarea.cyber-input {
 .rank-3 { background: linear-gradient(135deg, #b45309, #d97706); color: #ffffff; }
 
 /* ================= PROFILE & SETTINGS PAGE STYLES ================= */
+.profile-card-premium {
+    border: 1px solid rgba(0, 243, 255, 0.26);
+}
 .profile-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.profile-identity-left {
     display: flex;
     align-items: center;
     gap: 14px;
-    flex-wrap: wrap;
-    margin-bottom: 18px;
+    min-width: 0;
+    flex: 1;
 }
 .profile-avatar-lg {
-    width: 60px;
-    height: 60px;
-    border-radius: 16px;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
     object-fit: cover;
     border: 2px solid var(--accent-cyan);
+    box-shadow: 0 0 18px rgba(0, 243, 255, 0.38);
     background: #0f1526;
+    flex-shrink: 0;
 }
 .profile-meta {
     flex: 1;
-    min-width: 160px;
+    min-width: 0;
 }
-.profile-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin-bottom: 18px;
+.profile-name-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
-.profile-stat-box {
-    background: rgba(0, 0, 0, 0.22);
-    border: 1px solid var(--border-subtle);
-    border-radius: 12px;
-    padding: 12px;
-    text-align: center;
-}
-.stat-label {
-    display: block;
-    font-size: 0.72rem;
-    color: var(--text-muted);
-    margin-bottom: 4px;
-}
-.stat-val {
+.profile-fullname {
     font-size: 1.15rem;
     font-weight: 700;
 }
+.profile-email-text {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 3px;
+    word-break: break-all;
+}
+
+/* Always 3 Side-by-Side Columns on Mobile & Desktop */
+.profile-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 16px;
+}
+.profile-stat-box {
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-card);
+    border-radius: 12px;
+    padding: 11px 8px;
+    text-align: center;
+    min-width: 0;
+}
+.stat-box-highlight {
+    background: linear-gradient(135deg, rgba(0, 243, 255, 0.12) 0%, rgba(16, 185, 129, 0.08) 100%);
+    border-color: rgba(0, 243, 255, 0.45);
+    box-shadow: 0 0 18px rgba(0, 243, 255, 0.14);
+}
+.stat-label {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.stat-val {
+    font-size: 1.05rem;
+    font-weight: 800;
+}
+.stat-points-glow {
+    color: var(--accent-cyan);
+    text-shadow: 0 0 12px rgba(0, 243, 255, 0.55);
+}
+
+/* Compact Referral Bar inside Profile Card */
 .ref-box-wrapper {
     background: rgba(0, 243, 255, 0.04);
     border: 1px solid var(--border-card);
     border-radius: 12px;
-    padding: 14px;
+    padding: 12px;
+}
+.ref-box-header {
+    margin-bottom: 6px;
 }
 .ref-input-row {
     display: flex;
     gap: 8px;
     align-items: center;
 }
+.ref-url-input {
+    flex: 1;
+    min-width: 0;
+    padding: 9px 12px !important;
+    font-size: 0.8rem !important;
+}
 
-/* Toggle Switches */
+/* Modern Animated iOS-Style CSS Toggle Switches (.switch) */
 .settings-toggle-list {
     display: flex;
     flex-direction: column;
@@ -1018,60 +1199,85 @@ textarea.cyber-input {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    padding: 12px 14px;
-    border-radius: 12px;
-    background: rgba(0, 0, 0, 0.18);
-    border: 1px solid var(--border-subtle);
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--border-card);
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+.setting-row-item:hover {
+    border-color: rgba(0, 243, 255, 0.28);
+    background: rgba(255, 255, 255, 0.05);
+}
+.setting-text-col {
+    flex: 1;
+    min-width: 0;
 }
 .setting-item-title {
-    font-size: 0.92rem;
+    font-size: 0.94rem;
     font-weight: 600;
     color: var(--text-primary);
 }
 .setting-item-sub {
     font-size: 0.78rem;
-    color: var(--text-muted);
-    margin-top: 2px;
+    color: var(--text-secondary);
+    margin-top: 3px;
 }
+
+.switch,
 .toggle-switch {
     position: relative;
     display: inline-block;
-    width: 48px;
-    height: 26px;
+    width: 52px;
+    height: 28px;
     flex-shrink: 0;
+    cursor: pointer;
 }
+.switch input,
 .toggle-switch input {
+    appearance: none;
+    -webkit-appearance: none;
     opacity: 0;
     width: 0;
     height: 0;
+    position: absolute;
+    pointer-events: none;
 }
+.slider,
 .toggle-slider {
     position: absolute;
     cursor: pointer;
     inset: 0;
-    background-color: rgba(255, 255, 255, 0.15);
-    border: 1px solid var(--border-card);
-    transition: 0.25s;
+    background-color: rgba(148, 163, 184, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     border-radius: 999px;
+    box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
 }
-.toggle-slider:before {
+.slider::before,
+.toggle-slider::before {
     position: absolute;
     content: "";
-    height: 18px;
-    width: 18px;
-    left: 3px;
-    bottom: 3px;
-    background-color: #ffffff;
-    transition: 0.25s;
+    height: 22px;
+    width: 22px;
+    left: 2px;
+    bottom: 2px;
+    background: #ffffff;
+    transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.3s ease;
     border-radius: 50%;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
 }
+.switch input:checked + .slider,
 .toggle-switch input:checked + .toggle-slider {
-    background-color: var(--accent-emerald);
-    border-color: var(--accent-emerald);
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    border-color: rgba(110, 231, 183, 0.6);
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.45);
 }
-.toggle-switch input:checked + .toggle-slider:before {
-    transform: translateX(22px);
+.switch input:checked + .slider::before,
+.toggle-switch input:checked + .toggle-slider::before {
+    transform: translateX(24px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
 /* ================= FLOATING SOCIALS & STYLISH SVG BOTTOM NAV ================= */
@@ -1599,7 +1805,8 @@ textarea.cyber-input {
         grid-template-columns: 1fr;
     }
     .profile-stats-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
     }
 }
 
