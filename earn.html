@@ -1,1 +1,245 @@
-1
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <!-- ================= FORCE NO-CACHE META TAGS ================= -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <!-- ============================================================ -->
+
+    <title>AZ Carrom Store | Earn Points &amp; Unlock VIP Rewards</title>
+    <link rel="icon" href="images/Logo.png">
+    
+    <!-- ================= MONETAG PUSH NOTIFICATION ================= -->
+    <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
+    
+    <!-- ================= VERSIONED ASSET LINKS ================= -->
+    <link rel="stylesheet" href="style.css?v=7.0">
+    <!-- ========================================================= -->
+</head>
+<body>
+    <!-- ================= TOP HEADER (FROSTED GLASS) ================= -->
+    <header class="top-header glass-panel">
+        <div class="header-left">
+            <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
+            <h1 class="store-title">AZ Carrom Store</h1>
+            <svg class="verified-tick" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z" fill="#00f3ff"/>
+            </svg>
+        </div>
+
+        <!-- Right-Side Notification Bell & Dropdown -->
+        <div class="header-right">
+            <button id="notifBellBtn" class="notif-bell-btn" aria-label="Notifications">
+                <span class="bell-icon">🔔</span>
+                <span id="notifBadge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notifDropdown" class="notif-dropdown glass-panel hidden">
+                <div class="notif-dropdown-header">
+                    <span>Recent Drops &amp; Updates</span>
+                    <span class="notif-sub">Live Feed</span>
+                </div>
+                <div id="notifList" class="notif-list">
+                    <p class="notif-empty">No recent updates yet.</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ================= MAIN CONTENT ================= -->
+    <main class="main-content" id="earnPageMain">
+        
+        <!-- SECTION A: USER POINTS HEADER & WATCH AD CARD -->
+        <div class="earn-hero-card glass-panel">
+            <div class="earn-hero-top">
+                <div class="earn-user-badge-wrap">
+                    <span id="earnUsernameBadge" class="username-pill">@guest_user</span>
+                    <h2 class="distinct-title" style="font-size: 1.25rem; margin-top: 6px;">Reward Vault &amp; Ad Hub</h2>
+                    <p style="font-size: 0.82rem; color: var(--text-secondary);">Watch 15s sponsored clips or invite friends to unlock free VIP tools.</p>
+                </div>
+                <div class="points-balance-box">
+                    <span class="points-label">YOUR BALANCE</span>
+                    <div class="points-value">
+                        <span>💎</span>
+                        <span id="earnPointsCount">0</span>
+                        <small>PTS</small>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons: Watch 15s Ad & Copy Referral Link -->
+            <div class="earn-actions-grid">
+                <button type="button" id="btnWatchAd" class="cyber-btn watch-ad-glow-btn">
+                    🎬 Watch 15s Ad (+<span id="adPointsBtnLabel">10</span> Points)
+                </button>
+                <button type="button" id="btnCopyRefEarn" class="cyber-btn ref-copy-btn">
+                    🔗 Copy Referral Link (+20 Pts / Friend)
+                </button>
+            </div>
+            <p id="earnStatusToast" class="hidden" style="margin-top: 10px; text-align: center; font-size: 0.82rem; color: var(--accent-emerald); font-weight: 600;"></p>
+        </div>
+
+        <!-- SECTION C: UNLOCKABLE REWARDS GRID -->
+        <div class="section-heading" style="margin-top: 26px;">
+            <span>Unlockable VIP Rewards</span>
+            <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 400;">Instant Claim on Target</span>
+        </div>
+        <div id="earnRewardsList" class="rewards-grid">
+            <!-- Skeletons shown until Firestore rewards load -->
+            <div class="reward-card glass-panel skeleton-card">
+                <div class="skeleton skeleton-tg-img" style="height: 140px;"></div>
+                <div style="padding: 16px;">
+                    <div class="skeleton skeleton-tg-title"></div>
+                    <div class="skeleton skeleton-tg-desc"></div>
+                    <div class="skeleton skeleton-tg-btn"></div>
+                </div>
+            </div>
+            <div class="reward-card glass-panel skeleton-card">
+                <div class="skeleton skeleton-tg-img" style="height: 140px;"></div>
+                <div style="padding: 16px;">
+                    <div class="skeleton skeleton-tg-title"></div>
+                    <div class="skeleton skeleton-tg-desc"></div>
+                    <div class="skeleton skeleton-tg-btn"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SECTION D: LIVE TOP EARNERS LEADERBOARD -->
+        <div class="section-heading" style="margin-top: 30px;">
+            <span>🏆 Top 10 Earners Leaderboard</span>
+            <span style="font-size: 0.78rem; color: var(--accent-emerald); font-weight: 500;">Live Rankings</span>
+        </div>
+        <div id="leaderboardList" class="leaderboard-container glass-panel">
+            <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 20px;">Loading top earners...</p>
+        </div>
+
+    </main>
+
+    <!-- ================= LOGIN GATE POPUP MODAL (FOR GUEST USERS) ================= -->
+    <div id="loginGateModal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <button type="button" id="closeLoginGate" class="close-btn" aria-label="Close">&times;</button>
+            <div style="font-size: 2.5rem; margin-bottom: 10px;">🎁</div>
+            <h2 class="distinct-title" style="font-size: 1.25rem; margin-bottom: 8px;">Sign In &amp; Get +10 Bonus Points!</h2>
+            <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.55;">
+                Sign in with your Google account to create your automatic <strong>@username</strong>, claim your <strong>+10 Welcome Points</strong>, watch 15s ads, and unlock VIP rewards!
+            </p>
+            <button type="button" id="gateGoogleSignInBtn" class="cyber-btn" style="background: #ffffff; color: #0f172a; font-weight: 600;">
+                <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                </svg>
+                Sign in with Google (+10 Free Points)
+            </button>
+        </div>
+    </div>
+
+    <!-- ================= FULL-SCREEN 15S IN-APP AD POPUP (ANTI-AUTO-CLICKER) ================= -->
+    <div id="adWatchModal" class="ad-fullscreen-modal hidden">
+        <div id="adTouchArea" class="ad-viewport-container">
+            
+            <!-- Top Status Bar -->
+            <div class="ad-top-bar">
+                <div class="ad-sponsor-pill">
+                    <span class="ad-live-dot"></span>
+                    <span id="adSponsorTitle">AZ Carrom VIP Sponsor</span>
+                </div>
+                <div id="adCountdownBadge" class="ad-timer-pill">15s remaining...</div>
+            </div>
+
+            <!-- Randomized Close / Claim Button (Hidden during 15s countdown) -->
+            <button type="button" id="adCloseBtn" class="ad-random-close-btn hidden">
+                ✕ Claim +10 Pts
+            </button>
+
+            <!-- Ad Media Player / Fallback Promo Stage -->
+            <div id="adMediaStage" class="ad-media-stage">
+                <!-- Populated dynamically via app.js -->
+            </div>
+
+            <!-- Anti-Auto-Clicker Warning Footer -->
+            <div class="ad-bottom-shield-bar">
+                <span>🛡️ Anti-Auto-Clicker Shield Active • Do not tap screen repeatedly during countdown</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= REWARD UNLOCKED / CLAIM MODAL ================= -->
+    <div id="rewardClaimModal" class="modal hidden">
+        <div class="modal-content glass-panel">
+            <button type="button" id="closeRewardClaimModal" class="close-btn" aria-label="Close">&times;</button>
+            <img id="claimModalImg" src="images/Logo.png" alt="Reward" class="modal-product-img" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
+            <span class="new-badge" style="margin: 0 auto 10px; display: inline-flex;">🔓 TARGET COMPLETED</span>
+            <h2 id="claimModalTitle" class="distinct-title" style="font-size: 1.2rem;">Reward Unlocked!</h2>
+            <p id="claimModalDesc" class="modal-desc">Congratulations! You have unlocked this reward.</p>
+
+            <div class="modal-buttons" style="margin-top: 16px;">
+                <a id="btnSecretRewardLink" href="#" target="_blank" rel="noopener noreferrer" class="cyber-btn flex-btn" style="background: linear-gradient(135deg, #0284c7 0%, #10b981 100%); color: #fff; border: none;">
+                    <span>🎁</span> Open Secret Reward Link
+                </a>
+                <button type="button" id="btnClaimWhatsApp" class="cyber-btn flex-btn btn-whatsapp">
+                    <span>💬</span> Claim via WhatsApp
+                </button>
+                <button type="button" id="btnClaimTelegram" class="cyber-btn flex-btn btn-telegram">
+                    <span>✈️</span> Claim via Telegram
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= FLOATING SOCIAL MEDIA BAR ================= -->
+    <div id="floatingSocialsContainer" class="social-floating"></div>
+
+    <!-- ================= LEGAL FOOTER ================= -->
+    <div class="legal-footer">
+        <a href="privacy.html">Privacy Policy</a> <span>•</span> 
+        <a href="terms.html">Terms &amp; Conditions</a> <span>•</span> 
+        <a href="refund.html">Refund Policy</a>
+    </div>
+
+    <!-- ================= STYLISH 4-TAB SVG BOTTOM NAVIGATION ================= -->
+    <nav class="bottom-nav glass-panel">
+        <a href="index.html" class="nav-item">
+            <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+                <polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg>
+            <span class="nav-text">Store</span>
+        </a>
+        <a href="giveaway.html" class="nav-item">
+            <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="20 12 20 22 4 22 4 12"></polyline>
+                <rect x="2" y="7" width="20" height="5"></rect>
+                <line x1="12" y1="22" x2="12" y2="7"></line>
+                <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
+                <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
+            </svg>
+            <span class="nav-text">Drops</span>
+        </a>
+        <a href="earn.html" class="nav-item active">
+            <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="6 3 18 3 22 9 12 22 2 9"></polygon>
+                <line x1="2" y1="9" x2="22" y2="9"></line>
+                <polyline points="12 22 9 9 6 3"></polyline>
+                <polyline points="12 22 15 9 18 3"></polyline>
+            </svg>
+            <span class="nav-text">Earn</span>
+        </a>
+        <a href="admin.html" class="nav-item">
+            <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span class="nav-text">Settings</span>
+        </a>
+    </nav>
+
+    <script src="env.js" onerror=""></script>
+    <script type="module" src="app.js?v=7.0"></script>
+</body>
+</html>
