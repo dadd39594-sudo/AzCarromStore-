@@ -6,34 +6,38 @@ import {
     getFirestore, 
     collection, 
     doc, 
+    getDoc,
+    getDocs,
     setDoc, 
     addDoc, 
     updateDoc, 
     deleteDoc, 
-    onSnapshot 
+    onSnapshot,
+    query,
+    where,
+    increment
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { 
     getAuth, 
     GoogleAuthProvider, 
     signInWithPopup, 
     onAuthStateChanged, 
-    signOut, 
-    deleteUser 
+    signOut 
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
 
-// Strict Owner Email Whitelist
+// Strict Super Admin Owner Email
 const ALLOWED_ADMIN_EMAIL = "dadd39594@gmail.com";
 
 // Read from window.__ENV__ first, with fallback strings
 const env = window.__ENV__ || {};
 const firebaseConfig = {
-  apiKey: "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
-  authDomain: "az-carrom-store.firebaseapp.com",
-  databaseURL: "https://az-carrom-store-default-rtdb.firebaseio.com",
-  projectId: "az-carrom-store",
-  storageBucket: "az-carrom-store.firebasestorage.app",
-  messagingSenderId: "329574371848",
-  appId: "1:329574371848:web:89a9130c36293c62efb7bd"
+    apiKey: env.FIREBASE_API_KEY || "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
+    authDomain: env.FIREBASE_AUTH_DOMAIN || "az-carrom-store.firebaseapp.com",
+    databaseURL: env.FIREBASE_DATABASE_URL || "https://az-carrom-store-default-rtdb.firebaseio.com",
+    projectId: env.FIREBASE_PROJECT_ID || "az-carrom-store",
+    storageBucket: env.FIREBASE_STORAGE_BUCKET || "az-carrom-store.firebasestorage.app",
+    messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || "329574371848",
+    appId: env.FIREBASE_APP_ID || "1:329574371848:web:89a9130c36293c62efb7bd"
 };
 
 // Initialize Firebase, Firestore & Auth
@@ -46,51 +50,68 @@ const auth = getAuth(app);
 // =========================================================================
 let storeSettings = {
     whatsapp: "919876543210",
-    telegram: "@AZCarromAdmin"
+    telegram: "@AZCarromAdmin",
+    emailWebhookUrl: "",
+    adTitle: "AZ Carrom VIP Sponsor",
+    adPoints: 10,
+    adMediaUrl: "",
+    adCtaUrl: "https://t.me/AZCarromAdmin"
 };
 let products = [];
 let giveaways = [];
+let rewards = [];
 let socialLinks = [];
+let allUsers = [];
+
+// Current Logged-In User Profile State
+let currentUserProfile = null;
+let userProfileUnsubscribe = null;
 
 // Search Filter & Loading Flags
 let currentSearchQuery = "";
 let isProductsLoaded = false;
 let isGiveawaysLoaded = false;
+let isRewardsLoaded = false;
+
+// 15-Second Ad & Anti-Auto-Clicker State
+let adCountdownInterval = null;
+let adSecondsLeft = 15;
+let adScreenTapCount = 0;
+let isAdCompleted = false;
+let adCooldownUntil = 0;
 
 // Track notified item IDs in current session so we don't spam system notifications
 const notifiedItemIds = new Set();
 const FORTY_EIGHT_HOURS_MS = 172800000; // 48 hours in milliseconds
 
+// Helper to verify if current user is the Super Admin
+function isSuperAdmin(user = auth.currentUser) {
+    return Boolean(user && user.email && user.email.toLowerCase() === ALLOWED_ADMIN_EMAIL.toLowerCase());
+}
+
 // =========================================================================
 // 0. ANTI-INSPECT & CODE PROTECTION SHIELD
 // =========================================================================
 function initSecurityShield() {
-    // 1. Disable Right-Click Context Menu
     document.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         return false;
     });
 
-    // 2. Block DevTools & Source Inspection Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
         const key = (e.key || '').toUpperCase();
         const isCtrlOrCmd = e.ctrlKey || e.metaKey;
 
-        // Block F12
         if (e.key === 'F12' || e.keyCode === 123) {
             e.preventDefault();
             e.stopPropagation();
             return false;
         }
-
-        // Block Ctrl+Shift+I (Inspect), Ctrl+Shift+J (Console), Ctrl+Shift+C (Element Inspector)
         if (isCtrlOrCmd && e.shiftKey && (key === 'I' || key === 'J' || key === 'C')) {
             e.preventDefault();
             e.stopPropagation();
             return false;
         }
-
-        // Block Ctrl+U (View Source) and Ctrl+S (Save Page)
         if (isCtrlOrCmd && (key === 'U' || key === 'S')) {
             e.preventDefault();
             e.stopPropagation();
@@ -100,28 +121,232 @@ function initSecurityShield() {
 }
 
 // =========================================================================
-// 1. TELEGRAM USERNAME PARSER
+// 1. THEME MANAGEMENT & REFERRAL URL TRACKER
+// =========================================================================
+function initThemeAndReferralCapture() {
+    // 1. Apply saved Light/Dark theme
+    const savedTheme = localStorage.getItem('az_theme_mode');
+    if (savedTheme === 'light') {
+        document.body.classList.add('light-mode');
+    } else {
+        document.body.classList.remove('light-mode');
+    }
+
+    // 2. Capture ?ref=USERNAME from URL parameters
+    const params = new URLSearchParams(window.location.search);
+    const refParam = params.get('ref');
+    if (refParam && refParam.trim() !== '') {
+        const cleanRef = refParam.trim().startsWith('@') ? refParam.trim().toLowerCase() : `@${refParam.trim().toLowerCase()}`;
+        localStorage.setItem('az_referred_by', cleanRef);
+    }
+}
+
+// =========================================================================
+// 2. UNIVERSAL GOOGLE LOGIN, AUTO-USERNAME, +10 WELCOME BONUS & REFERRALS
+// =========================================================================
+function generateCleanUsername(user) {
+    const rawBase = (user.displayName || (user.email ? user.email.split('@')[0] : 'player'))
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, '')
+        .slice(0, 10) || 'player';
+    const randomDigits = Math.floor(100 + Math.random() * 900);
+    return `@${rawBase}_${randomDigits}`;
+}
+
+async function ensureUserProfileInFirestore(user) {
+    if (!user) return;
+    const userRef = doc(db, "users", user.uid);
+
+    try {
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+            // First-Time Login -> Auto-generate @username + 10 Welcome Points
+            const generatedUsername = generateCleanUsername(user);
+            const newProfile = {
+                uid: user.uid,
+                name: user.displayName || "AZ Player",
+                username: generatedUsername,
+                email: user.email || "",
+                photoURL: user.photoURL || "images/Logo.png",
+                points: 10, // +10 Welcome Bonus
+                adsWatched: 0,
+                referralsCount: 0,
+                suspiciousClicks: 0,
+                claimedRewards: [],
+                createdAt: Date.now()
+            };
+
+            // Check if referred by another user via ?ref=USERNAME
+            const referredByUsername = localStorage.getItem('az_referred_by');
+            if (referredByUsername && referredByUsername.toLowerCase() !== generatedUsername.toLowerCase()) {
+                try {
+                    const q = query(collection(db, "users"), where("username", "==", referredByUsername));
+                    const refSnap = await getDocs(q);
+                    if (!refSnap.empty) {
+                        const referrerDoc = refSnap.docs[0];
+                        if (referrerDoc.id !== user.uid) {
+                            await updateDoc(doc(db, "users", referrerDoc.id), {
+                                points: increment(20),
+                                referralsCount: increment(1)
+                            });
+                            newProfile.referredBy = referredByUsername;
+                        }
+                    }
+                } catch (refErr) {
+                    console.warn("Referral credit check skipped:", refErr);
+                }
+                localStorage.removeItem('az_referred_by');
+            }
+
+            await setDoc(userRef, newProfile);
+            currentUserProfile = newProfile;
+        } else {
+            currentUserProfile = { id: snap.id, ...snap.data() };
+        }
+    } catch (err) {
+        console.error("Error syncing user profile:", err);
+    }
+
+    // Real-time listener on current user's profile document
+    if (userProfileUnsubscribe) userProfileUnsubscribe();
+    userProfileUnsubscribe = onSnapshot(userRef, (docSnap) => {
+        if (docSnap.exists()) {
+            currentUserProfile = { id: docSnap.id, ...docSnap.data() };
+            updateAllUserUI();
+        }
+    });
+}
+
+function getReferralUrlForCurrentUser() {
+    const cleanUsername = (currentUserProfile && currentUserProfile.username)
+        ? currentUserProfile.username.replace(/^@/, '')
+        : 'player';
+    return `https://azcarromstore.onrender.com/?ref=${encodeURIComponent(cleanUsername)}`;
+}
+
+function updateAllUserUI() {
+    // 1. Update Settings & Profile Page (admin.html)
+    const loginCard = document.getElementById('adminLogin');
+    const profileCard = document.getElementById('userProfileCard');
+    const adminDashboard = document.getElementById('adminDashboard');
+
+    if (auth.currentUser && currentUserProfile) {
+        if (loginCard) loginCard.classList.add('hidden');
+        if (profileCard) {
+            profileCard.classList.remove('hidden');
+            const avatarEl = document.getElementById('profileAvatar');
+            const nameEl = document.getElementById('profileName');
+            const userEl = document.getElementById('profileUsername');
+            const emailEl = document.getElementById('profileEmail');
+            const ptsEl = document.getElementById('profilePoints');
+            const adsEl = document.getElementById('profileAdsWatched');
+            const refCountEl = document.getElementById('profileReferrals');
+            const refInputEl = document.getElementById('profileRefInput');
+
+            if (avatarEl) avatarEl.src = currentUserProfile.photoURL || 'images/Logo.png';
+            if (nameEl) nameEl.textContent = currentUserProfile.name || 'AZ Player';
+            if (userEl) userEl.textContent = currentUserProfile.username || '@player';
+            if (emailEl) emailEl.textContent = currentUserProfile.email || '';
+            if (ptsEl) ptsEl.textContent = String(currentUserProfile.points || 0);
+            if (adsEl) adsEl.textContent = String(currentUserProfile.adsWatched || 0);
+            if (refCountEl) refCountEl.textContent = String(currentUserProfile.referralsCount || 0);
+            if (refInputEl) refInputEl.value = getReferralUrlForCurrentUser();
+        }
+
+        // Show Super Admin Console ONLY if email === dadd39594@gmail.com
+        if (adminDashboard) {
+            if (isSuperAdmin(auth.currentUser)) {
+                adminDashboard.classList.remove('hidden');
+                renderAdminData();
+            } else {
+                adminDashboard.classList.add('hidden');
+            }
+        }
+    } else {
+        if (loginCard) loginCard.classList.remove('hidden');
+        if (profileCard) profileCard.classList.add('hidden');
+        if (adminDashboard) adminDashboard.classList.add('hidden');
+    }
+
+    // 2. Update Earn Page Header & Rewards Grid (earn.html)
+    const earnUserBadge = document.getElementById('earnUsernameBadge');
+    const earnPointsCount = document.getElementById('earnPointsCount');
+    if (earnUserBadge) {
+        earnUserBadge.textContent = currentUserProfile ? currentUserProfile.username : '@guest_user (Sign in for +10 Pts)';
+    }
+    if (earnPointsCount) {
+        earnPointsCount.textContent = currentUserProfile ? String(currentUserProfile.points || 0) : '0';
+    }
+    if (document.getElementById('earnRewardsList') && isRewardsLoaded) {
+        renderEarnRewards();
+    }
+}
+
+// =========================================================================
+// 3. AUTOMATED TWO-WAY "NO-REPLY" EMAIL WEBHOOK SYSTEM
+// =========================================================================
+async function triggerEmailWebhook(payload) {
+    const webhookUrl = (storeSettings.emailWebhookUrl || "").trim();
+    if (!webhookUrl) return;
+
+    try {
+        await fetch(webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: {
+                'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify({
+                ...payload,
+                noReply: true,
+                adminEmail: ALLOWED_ADMIN_EMAIL,
+                storeName: "AZ Carrom Store",
+                timestamp: new Date().toISOString()
+            })
+        });
+    } catch (err) {
+        console.warn("Email webhook dispatch warning:", err);
+    }
+}
+
+function dispatchNewPostEmailAlert(category, itemTitle, itemDesc) {
+    const recipientEmails = allUsers
+        .map(u => u.email)
+        .filter(email => Boolean(email && email.includes('@')));
+
+    if (recipientEmails.length === 0) return;
+
+    triggerEmailWebhook({
+        type: "NEW_POST_ALERT",
+        noReply: true,
+        category,
+        title: itemTitle,
+        description: itemDesc,
+        recipients: recipientEmails,
+        subject: `🔥 New ${category} Added on AZ Carrom Store: ${itemTitle}`,
+        message: `Hello AZ Carrom Community! A new ${category} ("${itemTitle}") is now live on AZ Carrom Store. Visit https://azcarromstore.onrender.com to check it out! (Automated No-Reply Alert)`
+    });
+}
+
+// =========================================================================
+// 4. TELEGRAM USERNAME PARSER
 // =========================================================================
 function extractTelegramUsername(rawInput) {
     if (!rawInput) return "AZCarromAdmin";
     let input = rawInput.trim();
-    
-    // Strip trailing slashes or queries
     input = input.split('?')[0].replace(/\/+$/, '');
     
-    // Check if input is a URL format
     const urlMatch = input.match(/(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/([a-zA-Z0-9_]+)/i);
     if (urlMatch && urlMatch[1]) {
         return urlMatch[1];
     }
     
-    // Remove leading @ or / if passed as handle
     const cleanUsername = input.replace(/^[@/]+/, '').trim();
     return cleanUsername || "AZCarromAdmin";
 }
 
 // =========================================================================
-// 2. SKELETON LOADERS (Home Products & Giveaway Drops)
+// 5. SKELETON LOADERS (Home Products & Giveaway Drops)
 // =========================================================================
 function renderSkeleton(count = 4) {
     const list = document.getElementById('productList');
@@ -164,33 +389,28 @@ function renderGiveawaySkeleton(count = 2) {
 }
 
 // =========================================================================
-// 3. HISTORY API MODAL CLOSE & HARDWARE BACK BUTTON HANDLER
+// 6. HISTORY API MODAL CLOSE & HARDWARE BACK BUTTON HANDLER
 // =========================================================================
 function closeProductModal(isFromPopState = false) {
     const modal = document.getElementById('productModal');
     if (!modal || modal.classList.contains('hidden')) return;
 
-    // Hide modal
     modal.classList.add('hidden');
 
-    // If close action came from UI (Close button or backdrop click),
-    // pop the state from history to keep history clean and avoid extra back presses
     if (!isFromPopState && window.location.hash === '#modal_open') {
         history.back();
     }
 }
 
-// Listen to History popstate event (Hardware Back button on Android/iOS/Browsers)
 window.addEventListener('popstate', () => {
     const modal = document.getElementById('productModal');
     if (modal && !modal.classList.contains('hidden')) {
-        // User pressed the back button: ONLY close the modal without navigating away
         closeProductModal(true);
     }
 });
 
 // =========================================================================
-// 4. REAL-TIME PUSH NOTIFICATIONS, HEADER BELL & "NEW" BADGE HELPERS
+// 7. REAL-TIME PUSH NOTIFICATIONS, HEADER BELL & "NEW" BADGE HELPERS
 // =========================================================================
 function isItemNew(createdAt) {
     if (!createdAt || typeof createdAt !== 'number') return false;
@@ -219,12 +439,10 @@ function setupNotificationBell() {
         e.stopPropagation();
         dropdown.classList.toggle('hidden');
 
-        // Request Web Notification permission if not granted yet
         if ('Notification' in window && Notification.permission === 'default') {
             Notification.requestPermission().catch(() => {});
         }
 
-        // Mark all current notifications as seen
         localStorage.setItem('az_last_seen_time', String(Date.now()));
         if (badge) {
             badge.textContent = '0';
@@ -232,7 +450,6 @@ function setupNotificationBell() {
         }
     });
 
-    // Close notification dropdown when clicking outside
     document.addEventListener('click', (e) => {
         if (!dropdown.classList.contains('hidden') && !dropdown.contains(e.target) && e.target !== bellBtn) {
             dropdown.classList.add('hidden');
@@ -245,7 +462,6 @@ function evaluateNotificationsAndFeed() {
     const notifList = document.getElementById('notifList');
     const lastSeenTime = parseInt(localStorage.getItem('az_last_seen_time') || '0', 10);
 
-    // Combine products and giveaways into a unified feed sorted newest first
     const combinedItems = [
         ...products.map(p => ({
             id: `prod_${p.id}`,
@@ -264,13 +480,20 @@ function evaluateNotificationsAndFeed() {
             img: g.img || 'images/Logo.png',
             createdAt: g.createdAt || 0,
             href: 'giveaway.html'
+        })),
+        ...rewards.map(r => ({
+            id: `rew_${r.id}`,
+            rawId: r.id,
+            type: 'Reward',
+            title: r.title || 'New VIP Reward',
+            img: r.img || 'images/Logo.png',
+            createdAt: r.createdAt || 0,
+            href: 'earn.html'
         }))
     ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-    // Count items newer than az_last_seen_time
     const unseenItems = combinedItems.filter(item => item.createdAt > lastSeenTime);
 
-    // 1. Update Unread Counter Badge
     if (badge) {
         if (unseenItems.length > 0) {
             badge.textContent = unseenItems.length > 99 ? '99+' : String(unseenItems.length);
@@ -281,7 +504,6 @@ function evaluateNotificationsAndFeed() {
         }
     }
 
-    // 2. Trigger Browser System Notification for newly arrived unseen items if permission granted
     if ('Notification' in window && Notification.permission === 'granted') {
         unseenItems.forEach(item => {
             if (!notifiedItemIds.has(item.id)) {
@@ -292,13 +514,12 @@ function evaluateNotificationsAndFeed() {
                         icon: "images/Logo.png"
                     });
                 } catch (err) {
-                    console.warn("System notification blocked or unsupported in this context:", err);
+                    console.warn("System notification blocked:", err);
                 }
             }
         });
     }
 
-    // 3. Render Frosted-Glass Dropdown List (top 8 recent items)
     if (notifList) {
         const recentItems = combinedItems.slice(0, 8);
         if (recentItems.length === 0) {
@@ -327,21 +548,37 @@ function evaluateNotificationsAndFeed() {
 // FIREBASE: FETCH DATA (READ VIA REAL-TIME SNAPSHOTS)
 // =========================================================================
 function loadDataFromFirestore() {
-    // 1. Listen to Store Settings
+    // 1. Listen to Store & Ad Settings
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
         if (docSnap.exists()) {
             storeSettings = { ...storeSettings, ...docSnap.data() };
-        } else {
-            if (!auth.currentUser || !auth.currentUser.email || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+        } else if (isSuperAdmin()) {
             setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
         }
         
-        // Update Admin UI immediately if inputs exist
         if (document.getElementById('setWhatsapp')) {
             document.getElementById('setWhatsapp').value = storeSettings.whatsapp || '';
         }
         if (document.getElementById('setTelegram')) {
             document.getElementById('setTelegram').value = storeSettings.telegram || '';
+        }
+        if (document.getElementById('setEmailWebhook')) {
+            document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
+        }
+        if (document.getElementById('setAdTitle')) {
+            document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
+        }
+        if (document.getElementById('setAdPoints')) {
+            document.getElementById('setAdPoints').value = storeSettings.adPoints || 10;
+        }
+        if (document.getElementById('setAdMediaUrl')) {
+            document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
+        }
+        if (document.getElementById('setAdCtaUrl')) {
+            document.getElementById('setAdCtaUrl').value = storeSettings.adCtaUrl || '';
+        }
+        if (document.getElementById('adPointsBtnLabel')) {
+            document.getElementById('adPointsBtnLabel').textContent = String(storeSettings.adPoints || 10);
         }
     }, (error) => console.error("Error fetching settings snapshot:", error));
 
@@ -352,10 +589,8 @@ function loadDataFromFirestore() {
         snapshot.forEach(document => {
             loaded.push({ id: document.id, ...document.data() });
         });
-        
         products = loaded;
         
-        // Instantly render UI if containers exist on current page
         if (document.getElementById('productList')) {
             renderProductsHome();
         }
@@ -395,7 +630,44 @@ function loadDataFromFirestore() {
         }
     });
 
-    // 4. Listen to Social Links
+    // 4. Listen to Unlockable Rewards
+    onSnapshot(collection(db, "rewards"), (snapshot) => {
+        isRewardsLoaded = true;
+        const loaded = [];
+        snapshot.forEach(document => {
+            loaded.push({ id: document.id, ...document.data() });
+        });
+        rewards = loaded;
+
+        if (document.getElementById('earnRewardsList')) {
+            renderEarnRewards();
+        }
+        if (document.getElementById('adminRewardList')) {
+            renderAdminRewards();
+        }
+        evaluateNotificationsAndFeed();
+    }, (error) => {
+        console.error("Error fetching rewards snapshot:", error);
+        isRewardsLoaded = true;
+        if (document.getElementById('earnRewardsList')) {
+            renderEarnRewards();
+        }
+    });
+
+    // 5. Listen to Users Collection (For Top 10 Leaderboard & Email Broadcasts)
+    onSnapshot(collection(db, "users"), (snapshot) => {
+        const loaded = [];
+        snapshot.forEach(document => {
+            loaded.push({ id: document.id, ...document.data() });
+        });
+        allUsers = loaded;
+
+        if (document.getElementById('leaderboardList')) {
+            renderLeaderboard();
+        }
+    }, (error) => console.error("Error fetching users leaderboard:", error));
+
+    // 6. Listen to Social Links
     onSnapshot(collection(db, "socials"), (snapshot) => {
         socialLinks = [];
         snapshot.forEach(document => {
@@ -413,15 +685,13 @@ function loadDataFromFirestore() {
 // PAGE LOAD LOGIC (Executes on Every Page)
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
-    // Activate Anti-Inspect & Code Protection Shield across all pages
     initSecurityShield();
+    initThemeAndReferralCapture();
 
-    // Clean hash on initial load if no modal is active
     if (window.location.hash === '#modal_open') {
         history.replaceState(null, null, window.location.pathname);
     }
 
-    // 1. Initial Skeleton Display on Home Page & Giveaway Page
     if (document.getElementById('productList') && !isProductsLoaded) {
         renderSkeleton(4);
     }
@@ -429,10 +699,9 @@ document.addEventListener('DOMContentLoaded', () => {
         renderGiveawaySkeleton(2);
     }
 
-    // 2. Setup Header Notification Bell
     setupNotificationBell();
+    setupAppPreferencesToggles();
 
-    // 3. Minimalist Search Bar Live Filter Listener
     const searchInput = document.getElementById('productSearch');
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
@@ -441,40 +710,473 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Start Real-Time Listeners
+    // Listen to Global Firebase Auth State Across All Pages
+    onAuthStateChanged(auth, async (user) => {
+        if (user) {
+            await ensureUserProfileInFirestore(user);
+            const gateModal = document.getElementById('loginGateModal');
+            if (gateModal) gateModal.classList.add('hidden');
+        } else {
+            currentUserProfile = null;
+            if (userProfileUnsubscribe) {
+                userProfileUnsubscribe();
+                userProfileUnsubscribe = null;
+            }
+        }
+        updateAllUserUI();
+    });
+
     loadDataFromFirestore();
 
-    // Setup modal dismiss events
     if (document.getElementById('productList')) {
         const closeBtn = document.getElementById('closeModal');
         if (closeBtn) {
-            closeBtn.addEventListener('click', () => {
-                closeProductModal(false);
-            });
+            closeBtn.addEventListener('click', () => closeProductModal(false));
         }
 
-        // Close modal when clicking outside modal-content
         const modal = document.getElementById('productModal');
         if (modal) {
             modal.addEventListener('click', (e) => {
-                if (e.target === modal) {
-                    closeProductModal(false);
-                }
+                if (e.target === modal) closeProductModal(false);
             });
         }
 
-        // Close modal with Escape key
         window.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeProductModal(false);
+            if (e.key === 'Escape') closeProductModal(false);
+        });
+    }
+
+    if (document.getElementById('earnPageMain')) {
+        initEarnPage();
+    }
+
+    if (document.getElementById('adminForm') || document.getElementById('userProfileCard')) {
+        initSettingsAndAdminPage();
+    }
+});
+
+// =========================================================================
+// APP PREFERENCES TOGGLES (DARK/LIGHT MODE & PUSH NOTIFICATIONS)
+// =========================================================================
+function setupAppPreferencesToggles() {
+    const themeSwitch = document.getElementById('toggleThemeSwitch');
+    const pushSwitch = document.getElementById('togglePushSwitch');
+
+    if (themeSwitch) {
+        themeSwitch.checked = document.body.classList.contains('light-mode');
+        themeSwitch.addEventListener('change', () => {
+            if (themeSwitch.checked) {
+                document.body.classList.add('light-mode');
+                localStorage.setItem('az_theme_mode', 'light');
+            } else {
+                document.body.classList.remove('light-mode');
+                localStorage.setItem('az_theme_mode', 'dark');
             }
         });
     }
 
-    if (document.getElementById('adminForm')) {
-        initAdminPanel();
+    if (pushSwitch) {
+        pushSwitch.checked = ('Notification' in window && Notification.permission === 'granted');
+        pushSwitch.addEventListener('change', async () => {
+            if (!('Notification' in window)) {
+                alert("Browser notifications are not supported on this device.");
+                pushSwitch.checked = false;
+                return;
+            }
+            if (pushSwitch.checked) {
+                const perm = await Notification.requestPermission();
+                pushSwitch.checked = (perm === 'granted');
+            }
+        });
     }
-});
+}
+
+// =========================================================================
+// EARN PAGE LOGIC: 15S ANTI-AUTO-CLICKER AD, REWARDS & LEADERBOARD
+// =========================================================================
+function initEarnPage() {
+    const btnWatchAd = document.getElementById('btnWatchAd');
+    const btnCopyRefEarn = document.getElementById('btnCopyRefEarn');
+    const earnToast = document.getElementById('earnStatusToast');
+    const loginGateModal = document.getElementById('loginGateModal');
+    const closeLoginGate = document.getElementById('closeLoginGate');
+    const gateGoogleBtn = document.getElementById('gateGoogleSignInBtn');
+    const closeRewardClaimModal = document.getElementById('closeRewardClaimModal');
+
+    if (closeLoginGate && loginGateModal) {
+        closeLoginGate.addEventListener('click', () => loginGateModal.classList.add('hidden'));
+    }
+    if (closeRewardClaimModal) {
+        closeRewardClaimModal.addEventListener('click', () => {
+            document.getElementById('rewardClaimModal').classList.add('hidden');
+        });
+    }
+
+    if (gateGoogleBtn) {
+        gateGoogleBtn.addEventListener('click', async () => {
+            try {
+                await signInWithPopup(auth, new GoogleAuthProvider());
+            } catch (err) {
+                console.error("Google sign-in error:", err);
+            }
+        });
+    }
+
+    if (btnCopyRefEarn) {
+        btnCopyRefEarn.addEventListener('click', () => {
+            if (!auth.currentUser || !currentUserProfile) {
+                if (loginGateModal) loginGateModal.classList.remove('hidden');
+                return;
+            }
+            const url = getReferralUrlForCurrentUser();
+            navigator.clipboard.writeText(url).catch(() => {});
+            if (earnToast) {
+                earnToast.textContent = `Referral link copied! Share ${url} to earn +20 Pts per friend.`;
+                earnToast.classList.remove('hidden');
+                setTimeout(() => earnToast.classList.add('hidden'), 4000);
+            }
+        });
+    }
+
+    if (btnWatchAd) {
+        btnWatchAd.addEventListener('click', () => {
+            if (!auth.currentUser || !currentUserProfile) {
+                if (loginGateModal) loginGateModal.classList.remove('hidden');
+                return;
+            }
+            const now = Date.now();
+            if (now < adCooldownUntil) {
+                const waitSec = Math.ceil((adCooldownUntil - now) / 1000);
+                alert(`Please wait ${waitSec}s cooldown before watching the next ad.`);
+                return;
+            }
+            start15SecondAdPopup();
+        });
+    }
+
+    setupAdAntiAutoClickerListeners();
+}
+
+function start15SecondAdPopup() {
+    const adModal = document.getElementById('adWatchModal');
+    const countdownBadge = document.getElementById('adCountdownBadge');
+    const closeBtn = document.getElementById('adCloseBtn');
+    const sponsorTitle = document.getElementById('adSponsorTitle');
+    const mediaStage = document.getElementById('adMediaStage');
+    if (!adModal || !countdownBadge || !closeBtn || !mediaStage) return;
+
+    const ptsReward = Number(storeSettings.adPoints) || 10;
+    adSecondsLeft = 15;
+    adScreenTapCount = 0;
+    isAdCompleted = false;
+
+    // Hide close button during 15s countdown
+    closeBtn.className = 'ad-random-close-btn hidden';
+    closeBtn.textContent = `✕ Claim +${ptsReward} Pts`;
+    sponsorTitle.textContent = storeSettings.adTitle || "AZ Carrom VIP Sponsor";
+    countdownBadge.textContent = `15s remaining...`;
+
+    // Render Ad Video, Image, or Fallback Promo Stage
+    const mediaUrl = (storeSettings.adMediaUrl || "").trim();
+    const ctaUrl = (storeSettings.adCtaUrl || "https://t.me/AZCarromAdmin").trim();
+
+    if (mediaUrl && /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl)) {
+        mediaStage.innerHTML = `
+            <div style="max-width: 640px; width: 100%; text-align: center;">
+                <video id="inAppAdVideo" src="${escapeHtml(mediaUrl)}" autoplay loop muted playsinline style="width: 100%; max-height: 62vh; border-radius: 16px; border: 1px solid rgba(0,243,255,0.3);"></video>
+                <div style="margin-top: 14px;">
+                    <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" class="cyber-btn small-btn" style="background: #0284c7; color: #fff; border: none;">🔥 Visit Sponsor Offer</a>
+                </div>
+            </div>
+        `;
+    } else if (mediaUrl) {
+        mediaStage.innerHTML = `
+            <div style="max-width: 540px; width: 100%; text-align: center;">
+                <img src="${escapeHtml(mediaUrl)}" alt="Sponsor Ad" style="width: 100%; max-height: 60vh; object-fit: contain; border-radius: 16px; border: 1px solid rgba(0,243,255,0.3);">
+                <div style="margin-top: 14px;">
+                    <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" class="cyber-btn small-btn" style="background: #0284c7; color: #fff; border: none;">🔥 Visit Sponsor Offer</a>
+                </div>
+            </div>
+        `;
+    } else {
+        mediaStage.innerHTML = `
+            <div class="glass-panel" style="max-width: 480px; width: 100%; padding: 32px 24px; border-radius: 20px; text-align: center; border: 1px solid rgba(0,243,255,0.35);">
+                <div style="font-size: 3rem; margin-bottom: 12px;">🎯</div>
+                <span class="new-badge" style="margin-bottom: 10px;">OFFICIAL SPONSOR</span>
+                <h2 class="distinct-title" style="font-size: 1.35rem; margin-bottom: 10px;">${escapeHtml(storeSettings.adTitle || 'AZ Carrom VIP Aim Guide & Scripts')}</h2>
+                <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.6;">
+                    Dominate every match with 100% precision laser lines, auto-pocket prediction, and anti-ban protection. Keep watching until the 15s timer finishes to claim your points!
+                </p>
+                <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" class="cyber-btn" style="background: linear-gradient(135deg, #0284c7 0%, #10b981 100%); color: #fff; border: none;">
+                    🚀 Explore VIP Packages
+                </a>
+            </div>
+        `;
+    }
+
+    adModal.classList.remove('hidden');
+
+    if (adCountdownInterval) clearInterval(adCountdownInterval);
+    adCountdownInterval = setInterval(() => {
+        // Pause timer if user switches tabs or minimizes browser
+        if (document.hidden) {
+            countdownBadge.textContent = `⏸️ Paused (Tab Inactive)`;
+            return;
+        }
+
+        adSecondsLeft -= 1;
+        if (adSecondsLeft > 0) {
+            countdownBadge.textContent = `${adSecondsLeft}s remaining...`;
+        } else {
+            clearInterval(adCountdownInterval);
+            adCountdownInterval = null;
+            isAdCompleted = true;
+            countdownBadge.textContent = `✅ Target Reached! Click Claim Button`;
+
+            // Pick 1 of 6 randomized screen positions so fixed-coordinate auto-clickers fail
+            const positions = [
+                'pos-top-right',
+                'pos-top-left',
+                'pos-bottom-right',
+                'pos-bottom-left',
+                'pos-mid-left',
+                'pos-mid-right'
+            ];
+            const randomPos = positions[Math.floor(Math.random() * positions.length)];
+            closeBtn.className = `ad-random-close-btn ${randomPos}`;
+        }
+    }, 1000);
+}
+
+function setupAdAntiAutoClickerListeners() {
+    const adTouchArea = document.getElementById('adTouchArea');
+    const closeBtn = document.getElementById('adCloseBtn');
+    const adModal = document.getElementById('adWatchModal');
+    const earnToast = document.getElementById('earnStatusToast');
+    if (!adTouchArea || !closeBtn || !adModal) return;
+
+    // 1. Detect rapid tapping / auto-clicker while 15s countdown is running
+    adTouchArea.addEventListener('click', async (e) => {
+        if (e.target === closeBtn || e.target.closest('a')) return;
+
+        if (!isAdCompleted) {
+            adScreenTapCount += 1;
+            if (adScreenTapCount > 2) {
+                // Abort ad & log suspiciousClicks in Firestore
+                if (adCountdownInterval) {
+                    clearInterval(adCountdownInterval);
+                    adCountdownInterval = null;
+                }
+                adModal.classList.add('hidden');
+                if (auth.currentUser) {
+                    await updateDoc(doc(db, "users", auth.currentUser.uid), {
+                        suspiciousClicks: increment(1)
+                    }).catch(() => {});
+                }
+                alert("⚠️ Auto-Clicker or rapid tapping detected! Ad cancelled.");
+            }
+        }
+    });
+
+    // 2. Claim Points when randomized Close button is clicked after 15s
+    closeBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!e.isTrusted || !isAdCompleted) {
+            alert("⚠️ Untrusted synthetic click detected!");
+            return;
+        }
+
+        const ptsReward = Number(storeSettings.adPoints) || 10;
+        isAdCompleted = false;
+        adModal.classList.add('hidden');
+        adCooldownUntil = Date.now() + 5000; // 5-second cooldown
+
+        if (auth.currentUser) {
+            try {
+                await updateDoc(doc(db, "users", auth.currentUser.uid), {
+                    points: increment(ptsReward),
+                    adsWatched: increment(1)
+                });
+                if (earnToast) {
+                    earnToast.textContent = `🎉 +${ptsReward} Points credited to your balance!`;
+                    earnToast.classList.remove('hidden');
+                    setTimeout(() => earnToast.classList.add('hidden'), 4000);
+                }
+            } catch (err) {
+                console.error("Error crediting ad points:", err);
+            }
+        }
+    });
+}
+
+function renderEarnRewards() {
+    const list = document.getElementById('earnRewardsList');
+    if (!list) return;
+    list.innerHTML = '';
+
+    if (rewards.length === 0) {
+        list.innerHTML = `
+            <div class="glass-panel" style="grid-column: 1 / -1; padding: 36px 20px; text-align: center; border-radius: 14px;">
+                <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Unlockable Rewards Configured Yet</p>
+                <p style="color: var(--text-muted); font-size: 0.85rem;">Keep earning points! New VIP rewards will be added soon.</p>
+            </div>
+        `;
+        return;
+    }
+
+    const userPoints = (currentUserProfile && currentUserProfile.points) ? Number(currentUserProfile.points) : 0;
+    const claimedList = (currentUserProfile && Array.isArray(currentUserProfile.claimedRewards)) ? currentUserProfile.claimedRewards : [];
+
+    rewards.forEach(rew => {
+        const cost = Number(rew.pointsCost) || 100;
+        const isAlreadyClaimed = claimedList.includes(rew.id);
+        const canUnlock = isAlreadyClaimed || (userPoints >= cost);
+        const progressPct = isAlreadyClaimed ? 100 : Math.min(100, Math.floor((userPoints / cost) * 100));
+        const newBadgeMarkup = isItemNew(rew.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
+
+        const card = document.createElement('div');
+        card.className = 'reward-card glass-panel';
+        card.innerHTML = `
+            ${rew.img ? `<img src="${escapeHtml(rew.img)}" class="reward-img" alt="${escapeHtml(rew.title)}" onerror="this.src='https://placehold.co/400x200/0f1526/00f3ff?text=VIP+Reward'">` : ''}
+            <div class="reward-body">
+                <span class="reward-cost-pill">💎 ${cost} Points Target</span>
+                <h3 class="tg-title" style="font-size: 1.05rem;">${escapeHtml(rew.title)}${newBadgeMarkup}</h3>
+                <p class="tg-desc" style="font-size: 0.84rem; margin-bottom: 8px; flex: 1;">${escapeHtml(rew.desc)}</p>
+                
+                <div class="reward-progress-track">
+                    <div class="reward-progress-fill" style="width: ${progressPct}%;"></div>
+                </div>
+                <div class="reward-progress-text">
+                    ${isAlreadyClaimed ? '✅ Already Unlocked by You' : `${userPoints} / ${cost} Points (${progressPct}%)`}
+                </div>
+
+                <button type="button" class="cyber-btn reward-action-btn" style="${canUnlock ? 'background: var(--accent-emerald); color: #fff; border: none;' : 'background: rgba(255,255,255,0.05); color: var(--text-muted);'}">
+                    ${canUnlock ? '🔓 Unlocked • Get It Now!' : `🔒 Locked • Need ${Math.max(0, cost - userPoints)} More Pts`}
+                </button>
+            </div>
+        `;
+
+        const btn = card.querySelector('.reward-action-btn');
+        btn.addEventListener('click', () => handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed));
+        list.appendChild(card);
+    });
+}
+
+async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
+    const loginGateModal = document.getElementById('loginGateModal');
+    if (!auth.currentUser || !currentUserProfile) {
+        if (loginGateModal) loginGateModal.classList.remove('hidden');
+        return;
+    }
+
+    const cost = Number(rew.pointsCost) || 100;
+    const userPoints = Number(currentUserProfile.points) || 0;
+
+    if (!canUnlock) {
+        alert(`🔒 You need ${cost - userPoints} more points to unlock "${rew.title}". Watch 15s ads or share your referral link!`);
+        return;
+    }
+
+    // Deduct points and record claim if unlocking for the first time
+    if (!isAlreadyClaimed) {
+        try {
+            const updatedClaimed = [...(currentUserProfile.claimedRewards || []), rew.id];
+            const remainingPoints = Math.max(0, userPoints - cost);
+
+            await updateDoc(doc(db, "users", auth.currentUser.uid), {
+                points: remainingPoints,
+                claimedRewards: updatedClaimed
+            });
+
+            // Trigger Automated Two-Way Email Webhook (Admin Verification + User No-Reply Confirmation)
+            triggerEmailWebhook({
+                type: "REWARD_CLAIMED",
+                noReply: true,
+                userName: currentUserProfile.name,
+                username: currentUserProfile.username,
+                userEmail: currentUserProfile.email,
+                rewardTitle: rew.title,
+                pointsSpent: cost,
+                remainingPoints: remainingPoints,
+                adsWatched: currentUserProfile.adsWatched || 0,
+                referralsCount: currentUserProfile.referralsCount || 0,
+                suspiciousClicks: currentUserProfile.suspiciousClicks || 0,
+                legitStatus: (currentUserProfile.suspiciousClicks || 0) === 0 ? "Clean Legit User ✅" : "Flagged Rapid Taps ⚠️",
+                userSubject: `🎉 Congratulations ${currentUserProfile.name}! You Unlocked ${rew.title}`,
+                userMessage: `Thank you for using AZ Carrom Store! You have completed the ${cost} Points target and unlocked "${rew.title}". Access link: ${rew.secretLink || ''}. (Automated No-Reply Message)`
+            });
+        } catch (err) {
+            console.error("Error unlocking reward:", err);
+            alert("Could not unlock reward. Please try again.");
+            return;
+        }
+    }
+
+    // Open Reward Unlocked Modal with Secret Link + Pre-filled WhatsApp & Telegram Verification
+    const modal = document.getElementById('rewardClaimModal');
+    if (!modal) return;
+
+    document.getElementById('claimModalImg').src = rew.img || 'images/Logo.png';
+    document.getElementById('claimModalTitle').textContent = rew.title;
+    document.getElementById('claimModalDesc').textContent = rew.desc;
+
+    const secretLinkBtn = document.getElementById('btnSecretRewardLink');
+    if (secretLinkBtn) {
+        secretLinkBtn.href = rew.secretLink || '#';
+    }
+
+    const verificationText = `Hello AZ Carrom Store! I have completed the target and unlocked *${(rew.title || '').trim()}* (${cost} Points). My Username: *${currentUserProfile.username}*, Email: *${currentUserProfile.email}*, Ads Watched: *${currentUserProfile.adsWatched || 0}*.`;
+    const encodedMsg = encodeURIComponent(verificationText);
+
+    document.getElementById('btnClaimWhatsApp').onclick = () => {
+        const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
+        window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMsg}`, '_blank');
+    };
+
+    document.getElementById('btnClaimTelegram').onclick = () => {
+        const extractedUsername = extractTelegramUsername(storeSettings.telegram);
+        window.open(`https://t.me/${extractedUsername}?text=${encodedMsg}`, '_blank');
+    };
+
+    modal.classList.remove('hidden');
+}
+
+function renderLeaderboard() {
+    const container = document.getElementById('leaderboardList');
+    if (!container) return;
+
+    const sorted = [...allUsers]
+        .sort((a, b) => (Number(b.points) || 0) - (Number(a.points) || 0))
+        .slice(0, 10);
+
+    if (sorted.length === 0) {
+        container.innerHTML = `<p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 20px;">No earners registered yet. Be the #1 Top Earner!</p>`;
+        return;
+    }
+
+    container.innerHTML = '';
+    sorted.forEach((u, idx) => {
+        const rank = idx + 1;
+        const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+        const row = document.createElement('div');
+        row.className = 'leader-row';
+        row.innerHTML = `
+            <div class="leader-left">
+                <div class="rank-badge ${rankClass}">#${rank}</div>
+                <div style="min-width: 0;">
+                    <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                        ${escapeHtml(u.name || 'AZ Player')}
+                    </div>
+                    <div style="font-size: 0.74rem; color: var(--accent-cyan);">${escapeHtml(u.username || '@player')}</div>
+                </div>
+            </div>
+            <div style="font-size: 0.92rem; font-weight: 700; color: var(--accent-emerald); flex-shrink: 0;">
+                💎 ${Number(u.points) || 0} Pts
+            </div>
+        `;
+        container.appendChild(row);
+    });
+}
 
 // =========================================================================
 // RENDER FLOATING SOCIAL LINKS (Minimalist Bento Icons)
@@ -503,25 +1205,23 @@ function renderProductsHome() {
     const list = document.getElementById('productList');
     if (!list) return;
 
-    // Filter products array as user types without reloading page
-    const query = currentSearchQuery.trim().toLowerCase();
-    const filteredProducts = query 
+    const queryStr = currentSearchQuery.trim().toLowerCase();
+    const filteredProducts = queryStr 
         ? products.filter(p => {
-            const nameMatch = p.name && p.name.toLowerCase().includes(query);
-            const descMatch = p.desc && p.desc.toLowerCase().includes(query);
+            const nameMatch = p.name && p.name.toLowerCase().includes(queryStr);
+            const descMatch = p.desc && p.desc.toLowerCase().includes(queryStr);
             return nameMatch || descMatch;
         })
         : products;
 
     list.innerHTML = '';
 
-    // Empty state when search produces no results or store is empty
     if (filteredProducts.length === 0) {
-        if (query) {
+        if (queryStr) {
             list.innerHTML = `
                 <div class="glass-panel" style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; border-radius: 14px;">
                     <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Products Found</p>
-                    <p style="color: var(--text-muted); font-size: 0.85rem;">No results matching "${escapeHtml(query)}". Try another keyword.</p>
+                    <p style="color: var(--text-muted); font-size: 0.85rem;">No results matching "${escapeHtml(queryStr)}". Try another keyword.</p>
                 </div>
             `;
         } else {
@@ -553,7 +1253,6 @@ function renderProductsHome() {
     });
 }
 
-// Utility helper to safely escape strings for HTML
 function escapeHtml(str) {
     if (!str) return '';
     return String(str)
@@ -604,41 +1303,30 @@ function openProductModal(prod) {
         });
     }
 
-    // --- WHATSAPP & TELEGRAM AUTO-TEXT CHECKOUT ---
-    
-    // 1. WhatsApp Checkout
     document.getElementById('btnBuyWhatsApp').onclick = () => {
         if (!selectedTier) return alert('Please select a pricing tier!');
-        
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
         
         const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Listed Price: *${tierPrice}*.`;
         const encodedMessage = encodeURIComponent(messageText);
-        
         const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
-        const whatsappUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMessage}`;
-        window.open(whatsappUrl, '_blank');
+        window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMessage}`, '_blank');
     };
 
-    // 2. Telegram Checkout
     document.getElementById('btnBuyTelegram').onclick = () => {
         if (!selectedTier) return alert('Please select a pricing tier!');
-        
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
         
         const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Listed Price: *${tierPrice}*.`;
         const encodedMessage = encodeURIComponent(messageText);
-        
         const extractedUsername = extractTelegramUsername(storeSettings.telegram);
-        const telegramUrl = `https://t.me/${extractedUsername}?text=${encodedMessage}`;
-        window.open(telegramUrl, '_blank');
+        window.open(`https://t.me/${extractedUsername}?text=${encodedMessage}`, '_blank');
     };
 
-    // Dynamic Download / Update button logic
     const btnDownloadUpdate = document.getElementById('btnDownloadUpdate');
     if (btnDownloadUpdate) {
         if (prod.updateLink && prod.updateLink.trim() !== '') {
@@ -649,10 +1337,8 @@ function openProductModal(prod) {
         }
     }
 
-    // Show modal
     modal.classList.remove('hidden');
 
-    // History API: Push state so mobile back button only closes the modal
     if (window.location.hash !== '#modal_open') {
         history.pushState({ modalOpen: true }, null, '#modal_open');
     }
@@ -693,41 +1379,15 @@ function renderGiveawaysUser() {
 }
 
 // =========================================================================
-// ADMIN PANEL LOGIC (Strict Google Authentication + Backup & Restore)
+// SETTINGS & DUAL-MODE SUPER ADMIN CONSOLE LOGIC
 // =========================================================================
-function initAdminPanel() {
-    const loginSection = document.getElementById('adminLogin');
-    const dashboardSection = document.getElementById('adminDashboard');
+function initSettingsAndAdminPage() {
     const loginError = document.getElementById('loginError');
     const googleSignInBtn = document.getElementById('googleSignInBtn');
-    if (!loginSection || !dashboardSection) return;
-    
-    // Listen to Firebase Auth session state and enforce strict owner email check
-    onAuthStateChanged(auth, async (user) => {
-        if (user) {
-            if (user.email && user.email.toLowerCase() === ALLOWED_ADMIN_EMAIL.toLowerCase()) {
-                loginSection.classList.add('hidden');
-                dashboardSection.classList.remove('hidden');
-                if (loginError) loginError.classList.add('hidden');
-                renderAdminData();
-            } else {
-                // Unauthorized Google account: delete user record and sign out immediately
-                await deleteUser(user).catch(() => {});
-                await signOut(auth);
-                dashboardSection.classList.add('hidden');
-                loginSection.classList.remove('hidden');
-                if (loginError) {
-                    loginError.textContent = "Access Denied: Only the authorized owner Gmail can access this console.";
-                    loginError.classList.remove('hidden');
-                }
-            }
-        } else {
-            dashboardSection.classList.add('hidden');
-            loginSection.classList.remove('hidden');
-        }
-    });
+    const userLogoutBtn = document.getElementById('userLogoutBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const btnCopyProfileRef = document.getElementById('btnCopyProfileRef');
 
-    // Sign in with Google Popup when #googleSignInBtn is clicked
     if (googleSignInBtn) {
         googleSignInBtn.addEventListener('click', async () => {
             if (loginError) loginError.classList.add('hidden');
@@ -743,27 +1403,40 @@ function initAdminPanel() {
         });
     }
 
-    // Prevent default submit on #adminForm if triggered
+    const handleSignOut = async () => {
+        try {
+            await signOut(auth);
+        } catch (err) {
+            console.error("Error signing out:", err);
+        }
+    };
+
+    if (userLogoutBtn) userLogoutBtn.addEventListener('click', handleSignOut);
+    if (logoutBtn) logoutBtn.addEventListener('click', handleSignOut);
+
+    if (btnCopyProfileRef) {
+        btnCopyProfileRef.addEventListener('click', () => {
+            const input = document.getElementById('profileRefInput');
+            const toast = document.getElementById('refCopyToast');
+            if (input) {
+                navigator.clipboard.writeText(input.value).catch(() => {});
+                if (toast) {
+                    toast.classList.remove('hidden');
+                    setTimeout(() => toast.classList.add('hidden'), 3000);
+                }
+            }
+        });
+    }
+
     const adminForm = document.getElementById('adminForm');
     if (adminForm) {
         adminForm.addEventListener('submit', (e) => e.preventDefault());
     }
 
-    // Logout via Firebase signOut(auth)
-    const logoutBtn = document.getElementById('logoutBtn');
-    if (logoutBtn) {
-        logoutBtn.addEventListener('click', async () => {
-            try {
-                await signOut(auth);
-            } catch (error) {
-                console.error("Error signing out:", error);
-            }
-        });
-    }
-
     const tabs = [
         { btn: document.getElementById('tabProducts'), sec: document.getElementById('sectionProducts') },
         { btn: document.getElementById('tabGiveaways'), sec: document.getElementById('sectionGiveaways') },
+        { btn: document.getElementById('tabRewards'), sec: document.getElementById('sectionRewards') },
         { btn: document.getElementById('tabSettings'), sec: document.getElementById('sectionSettings') },
         { btn: document.getElementById('tabSocials'), sec: document.getElementById('sectionSocials') } 
     ];
@@ -782,14 +1455,17 @@ function initAdminPanel() {
 
     setupProductForm();
     setupGiveawayForm();
+    setupRewardsAndAdForm();
     setupSettingsForm();
     setupBackupAndRestore();
     setupSocialForm(); 
 }
 
 function renderAdminData() {
+    if (!isSuperAdmin()) return;
     renderAdminProducts();
     renderAdminGiveaways();
+    renderAdminRewards();
     renderAdminSocials(); 
     
     if (document.getElementById('setWhatsapp')) {
@@ -798,25 +1474,42 @@ function renderAdminData() {
     if (document.getElementById('setTelegram')) {
         document.getElementById('setTelegram').value = storeSettings.telegram || '';
     }
+    if (document.getElementById('setEmailWebhook')) {
+        document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
+    }
+    if (document.getElementById('setAdTitle')) {
+        document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
+    }
+    if (document.getElementById('setAdPoints')) {
+        document.getElementById('setAdPoints').value = storeSettings.adPoints || 10;
+    }
+    if (document.getElementById('setAdMediaUrl')) {
+        document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
+    }
+    if (document.getElementById('setAdCtaUrl')) {
+        document.getElementById('setAdCtaUrl').value = storeSettings.adCtaUrl || '';
+    }
 }
 
-// ================= ADMIN: CHECKOUT SETTINGS TAB =================
+// ================= ADMIN: CHECKOUT & EMAIL WEBHOOK SETTINGS TAB =================
 function setupSettingsForm() {
     const form = document.getElementById('settingsForm');
     if (!form) return;
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+        if (!isSuperAdmin()) return;
         
-        const newSettings = {
-            whatsapp: document.getElementById('setWhatsapp').value,
-            telegram: document.getElementById('setTelegram').value
+        const updatedSettings = {
+            ...storeSettings,
+            whatsapp: document.getElementById('setWhatsapp').value.trim(),
+            telegram: document.getElementById('setTelegram').value.trim(),
+            emailWebhookUrl: document.getElementById('setEmailWebhook').value.trim()
         };
         
         try {
-            await setDoc(doc(db, "settings", "global"), newSettings);
-            storeSettings = newSettings;
+            await setDoc(doc(db, "settings", "global"), updatedSettings);
+            storeSettings = updatedSettings;
             
             const successMsg = document.getElementById('settingsSuccess');
             if (successMsg) {
@@ -830,6 +1523,136 @@ function setupSettingsForm() {
     });
 }
 
+// ================= ADMIN: REWARDS & 15S ADS TAB =================
+function setupRewardsAndAdForm() {
+    const adForm = document.getElementById('adConfigForm');
+    if (adForm) {
+        adForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isSuperAdmin()) return;
+
+            const updatedSettings = {
+                ...storeSettings,
+                adTitle: document.getElementById('setAdTitle').value.trim(),
+                adPoints: Number(document.getElementById('setAdPoints').value) || 10,
+                adMediaUrl: document.getElementById('setAdMediaUrl').value.trim(),
+                adCtaUrl: document.getElementById('setAdCtaUrl').value.trim()
+            };
+
+            try {
+                await setDoc(doc(db, "settings", "global"), updatedSettings);
+                storeSettings = updatedSettings;
+                const msg = document.getElementById('adConfigSuccess');
+                if (msg) {
+                    msg.classList.remove('hidden');
+                    setTimeout(() => msg.classList.add('hidden'), 3000);
+                }
+            } catch (err) {
+                console.error("Error saving ad config:", err);
+            }
+        });
+    }
+
+    const rewForm = document.getElementById('rewardForm');
+    if (rewForm) {
+        rewForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await saveRewardData();
+        });
+    }
+
+    const cancelBtn = document.getElementById('rewCancelBtn');
+    if (cancelBtn) cancelBtn.addEventListener('click', resetRewardForm);
+}
+
+function renderAdminRewards() {
+    const list = document.getElementById('adminRewardList');
+    if (!list) return;
+    list.innerHTML = '';
+
+    rewards.forEach(rew => {
+        const div = document.createElement('div');
+        div.className = 'product-item glass-panel';
+        div.innerHTML = `
+            <img src="${rew.img || 'images/Logo.png'}" class="product-icon" alt="Reward" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
+            <div class="product-info">
+                <h3 class="product-title">${escapeHtml(rew.title)}</h3>
+                <p class="product-status">💎 ${Number(rew.pointsCost) || 100} Points Target</p>
+                <div class="admin-list-actions">
+                    <button onclick="editReward('${rew.id}')" class="cyber-btn small-btn">Edit</button>
+                    <button onclick="deleteReward('${rew.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
+                </div>
+            </div>
+        `;
+        list.appendChild(div);
+    });
+}
+
+async function saveRewardData() {
+    if (!isSuperAdmin()) return;
+
+    const editId = document.getElementById('rewEditId').value;
+    const rewData = {
+        title: document.getElementById('rewTitle').value.trim(),
+        pointsCost: Number(document.getElementById('rewPointsCost').value) || 100,
+        img: document.getElementById('rewImageUrl').value.trim(),
+        secretLink: document.getElementById('rewSecretLink').value.trim(),
+        desc: document.getElementById('rewDesc').value.trim()
+    };
+
+    try {
+        if (editId) {
+            const existing = rewards.find(r => r.id === editId);
+            rewData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
+            await updateDoc(doc(db, "rewards", editId), rewData);
+        } else {
+            rewData.createdAt = Date.now();
+            await addDoc(collection(db, "rewards"), rewData);
+            dispatchNewPostEmailAlert("VIP Reward", rewData.title, rewData.desc);
+        }
+        resetRewardForm();
+    } catch (err) {
+        console.error("Error saving reward:", err);
+    }
+}
+
+function editReward(id) {
+    const rew = rewards.find(r => r.id === id);
+    if (!rew) return;
+
+    document.getElementById('rewEditId').value = rew.id;
+    document.getElementById('rewTitle').value = rew.title || '';
+    document.getElementById('rewPointsCost').value = rew.pointsCost || 100;
+    document.getElementById('rewImageUrl').value = rew.img || '';
+    document.getElementById('rewSecretLink').value = rew.secretLink || '';
+    document.getElementById('rewDesc').value = rew.desc || '';
+
+    document.getElementById('rewardFormTitle').textContent = "Edit Unlockable Reward";
+    document.getElementById('rewSubmitBtn').textContent = "Update Reward";
+    document.getElementById('rewCancelBtn').classList.remove('hidden');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function deleteReward(id) {
+    if (!isSuperAdmin()) return;
+    if (confirm("Delete this unlockable reward?")) {
+        try {
+            await deleteDoc(doc(db, "rewards", id));
+        } catch (err) {
+            console.error("Error deleting reward:", err);
+        }
+    }
+}
+
+function resetRewardForm() {
+    const form = document.getElementById('rewardForm');
+    if (form) form.reset();
+    document.getElementById('rewEditId').value = '';
+    document.getElementById('rewardFormTitle').textContent = "Add New Unlockable Reward";
+    document.getElementById('rewSubmitBtn').textContent = "Save Reward Item";
+    document.getElementById('rewCancelBtn').classList.add('hidden');
+}
+
 // ================= ADMIN: 1-CLICK DATABASE BACKUP & RESTORE =================
 function setupBackupAndRestore() {
     const btnExport = document.getElementById('btnExportBackup');
@@ -837,16 +1660,16 @@ function setupBackupAndRestore() {
     const fileInput = document.getElementById('backupFileInput');
     const statusMsg = document.getElementById('backupStatusMsg');
 
-    // 1. Export Full Backup (.json)
     if (btnExport) {
         btnExport.addEventListener('click', () => {
-            if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+            if (!isSuperAdmin()) return;
 
             const backupPayload = {
                 exportedAt: Date.now(),
                 storeSettings,
                 products,
                 giveaways,
+                rewards,
                 socialLinks
             };
 
@@ -864,10 +1687,9 @@ function setupBackupAndRestore() {
         });
     }
 
-    // 2. Restore Database from Backup (.json)
     if (btnImport && fileInput) {
         btnImport.addEventListener('click', async () => {
-            if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+            if (!isSuperAdmin()) return;
 
             const file = fileInput.files && fileInput.files[0];
             if (!file) {
@@ -877,28 +1699,23 @@ function setupBackupAndRestore() {
 
             const reader = new FileReader();
             reader.onload = async (event) => {
-                if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+                if (!isSuperAdmin()) return;
                 try {
                     const backupData = JSON.parse(event.target.result);
                     btnImport.disabled = true;
                     btnImport.textContent = "⏳ Restoring Database...";
 
-                    // Restore Settings
                     if (backupData.storeSettings && typeof backupData.storeSettings === 'object') {
                         await setDoc(doc(db, "settings", "global"), {
-                            whatsapp: backupData.storeSettings.whatsapp || "919876543210",
-                            telegram: backupData.storeSettings.telegram || "@AZCarromAdmin"
+                            ...storeSettings,
+                            ...backupData.storeSettings
                         });
                     }
 
-                    // Restore Products
                     if (Array.isArray(backupData.products)) {
                         for (const item of backupData.products) {
                             const { id, ...data } = item;
-                            const payload = {
-                                ...data,
-                                createdAt: data.createdAt || Date.now()
-                            };
+                            const payload = { ...data, createdAt: data.createdAt || Date.now() };
                             if (id) {
                                 await setDoc(doc(db, "products", String(id)), payload);
                             } else {
@@ -907,14 +1724,10 @@ function setupBackupAndRestore() {
                         }
                     }
 
-                    // Restore Giveaways
                     if (Array.isArray(backupData.giveaways)) {
                         for (const item of backupData.giveaways) {
                             const { id, ...data } = item;
-                            const payload = {
-                                ...data,
-                                createdAt: data.createdAt || Date.now()
-                            };
+                            const payload = { ...data, createdAt: data.createdAt || Date.now() };
                             if (id) {
                                 await setDoc(doc(db, "giveaways", String(id)), payload);
                             } else {
@@ -923,7 +1736,18 @@ function setupBackupAndRestore() {
                         }
                     }
 
-                    // Restore Social Links
+                    if (Array.isArray(backupData.rewards)) {
+                        for (const item of backupData.rewards) {
+                            const { id, ...data } = item;
+                            const payload = { ...data, createdAt: data.createdAt || Date.now() };
+                            if (id) {
+                                await setDoc(doc(db, "rewards", String(id)), payload);
+                            } else {
+                                await addDoc(collection(db, "rewards"), payload);
+                            }
+                        }
+                    }
+
                     if (Array.isArray(backupData.socialLinks)) {
                         for (const item of backupData.socialLinks) {
                             const { id, ...data } = item;
@@ -997,7 +1821,7 @@ function setupSocialForm() {
 }
 
 async function saveSocialData(imgUrl) {
-    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+    if (!isSuperAdmin()) return;
 
     const editId = document.getElementById('socEditId').value;
     const socData = { 
@@ -1007,20 +1831,11 @@ async function saveSocialData(imgUrl) {
 
     try {
         if (editId) {
-            let existing = socialLinks.find(s => s.id === editId);
-            if (existing) {
-                existing.url = socData.url;
-                existing.img = socData.img;
-            }
             await updateDoc(doc(db, "socials", editId), socData);
         } else {
-            const docRef = await addDoc(collection(db, "socials"), socData);
-            socialLinks.push({ id: docRef.id, ...socData });
+            await addDoc(collection(db, "socials"), socData);
         }
-
-        renderAdminSocials();
         resetSocialForm();
-        renderFloatingSocials(); 
     } catch (error) {
         console.error("Error saving social link:", error);
     }
@@ -1040,14 +1855,10 @@ function editSocialLink(id) {
 }
 
 async function deleteSocialLink(id) {
-    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
-
+    if (!isSuperAdmin()) return;
     if (confirm("Delete this floating social link?")) {
         try {
             await deleteDoc(doc(db, "socials", id));
-            socialLinks = socialLinks.filter(s => s.id !== id);
-            renderAdminSocials();
-            renderFloatingSocials();
         } catch (error) {
             console.error("Error deleting social link:", error);
         }
@@ -1109,7 +1920,6 @@ function setupProductForm() {
     const form = document.getElementById('productForm');
     if (!form) return;
     
-    // Ensure at least 1 default tier input row is shown on load
     if (document.getElementById('adminTiersContainer') && document.getElementById('adminTiersContainer').children.length === 0) {
         appendAdminTierRow();
     }
@@ -1125,7 +1935,7 @@ function setupProductForm() {
 }
 
 async function saveProductData(imgUrl) {
-    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+    if (!isSuperAdmin()) return;
 
     const editId = document.getElementById('prodEditId').value;
     const tierRows = document.querySelectorAll('#adminTiersContainer .tier-row');
@@ -1148,29 +1958,14 @@ async function saveProductData(imgUrl) {
     try {
         if (editId) {
             let existing = products.find(p => p.id === editId);
-            // Keep existing createdAt when editing
             prodData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
-            if (existing) {
-                existing.name = prodData.name;
-                existing.desc = prodData.desc;
-                existing.updateLink = prodData.updateLink;
-                existing.tiers = prodData.tiers;
-                existing.img = prodData.img;
-                existing.createdAt = prodData.createdAt;
-            }
             await updateDoc(doc(db, "products", editId), prodData);
         } else {
-            // Automatically save createdAt: Date.now() when creating a new Product
             prodData.createdAt = Date.now();
-            const docRef = await addDoc(collection(db, "products"), prodData);
-            products.push({ id: docRef.id, ...prodData });
+            await addDoc(collection(db, "products"), prodData);
+            dispatchNewPostEmailAlert("Product", prodData.name, prodData.desc);
         }
-
-        renderAdminProducts();
         resetProductForm();
-        if (document.getElementById('productList')) {
-            renderProductsHome();
-        }
     } catch (error) {
         console.error("Error saving product:", error);
     }
@@ -1201,16 +1996,11 @@ function editProduct(id) {
 }
 
 async function deleteProduct(id) {
-    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+    if (!isSuperAdmin()) return;
 
     if (confirm("Delete this product from catalog?")) {
         try {
             await deleteDoc(doc(db, "products", id));
-            products = products.filter(p => p.id !== id);
-            renderAdminProducts();
-            if (document.getElementById('productList')) {
-                renderProductsHome();
-            }
         } catch (error) {
             console.error("Error deleting product:", error);
         }
@@ -1267,7 +2057,7 @@ function setupGiveawayForm() {
 }
 
 async function saveGiveawayData(imgUrl) {
-    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+    if (!isSuperAdmin()) return;
 
     const editId = document.getElementById('giveEditId').value;
     const giveData = {
@@ -1280,24 +2070,13 @@ async function saveGiveawayData(imgUrl) {
     try {
         if (editId) {
             let existing = giveaways.find(g => g.id === editId);
-            // Keep existing createdAt when editing
             giveData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
-            if (existing) {
-                existing.title = giveData.title;
-                existing.desc = giveData.desc;
-                existing.link = giveData.link;
-                existing.img = giveData.img;
-                existing.createdAt = giveData.createdAt;
-            }
             await updateDoc(doc(db, "giveaways", editId), giveData);
         } else {
-            // Automatically save createdAt: Date.now() when creating a new Giveaway
             giveData.createdAt = Date.now();
-            const docRef = await addDoc(collection(db, "giveaways"), giveData);
-            giveaways.push({ id: docRef.id, ...giveData });
+            await addDoc(collection(db, "giveaways"), giveData);
+            dispatchNewPostEmailAlert("Giveaway Drop", giveData.title, giveData.desc);
         }
-
-        renderAdminGiveaways();
         resetGiveawayForm();
     } catch (error) {
         console.error("Error saving giveaway:", error);
@@ -1320,13 +2099,11 @@ function editGiveaway(id) {
 }
 
 async function deleteGiveaway(id) {
-    if (!auth.currentUser || auth.currentUser.email.toLowerCase() !== ALLOWED_ADMIN_EMAIL.toLowerCase()) return;
+    if (!isSuperAdmin()) return;
 
     if (confirm("Delete this giveaway drop?")) {
         try {
             await deleteDoc(doc(db, "giveaways", id));
-            giveaways = giveaways.filter(g => g.id !== id);
-            renderAdminGiveaways();
         } catch (error) {
             console.error("Error deleting giveaway:", error);
         }
@@ -1350,3 +2127,5 @@ window.editProduct = editProduct;
 window.deleteProduct = deleteProduct;
 window.editGiveaway = editGiveaway;
 window.deleteGiveaway = deleteGiveaway;
+window.editReward = editReward;
+window.deleteReward = deleteReward;
