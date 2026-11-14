@@ -2054,3 +2054,40 @@ body {
     justify-content: space-between;
     align-items: center;
 }
+
+.ad-banner-slot {
+    width: 320px;
+    min-width: 300px;
+    min-height: 250px;
+    max-width: 100%;
+    padding: 10px;
+    border-radius: 16px;
+    background: var(--bg-surface);
+    box-shadow: var(--neu-shadow-in);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    margin: 0 auto;
+}
+.ad-banner-sandbox-iframe {
+    width: 300px;
+    max-width: 100%;
+    height: 250px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+}
+.ad-sandbox-iframe {
+    width: 100%;
+    max-width: 420px;
+    height: 64vh;
+    border: none;
+    border-radius: 16px;
+    background: #ffffff;
+    box-shadow: var(--neu-shadow-out);
+}
+@media (max-width: 360px) {
+    .ad-banner-slot { width: 100%; min-width: 0; padding: 6px; }
+    .ad-banner-sandbox-iframe { width: 300px; max-width: 100%; }
+}
