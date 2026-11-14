@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>if(localStorage.getItem('az_theme_mode')==='light') document.documentElement.classList.add('light-mode');</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     
@@ -17,10 +18,10 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=7.0">
+    <link rel="stylesheet" href="style.css?v=8.0">
     <!-- ========================================================= -->
 </head>
-<body>
+<body class="auth-pending">
     <!-- ================= TOP HEADER (FROSTED GLASS) ================= -->
     <header class="top-header glass-panel">
         <div class="header-left">
@@ -157,7 +158,7 @@
 
             <!-- Randomized Close / Claim Button (Hidden during 15s countdown) -->
             <button type="button" id="adCloseBtn" class="ad-random-close-btn hidden">
-                ✕ Claim +10 Pts
+                ✕
             </button>
 
             <!-- Ad Media Player / Fallback Promo Stage -->
@@ -165,10 +166,6 @@
                 <!-- Populated dynamically via app.js -->
             </div>
 
-            <!-- Anti-Auto-Clicker Warning Footer -->
-            <div class="ad-bottom-shield-bar">
-                <span>🛡️ Anti-Auto-Clicker Shield Active • Do not tap screen repeatedly during countdown</span>
-            </div>
         </div>
     </div>
 
@@ -243,6 +240,6 @@
     </nav>
 
     <script src="env.js" onerror=""></script>
-    <script type="module" src="app.js?v=7.0"></script>
+    <script type="module" src="app.js?v=7.1"></script>
 </body>
 </html>
