@@ -52,6 +52,7 @@ let storeSettings = {
     adTitle: "AZ Carrom VIP Sponsor",
     adPoints: 10,
     adMediaUrl: "",
+    adScriptCode: "",
     adCtaUrl: "https://t.me/AZCarromAdmin"
 };
 let products = [];
@@ -618,6 +619,9 @@ function loadDataFromFirestore() {
         }
         if (document.getElementById('setAdMediaUrl') && !document.getElementById('rewEditId')?.value) {
             document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
+            if (document.getElementById('setAdScriptCode')) {
+                document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
+            }
         }
         if (document.getElementById('setAdCtaUrl')) {
             document.getElementById('setAdCtaUrl').value = storeSettings.adCtaUrl || '';
@@ -935,6 +939,7 @@ function start15SecondAdPopup(rewardItem = null) {
 
     const ptsReward = Number((rewardItem && rewardItem.adPoints) || storeSettings.adPoints) || 10;
     const effectiveAdTitle = (rewardItem && rewardItem.adTitle) ? rewardItem.adTitle : (storeSettings.adTitle || "AZ Carrom VIP Sponsor");
+    const scriptOrLink = ((rewardItem && rewardItem.adScriptCode) ? rewardItem.adScriptCode : (storeSettings.adScriptCode || "")).trim();
     const mediaUrl = ((rewardItem && rewardItem.adMediaUrl) ? rewardItem.adMediaUrl : (storeSettings.adMediaUrl || "")).trim();
     const ctaUrl = (storeSettings.adCtaUrl || "https://t.me/AZCarromAdmin").trim();
 
@@ -949,24 +954,56 @@ function start15SecondAdPopup(rewardItem = null) {
     sponsorTitle.textContent = effectiveAdTitle;
     countdownBadge.textContent = `15s remaining...`;
 
-    if (mediaUrl && /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl)) {
+    const renderLocalCta = (label, style = '') => `<a href="#" data-local-ad-cta="true" class="cyber-btn small-btn" style="${style}">${label}</a>`;
+    const lockOutboundCtas = () => {
+        mediaStage.querySelectorAll('[data-local-ad-cta]').forEach(link => {
+            link.addEventListener('click', event => event.preventDefault());
+        });
+    };
+    const isVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl);
+    const isImage = /\.(png|jpe?g|gif|webp|avif|svg|bmp)(\?.*)?$/i.test(mediaUrl) || /^(data:image\/|blob:)/i.test(mediaUrl);
+    const smartlinkUrl = /^https?:\/\//i.test(scriptOrLink)
+        ? scriptOrLink
+        : ((!isVideo && !isImage && /^https?:\/\//i.test(mediaUrl)) ? mediaUrl : '');
+
+    if (scriptOrLink.includes('<')) {
+        // Keep third-party banner code in an opaque sandbox so it cannot open tabs or navigate this page.
+        const bannerSlot = document.createElement('div');
+        bannerSlot.id = 'adNetworkBannerSlot';
+        bannerSlot.className = 'ad-banner-slot';
+        const bannerFrame = document.createElement('iframe');
+        bannerFrame.className = 'ad-banner-sandbox-iframe';
+        bannerFrame.title = 'Sponsor banner';
+        bannerFrame.setAttribute('sandbox', 'allow-scripts');
+        bannerFrame.setAttribute('referrerpolicy', 'no-referrer');
+        const serializedMarkup = JSON.stringify(scriptOrLink).replace(/</g, '\\u003c');
+        bannerFrame.srcdoc = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;min-height:250px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden}#adBannerContentSlot{width:300px;min-height:250px;max-width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}#adBannerContentSlot img,#adBannerContentSlot iframe{max-width:100%}</style></head><body><div id="adBannerContentSlot"></div><script>(()=>{const markup=${serializedMarkup};const slot=document.getElementById('adBannerContentSlot');const parsedMarkup=document.createElement('div');parsedMarkup.innerHTML=markup;slot.innerHTML=parsedMarkup.innerHTML;Array.from(slot.querySelectorAll('script')).forEach(inertScript=>{const liveScript=document.createElement('script');Array.from(inertScript.attributes).forEach(attribute=>liveScript.setAttribute(attribute.name,attribute.value));liveScript.textContent=inertScript.textContent;if(liveScript.src&&!liveScript.hasAttribute('async'))liveScript.async=false;inertScript.replaceWith(liveScript);});})();</script></body></html>`;
+        bannerSlot.appendChild(bannerFrame);
+        mediaStage.replaceChildren(bannerSlot);
+    } else if (smartlinkUrl) {
+        const iframe = document.createElement('iframe');
+        iframe.className = 'ad-sandbox-iframe';
+        iframe.src = smartlinkUrl;
+        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
+        iframe.setAttribute('referrerpolicy', 'no-referrer');
+        iframe.title = 'Sponsor offer';
+        mediaStage.replaceChildren(iframe);
+    } else if (mediaUrl && isVideo) {
         mediaStage.innerHTML = `
             <div style="max-width: 640px; width: 100%; text-align: center;">
                 <video id="inAppAdVideo" src="${escapeHtml(mediaUrl)}" autoplay loop muted playsinline style="width: 100%; max-height: 62vh; border-radius: 16px; border: 1px solid rgba(0,243,255,0.3);"></video>
-                <div style="margin-top: 14px;">
-                    <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" class="cyber-btn small-btn" style="background: #0284c7; color: #fff; border: none;">🔥 Visit Sponsor Offer</a>
-                </div>
+                <div style="margin-top: 14px;">${renderLocalCta('🔥 Visit Sponsor Offer', 'background: #0284c7; color: #fff; border: none;')}</div>
             </div>
         `;
-    } else if (mediaUrl) {
+        lockOutboundCtas();
+    } else if (mediaUrl && isImage) {
         mediaStage.innerHTML = `
             <div style="max-width: 540px; width: 100%; text-align: center;">
                 <img src="${escapeHtml(mediaUrl)}" alt="Sponsor Ad" style="width: 100%; max-height: 60vh; object-fit: contain; border-radius: 16px; border: 1px solid rgba(0,243,255,0.3);">
-                <div style="margin-top: 14px;">
-                    <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" class="cyber-btn small-btn" style="background: #0284c7; color: #fff; border: none;">🔥 Visit Sponsor Offer</a>
-                </div>
+                <div style="margin-top: 14px;">${renderLocalCta('🔥 Visit Sponsor Offer', 'background: #0284c7; color: #fff; border: none;')}</div>
             </div>
         `;
+        lockOutboundCtas();
     } else {
         mediaStage.innerHTML = `
             <div class="glass-panel" style="max-width: 480px; width: 100%; padding: 32px 24px; border-radius: 20px; text-align: center; border: 1px solid rgba(0,243,255,0.35);">
@@ -976,11 +1013,10 @@ function start15SecondAdPopup(rewardItem = null) {
                 <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.6;">
                     Dominate every match with 100% precision laser lines, auto-pocket prediction, and anti-ban protection. Keep watching until the 15s timer finishes to claim your points!
                 </p>
-                <a href="${escapeHtml(ctaUrl)}" target="_blank" rel="noopener noreferrer" class="cyber-btn" style="background: linear-gradient(135deg, #0284c7 0%, #10b981 100%); color: #fff; border: none;">
-                    🚀 Explore VIP Packages
-                </a>
+                ${renderLocalCta('🚀 Explore VIP Packages', 'background: linear-gradient(135deg, #0284c7 0%, #10b981 100%); color: #fff; border: none;')}
             </div>
         `;
+        lockOutboundCtas();
     }
 
     adModal.classList.remove('hidden');
@@ -1002,7 +1038,7 @@ function start15SecondAdPopup(rewardItem = null) {
             isAdCompleted = true;
             countdownBadge.textContent = 'Reward Granted!';
 
-            // Pick 1 of 6 randomized screen positions so fixed-coordinate auto-clickers fail
+            // Pick a random screen position so fixed-coordinate auto-clickers fail
             const positions = [
                 'pos-top-right',
                 'pos-top-left',
@@ -1014,7 +1050,6 @@ function start15SecondAdPopup(rewardItem = null) {
         }
     }, 1000);
 }
-
 function setupAdAntiAutoClickerListeners() {
     const adTouchArea = document.getElementById('adTouchArea');
     const closeBtn = document.getElementById('adCloseBtn');
@@ -1579,6 +1614,9 @@ function renderAdminData() {
     }
     if (document.getElementById('setAdMediaUrl') && !document.getElementById('rewEditId')?.value) {
         document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
+            if (document.getElementById('setAdScriptCode')) {
+                document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
+            }
     }
     if (document.getElementById('setAdCtaUrl')) {
         document.getElementById('setAdCtaUrl').value = storeSettings.adCtaUrl || '';
@@ -1666,6 +1704,7 @@ async function saveRewardData() {
     const adTitleVal = (document.getElementById('setAdTitle')?.value || 'AZ Carrom VIP Sponsor').trim();
     const adPointsVal = Number(document.getElementById('setAdPoints')?.value) || 10;
     const adMediaUrlVal = (document.getElementById('setAdMediaUrl')?.value || '').trim();
+    const adScriptCodeVal = (document.getElementById('setAdScriptCode')?.value || '').trim();
 
     const rewData = {
         title: document.getElementById('rewTitle').value.trim(),
@@ -1675,14 +1714,16 @@ async function saveRewardData() {
         desc: document.getElementById('rewDesc').value.trim(),
         adTitle: adTitleVal,
         adPoints: adPointsVal,
-        adMediaUrl: adMediaUrlVal
+        adMediaUrl: adMediaUrlVal,
+        adScriptCode: adScriptCodeVal
     };
 
     const updatedGlobalSettings = {
         ...storeSettings,
         adTitle: adTitleVal,
         adPoints: adPointsVal,
-        adMediaUrl: adMediaUrlVal
+        adMediaUrl: adMediaUrlVal,
+        adScriptCode: adScriptCodeVal
     };
 
     try {
@@ -1725,6 +1766,9 @@ function editReward(id) {
 
     if (document.getElementById('setAdMediaUrl')) {
         document.getElementById('setAdMediaUrl').value = rew.adMediaUrl !== undefined ? rew.adMediaUrl : (storeSettings.adMediaUrl || '');
+        if (document.getElementById('setAdScriptCode')) {
+            document.getElementById('setAdScriptCode').value = rew.adScriptCode !== undefined ? rew.adScriptCode : (storeSettings.adScriptCode || '');
+        }
     }
     if (document.getElementById('setAdTitle')) {
         document.getElementById('setAdTitle').value = rew.adTitle || storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
@@ -1762,6 +1806,9 @@ function resetRewardForm() {
     }
     if (document.getElementById('setAdMediaUrl')) {
         document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
+            if (document.getElementById('setAdScriptCode')) {
+                document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
+            }
     }
     document.getElementById('rewardFormTitle').textContent = "Upload New Earn Reward & Ad Post";
     document.getElementById('rewSubmitBtn').textContent = "Publish Earn Reward";
