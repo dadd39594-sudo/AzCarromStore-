@@ -72,6 +72,45 @@ let productLoadTimeoutId = null;
 let isGiveawaysLoaded = false;
 let isRewardsLoaded = false;
 
+// Synchronous local cache keeps page-to-page navigation populated while Firestore connects.
+function saveCache(key, data) {
+    try { localStorage.setItem(key, JSON.stringify(data)); }
+    catch (error) { console.warn(`Unable to save ${key} cache:`, error); }
+}
+
+function loadCache(key) {
+    try {
+        const value = localStorage.getItem(key);
+        return value === null ? null : JSON.parse(value);
+    } catch (error) {
+        console.warn(`Unable to read ${key} cache:`, error);
+        return null;
+    }
+}
+
+function hydrateCachedState() {
+    const cachedProducts = loadCache('az_cache_products');
+    const cachedGiveaways = loadCache('az_cache_giveaways');
+    const cachedRewards = loadCache('az_cache_rewards');
+    const cachedUsers = loadCache('az_cache_users');
+    const cachedSocials = loadCache('az_cache_socials');
+    const cachedSettings = loadCache('az_cache_settings');
+    const cachedProfile = loadCache('az_cache_user_profile');
+    if (Array.isArray(cachedProducts)) { products = cachedProducts; isProductsLoaded = true; }
+    if (Array.isArray(cachedGiveaways)) { giveaways = cachedGiveaways; isGiveawaysLoaded = true; }
+    if (Array.isArray(cachedRewards)) { rewards = cachedRewards; isRewardsLoaded = true; }
+    if (Array.isArray(cachedUsers)) allUsers = cachedUsers;
+    if (Array.isArray(cachedSocials)) socialLinks = cachedSocials;
+    if (cachedSettings && typeof cachedSettings === 'object') storeSettings = { ...storeSettings, ...cachedSettings };
+    if (cachedProfile && typeof cachedProfile === 'object') currentUserProfile = cachedProfile;
+    renderProductsHome();
+    renderGiveawaysUser();
+    renderEarnRewards();
+    renderLeaderboard();
+    renderFloatingSocials();
+    updateAllUserUI();
+}
+
 // 15-Second Ad & Anti-Auto-Clicker State
 let adCountdownInterval = null;
 let adSecondsLeft = 15;
@@ -202,8 +241,10 @@ async function ensureUserProfileInFirestore(user) {
 
             await setDoc(userRef, newProfile);
             currentUserProfile = newProfile;
+            saveCache('az_cache_user_profile', currentUserProfile);
         } else {
             currentUserProfile = { id: snap.id, ...snap.data() };
+            saveCache('az_cache_user_profile', currentUserProfile);
         }
     } catch (err) {
         console.error("Error syncing user profile:", err);
@@ -214,6 +255,7 @@ async function ensureUserProfileInFirestore(user) {
     userProfileUnsubscribe = onSnapshot(userRef, (docSnap) => {
         if (docSnap.exists()) {
             currentUserProfile = { id: docSnap.id, ...docSnap.data() };
+            saveCache('az_cache_user_profile', currentUserProfile);
             updateAllUserUI();
         }
     });
@@ -554,6 +596,7 @@ function loadDataFromFirestore() {
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
         if (docSnap.exists()) {
             storeSettings = { ...storeSettings, ...docSnap.data() };
+            saveCache('az_cache_settings', storeSettings);
         } else if (isSuperAdmin()) {
             setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
         }
@@ -587,7 +630,7 @@ function loadDataFromFirestore() {
     // 2. Listen to Products
     productLoadTimeoutId = window.setTimeout(() => {
         if (!isProductsLoaded) {
-            productsLoadError = { code: "timeout" };
+            productsLoadError = products.length ? null : { code: "timeout" };
             isProductsLoaded = true;
             if (document.getElementById("productList")) renderProductsHome();
             if (document.getElementById("adminProductList")) renderAdminProducts();
@@ -602,6 +645,7 @@ function loadDataFromFirestore() {
             loaded.push({ id: document.id, ...document.data() });
         });
         products = loaded;
+        saveCache('az_cache_products', products);
         
         if (document.getElementById('productList')) {
             renderProductsHome();
@@ -613,7 +657,7 @@ function loadDataFromFirestore() {
     }, (error) => {
         console.error("Error fetching products snapshot:", error);
         window.clearTimeout(productLoadTimeoutId);
-        productsLoadError = error;
+        productsLoadError = products.length ? null : error;
         isProductsLoaded = true;
         if (document.getElementById('adminProductList')) renderAdminProducts();
         if (document.getElementById('productList')) {
@@ -629,6 +673,7 @@ function loadDataFromFirestore() {
             loaded.push({ id: document.id, ...document.data() });
         });
         giveaways = loaded;
+        saveCache('az_cache_giveaways', giveaways);
         
         if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm')) {
             renderGiveawaysUser();
@@ -653,6 +698,7 @@ function loadDataFromFirestore() {
             loaded.push({ id: document.id, ...document.data() });
         });
         rewards = loaded;
+        saveCache('az_cache_rewards', rewards);
 
         if (document.getElementById('earnRewardsList')) {
             renderEarnRewards();
@@ -676,6 +722,7 @@ function loadDataFromFirestore() {
             loaded.push({ id: document.id, ...document.data() });
         });
         allUsers = loaded;
+        saveCache('az_cache_users', allUsers);
 
         if (document.getElementById('leaderboardList')) {
             renderLeaderboard();
@@ -687,8 +734,10 @@ function loadDataFromFirestore() {
         socialLinks = [];
         snapshot.forEach(document => {
             socialLinks.push({ id: document.id, ...document.data() });
+            saveCache('az_cache_socials', socialLinks);
         });
         
+        saveCache('az_cache_socials', socialLinks);
         renderFloatingSocials();
         if (document.getElementById('adminSocialList')) {
             renderAdminSocials();
@@ -702,17 +751,12 @@ function loadDataFromFirestore() {
 document.addEventListener('DOMContentLoaded', () => {
     initSecurityShield();
     initThemeAndReferralCapture();
+    hydrateCachedState();
 
     if (window.location.hash === '#modal_open') {
         history.replaceState(null, null, window.location.pathname);
     }
 
-    if (document.getElementById('productList') && !isProductsLoaded) {
-        renderSkeleton(4);
-    }
-    if (document.getElementById('giveawayList') && !document.getElementById('giveawayForm') && !isGiveawaysLoaded) {
-        renderGiveawaySkeleton(2);
-    }
 
     setupNotificationBell();
     setupAppPreferencesToggles();
@@ -733,13 +777,13 @@ document.addEventListener('DOMContentLoaded', () => {
             if (gateModal) gateModal.classList.add('hidden');
         } else {
             currentUserProfile = null;
+            localStorage.removeItem('az_cache_user_profile');
             if (userProfileUnsubscribe) {
                 userProfileUnsubscribe();
                 userProfileUnsubscribe = null;
             }
         }
         updateAllUserUI();
-        document.body.classList.remove('auth-pending');
     });
 
     loadDataFromFirestore();
