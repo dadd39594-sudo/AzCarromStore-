@@ -1,3 +1,7 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+import {
+    getFirestore,
+    collection,
     doc, 
     getDoc,
     getDocs,
@@ -63,6 +67,8 @@ let userProfileUnsubscribe = null;
 // Search Filter & Loading Flags
 let currentSearchQuery = "";
 let isProductsLoaded = false;
+let productsLoadError = null;
+let productLoadTimeoutId = null;
 let isGiveawaysLoaded = false;
 let isRewardsLoaded = false;
 
@@ -579,8 +585,18 @@ function loadDataFromFirestore() {
     }, (error) => console.error("Error fetching settings snapshot:", error));
 
     // 2. Listen to Products
+    productLoadTimeoutId = window.setTimeout(() => {
+        if (!isProductsLoaded) {
+            productsLoadError = { code: "timeout" };
+            isProductsLoaded = true;
+            if (document.getElementById("productList")) renderProductsHome();
+            if (document.getElementById("adminProductList")) renderAdminProducts();
+        }
+    }, 12000);
     onSnapshot(collection(db, "products"), (snapshot) => {
         isProductsLoaded = true;
+        window.clearTimeout(productLoadTimeoutId);
+        productsLoadError = null;
         const loaded = [];
         snapshot.forEach(document => {
             loaded.push({ id: document.id, ...document.data() });
@@ -596,7 +612,10 @@ function loadDataFromFirestore() {
         evaluateNotificationsAndFeed();
     }, (error) => {
         console.error("Error fetching products snapshot:", error);
+        window.clearTimeout(productLoadTimeoutId);
+        productsLoadError = error;
         isProductsLoaded = true;
+        if (document.getElementById('adminProductList')) renderAdminProducts();
         if (document.getElementById('productList')) {
             renderProductsHome();
         }
@@ -1225,12 +1244,22 @@ function renderFloatingSocials() {
 function renderProductsHome() {
     const list = document.getElementById('productList');
     if (!list) return;
+    if (productsLoadError) {
+        const code = escapeHtml(productsLoadError.code || "unknown");
+        const advice = productsLoadError.code === "permission-denied"
+            ? "Firestore rejected public product reads. Review the products collection read rule."
+            : productsLoadError.code === "timeout"
+                ? "Firebase did not respond in time. Check the browser network connection and Firebase project availability."
+                : "Check the browser network, Firebase project configuration, and Firestore rules.";
+        list.innerHTML = `<div class="glass-panel" role="alert" style="grid-column: 1 / -1; padding: 28px 20px; text-align: center; border-radius: 14px;"><p style="color: var(--accent-red); font-weight: 600; margin-bottom: 6px;">Products could not be loaded (${code})</p><p style="color: var(--text-muted); font-size: 0.85rem;">${advice}</p></div>`;
+        return;
+    }
 
     const queryStr = currentSearchQuery.trim().toLowerCase();
     const filteredProducts = queryStr 
         ? products.filter(p => {
-            const nameMatch = p.name && p.name.toLowerCase().includes(queryStr);
-            const descMatch = p.desc && p.desc.toLowerCase().includes(queryStr);
+            const nameMatch = String(p.name || '').toLowerCase().includes(queryStr);
+            const descMatch = String(p.desc || '').toLowerCase().includes(queryStr);
             return nameMatch || descMatch;
         })
         : products;
@@ -1257,7 +1286,7 @@ function renderProductsHome() {
     }
     
     filteredProducts.forEach(prod => {
-        const displayPrice = prod.tiers && prod.tiers.length > 0 ? `Starts at ${prod.tiers[0].price}` : 'Check Pricing';
+        const displayPrice = Array.isArray(prod.tiers) && prod.tiers.length > 0 ? `Starts at ${prod.tiers[0].price}` : 'Check Pricing';
         const newBadgeMarkup = isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
 
         const div = document.createElement('div');
@@ -1265,7 +1294,7 @@ function renderProductsHome() {
         div.innerHTML = `
             <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="${escapeHtml(prod.name || 'Product')}" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
             <div class="product-info">
-                <h3 class="product-title">${escapeHtml(prod.name || '')}${newBadgeMarkup}</h3>
+                <h3 class="product-title">${escapeHtml(prod.name || 'Unnamed product')}${newBadgeMarkup}</h3>
                 <p class="product-status">${escapeHtml(displayPrice)}</p>
             </div>
         `;
@@ -1291,7 +1320,7 @@ function openProductModal(prod) {
     if (!modal) return;
     
     document.getElementById('modalImg').src = prod.img || 'images/Logo.png';
-    document.getElementById('modalTitle').innerHTML = `${escapeHtml(prod.name || '')}${isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : ''}`;
+    document.getElementById('modalTitle').innerHTML = `${escapeHtml(prod.name || 'Unnamed product')}${isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : ''}`;
     document.getElementById('modalDesc').textContent = prod.desc;
 
     const tiersContainer = document.getElementById('modalTiersContainer');
@@ -1919,6 +1948,11 @@ function resetSocialForm() {
 function renderAdminProducts() {
     const list = document.getElementById('adminProductList');
     if (!list) return;
+    if (productsLoadError) {
+        const code = escapeHtml(productsLoadError.code || "unknown");
+        list.innerHTML = `<p class="error-msg" role="alert">Products could not be loaded (${code}). Check Firestore read permissions and the Firebase connection.</p>`;
+        return;
+    }
     list.innerHTML = '';
     
     products.forEach(prod => {
