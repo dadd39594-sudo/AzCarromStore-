@@ -37,7 +37,7 @@
 }
 
 /* ================= PEARL LIGHT MODE THEME OVERRIDES ================= */
-body.light-mode {
+:is(body.light-mode, html.light-mode body) {
     --bg-main: #f1f5f9;
     --bg-glass-card: rgba(255, 255, 255, 0.82);
     --bg-glass-card-hover: rgba(255, 255, 255, 0.95);
@@ -64,35 +64,35 @@ body.light-mode {
         radial-gradient(circle at 15% 88%, rgba(16, 185, 129, 0.08) 0%, transparent 55%);
 }
 
-body.light-mode .product-title,
-body.light-mode .tg-title,
-body.light-mode #modalTitle,
-body.light-mode .distinct-title,
-body.light-mode .add-box h3 {
+:is(body.light-mode, html.light-mode body) .product-title,
+:is(body.light-mode, html.light-mode body) .tg-title,
+:is(body.light-mode, html.light-mode body) #modalTitle,
+:is(body.light-mode, html.light-mode body) .distinct-title,
+:is(body.light-mode, html.light-mode body) .add-box h3 {
     background: linear-gradient(135deg, #0284c7 0%, #0f172a 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
 }
 
-body.light-mode .search-input,
-body.light-mode .cyber-input {
+:is(body.light-mode, html.light-mode body) .search-input,
+:is(body.light-mode, html.light-mode body) .cyber-input {
     color: #0f172a !important;
 }
-body.light-mode .search-input::placeholder,
-body.light-mode .cyber-input::placeholder {
+:is(body.light-mode, html.light-mode body) .search-input::placeholder,
+:is(body.light-mode, html.light-mode body) .cyber-input::placeholder {
     color: rgba(15, 23, 42, 0.45);
 }
-body.light-mode .form-label {
+:is(body.light-mode, html.light-mode body) .form-label {
     color: #334155;
 }
-body.light-mode .cyber-btn {
+:is(body.light-mode, html.light-mode body) .cyber-btn {
     color: #0f172a;
     background: rgba(15, 23, 42, 0.06);
 }
-body.light-mode .notif-dropdown {
+:is(body.light-mode, html.light-mode body) .notif-dropdown {
     background: rgba(255, 255, 255, 0.96);
 }
-body.light-mode .notif-item-title {
+:is(body.light-mode, html.light-mode body) .notif-item-title {
     color: #0f172a;
 }
 
@@ -204,7 +204,6 @@ body {
     width: 18px;
     height: 18px;
 }
-
 /* ================= HEADER NOTIFICATION BELL & DROPDOWN ================= */
 .header-right {
     position: relative;
@@ -389,7 +388,7 @@ body {
     -webkit-backdrop-filter: blur(8px);
     white-space: nowrap;
 }
-body.light-mode .username-pill {
+:is(body.light-mode, html.light-mode body) .username-pill {
     background: linear-gradient(135deg, rgba(2, 132, 199, 0.14) 0%, rgba(16, 185, 129, 0.12) 100%);
     color: #0284c7;
     border-color: rgba(2, 132, 199, 0.4);
@@ -404,6 +403,7 @@ body.light-mode .username-pill {
     margin: 0 auto;
     padding: 24px 18px;
     box-sizing: border-box;
+    animation: pageFadeSlide 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @media (min-width: 900px) {
@@ -734,7 +734,7 @@ textarea.cyber-input {
         0 0 24px rgba(0, 243, 255, 0.2),
         inset 0 0 14px rgba(0, 243, 255, 0.08);
 }
-body.light-mode .points-balance-box {
+:is(body.light-mode, html.light-mode body) .points-balance-box {
     background: linear-gradient(135deg, rgba(15, 23, 42, 0.92) 0%, rgba(2, 132, 199, 0.88) 100%);
     border-color: rgba(0, 243, 255, 0.6);
 }
@@ -781,7 +781,7 @@ body.light-mode .points-balance-box {
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.12);
 }
-body.light-mode .earn-referral-bar {
+:is(body.light-mode, html.light-mode body) .earn-referral-bar {
     background: rgba(2, 132, 199, 0.06);
     border-color: rgba(2, 132, 199, 0.22);
 }
@@ -813,7 +813,7 @@ body.light-mode .earn-referral-bar {
     background: rgba(0, 243, 255, 0.22) !important;
     border-color: var(--accent-cyan) !important;
 }
-body.light-mode .compact-copy-btn {
+:is(body.light-mode, html.light-mode body) .compact-copy-btn {
     background: #0284c7 !important;
     color: #ffffff !important;
     border-color: #0284c7 !important;
@@ -876,7 +876,7 @@ body.light-mode .compact-copy-btn {
     padding: 12px 14px;
     margin-bottom: 16px;
 }
-body.light-mode .reward-progress-box {
+:is(body.light-mode, html.light-mode body) .reward-progress-box {
     background: rgba(15, 23, 42, 0.04);
 }
 .reward-progress-track {
@@ -888,7 +888,7 @@ body.light-mode .reward-progress-box {
     overflow: hidden;
     margin-bottom: 8px;
 }
-body.light-mode .reward-progress-track {
+:is(body.light-mode, html.light-mode body) .reward-progress-track {
     background: rgba(15, 23, 42, 0.1);
 }
 .reward-progress-fill {
@@ -1003,26 +1003,21 @@ body.light-mode .reward-progress-track {
     position: relative;
     overflow: hidden;
 }
-.ad-bottom-shield-bar {
-    position: relative;
-    z-index: 20;
-    text-align: center;
-    padding: 12px 16px;
-    background: rgba(7, 9, 14, 0.9);
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
-    font-size: 0.76rem;
-    color: #94a3b8;
-}
 
-/* 6 Randomized Screen Positions for Anti-Auto-Clicker Close Button */
+/* Four corner positions for the compact ad close button */
 .ad-random-close-btn {
     position: absolute;
     z-index: 50;
-    padding: 10px 18px;
-    border-radius: 999px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
     background: #10b981;
     color: #ffffff;
-    font-size: 0.88rem;
+    font-size: 1.15rem;
     font-weight: 700;
     border: 2px solid #ffffff;
     box-shadow: 0 0 20px rgba(16, 185, 129, 0.85);
@@ -1036,8 +1031,6 @@ body.light-mode .reward-progress-track {
 .pos-top-left     { top: 76px; left: 22px; }
 .pos-bottom-right { bottom: 64px; right: 22px; }
 .pos-bottom-left  { bottom: 64px; left: 22px; }
-.pos-mid-left     { top: 48%; left: 22px; }
-.pos-mid-right    { top: 48%; right: 22px; }
 
 /* Leaderboard */
 .leaderboard-container {
@@ -1847,3 +1840,20 @@ body.light-mode .reward-progress-track {
     flex-wrap: nowrap; /* Keep buttons on one line */
 }
 /* --------------------------- */
+
+@keyframes pageFadeSlide {
+    0% { opacity: 0; transform: translateY(15px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+body.auth-pending #adminLogin,
+body.auth-pending #userProfileCard,
+body.auth-pending #earnPageMain { opacity: 0; }
+
+#adminLogin, #userProfileCard, #earnPageMain { transition: opacity 0.3s ease; }
+
+body.auth-pending #earnPageMain {
+    opacity: 0;
+    visibility: hidden;
+    animation: none;
+}
