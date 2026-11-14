@@ -1,10 +1,3 @@
-// =========================================================================
-// 🔴 FIREBASE CONFIGURATION (v9.23.0 Modular SDK)
-// =========================================================================
-import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
-import { 
-    getFirestore, 
-    collection, 
     doc, 
     getDoc,
     getDocs,
@@ -129,8 +122,10 @@ function initThemeAndReferralCapture() {
     const savedTheme = localStorage.getItem('az_theme_mode');
     if (savedTheme === 'light') {
         document.body.classList.add('light-mode');
+        document.documentElement.classList.add('light-mode');
     } else {
         document.body.classList.remove('light-mode');
+        document.documentElement.classList.remove('light-mode');
     }
 
     // 2. Capture ?ref=USERNAME from URL parameters
@@ -725,6 +720,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
         updateAllUserUI();
+        document.body.classList.remove('auth-pending');
     });
 
     loadDataFromFirestore();
@@ -768,9 +764,11 @@ function setupAppPreferencesToggles() {
         themeSwitch.addEventListener('change', () => {
             if (themeSwitch.checked) {
                 document.body.classList.add('light-mode');
+        document.documentElement.classList.add('light-mode');
                 localStorage.setItem('az_theme_mode', 'light');
             } else {
                 document.body.classList.remove('light-mode');
+        document.documentElement.classList.remove('light-mode');
                 localStorage.setItem('az_theme_mode', 'dark');
             }
         });
@@ -883,7 +881,8 @@ function start15SecondAdPopup(rewardItem = null) {
 
     // Hide close button during 15s countdown
     closeBtn.className = 'ad-random-close-btn hidden';
-    closeBtn.textContent = `✕ Claim +${ptsReward} Pts`;
+    closeBtn.textContent = '✕';
+    closeBtn.setAttribute('aria-label', 'Close ad and claim reward');
     sponsorTitle.textContent = effectiveAdTitle;
     countdownBadge.textContent = `15s remaining...`;
 
@@ -938,7 +937,7 @@ function start15SecondAdPopup(rewardItem = null) {
             clearInterval(adCountdownInterval);
             adCountdownInterval = null;
             isAdCompleted = true;
-            countdownBadge.textContent = `✅ Target Reached! Click Claim Button`;
+            countdownBadge.textContent = 'Reward Granted!';
 
             // Pick 1 of 6 randomized screen positions so fixed-coordinate auto-clickers fail
             const positions = [
@@ -946,8 +945,6 @@ function start15SecondAdPopup(rewardItem = null) {
                 'pos-top-left',
                 'pos-bottom-right',
                 'pos-bottom-left',
-                'pos-mid-left',
-                'pos-mid-right'
             ];
             const randomPos = positions[Math.floor(Math.random() * positions.length)];
             closeBtn.className = `ad-random-close-btn ${randomPos}`;
