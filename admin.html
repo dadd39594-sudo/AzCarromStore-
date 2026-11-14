@@ -10,7 +10,7 @@
     <link rel="icon" href="images/Logo.png">
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=9.0">
+    <link rel="stylesheet" href="style.css?v=10.0">
     <!-- ========================================================= -->
 </head>
 <body>
@@ -284,6 +284,12 @@
                             <input type="url" id="setAdMediaUrl" class="cyber-input" placeholder="https://example.com/ad-video.mp4 or banner.png">
                         </div>
 
+                        <div class="form-group full-width">
+                            <label class="form-label">Ad Network Banner Script (&lt;script&gt;) or Smartlink URL (Monetag / Adsterra)</label>
+                            <textarea id="setAdScriptCode" class="cyber-input" rows="3" placeholder="Paste Adsterra/Monetag 300x250 banner &lt;script&gt; code or direct Smartlink URL here..."></textarea>
+
+                        </div>
+
                         <div class="form-group">
                             <label class="form-label">Ad Sponsor Title &amp; Points Per Ad</label>
                             <div style="display: grid; grid-template-columns: 1fr 95px; gap: 8px;">
@@ -442,6 +448,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=8.0"></script>
+    <script type="module" src="app.js?v=9.0"></script>
 </body>
 </html>
