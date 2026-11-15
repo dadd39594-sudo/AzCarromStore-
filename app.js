@@ -967,18 +967,27 @@ function start15SecondAdPopup(rewardItem = null) {
         : ((!isVideo && !isImage && /^https?:\/\//i.test(mediaUrl)) ? mediaUrl : '');
 
     if (scriptOrLink.includes('<')) {
-        // Keep third-party banner code in an opaque sandbox so it cannot open tabs or navigate this page.
         const bannerSlot = document.createElement('div');
         bannerSlot.id = 'adNetworkBannerSlot';
         bannerSlot.className = 'ad-banner-slot';
-        const bannerFrame = document.createElement('iframe');
-        bannerFrame.className = 'ad-banner-sandbox-iframe';
-        bannerFrame.title = 'Sponsor banner';
-        bannerFrame.setAttribute('sandbox', 'allow-scripts');
-        bannerFrame.setAttribute('referrerpolicy', 'no-referrer');
-        const serializedMarkup = JSON.stringify(scriptOrLink).replace(/</g, '\\u003c');
-        bannerFrame.srcdoc = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;width:100%;min-height:250px;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden}#adBannerContentSlot{width:300px;min-height:250px;max-width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}#adBannerContentSlot img,#adBannerContentSlot iframe{max-width:100%}</style></head><body><div id="adBannerContentSlot"></div><script>(()=>{const markup=${serializedMarkup};const slot=document.getElementById('adBannerContentSlot');const parsedMarkup=document.createElement('div');parsedMarkup.innerHTML=markup;slot.innerHTML=parsedMarkup.innerHTML;Array.from(slot.querySelectorAll('script')).forEach(inertScript=>{const liveScript=document.createElement('script');Array.from(inertScript.attributes).forEach(attribute=>liveScript.setAttribute(attribute.name,attribute.value));liveScript.textContent=inertScript.textContent;if(liveScript.src&&!liveScript.hasAttribute('async'))liveScript.async=false;inertScript.replaceWith(liveScript);});})();</script></body></html>`;
-        bannerSlot.appendChild(bannerFrame);
+        const temp = document.createElement('div');
+        temp.innerHTML = scriptOrLink;
+        const scripts = Array.from(temp.querySelectorAll('script'));
+        scripts.forEach(script => script.remove());
+        bannerSlot.append(...temp.childNodes);
+
+        scripts.forEach(sourceScript => {
+            const liveScript = document.createElement('script');
+            if (sourceScript.hasAttribute('src')) {
+                Array.from(sourceScript.attributes).forEach(attribute => {
+                    liveScript.setAttribute(attribute.name, attribute.value);
+                });
+                liveScript.async = false;
+            } else {
+                liveScript.textContent = sourceScript.textContent;
+            }
+            bannerSlot.appendChild(liveScript);
+        });
         mediaStage.replaceChildren(bannerSlot);
     } else if (smartlinkUrl) {
         const iframe = document.createElement('iframe');
@@ -1059,7 +1068,7 @@ function setupAdAntiAutoClickerListeners() {
 
     // 1. Detect rapid tapping / auto-clicker while 15s countdown is running
     adTouchArea.addEventListener('click', async (e) => {
-        if (e.target === closeBtn || e.target.closest('a')) return;
+        if (e.target === closeBtn || e.target.closest('a') || e.target.closest('#adNetworkBannerSlot')) return;
 
         if (!isAdCompleted) {
             adScreenTapCount += 1;
