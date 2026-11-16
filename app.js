@@ -391,48 +391,12 @@ function extractTelegramUsername(rawInput) {
 }
 
 // =========================================================================
-// 5. SKELETON LOADERS (Home Products & Giveaway Drops)
+// 5. SKELETON LOADERS (Store, Rewards & Giveaway Drops)
 // =========================================================================
-function renderSkeleton(count = 4) {
-    const list = document.getElementById('productList');
-    if (!list) return;
-
-    list.innerHTML = '';
-    for (let i = 0; i < count; i++) {
-        const div = document.createElement('div');
-        div.className = 'product-item glass-panel skeleton-card';
-        div.innerHTML = `
-            <div class="skeleton product-icon skeleton-icon"></div>
-            <div class="product-info">
-                <div class="skeleton skeleton-title"></div>
-                <div class="skeleton skeleton-status"></div>
-            </div>
-        `;
-        list.appendChild(div);
-    }
+function renderSkeletons(container) {
+    if (!container) return;
+    container.innerHTML = '<div class="skeleton-card"><div class="skeleton-img skeleton"></div><div class="skeleton-title skeleton"></div><div class="skeleton-desc skeleton" style="width: 90%;"></div><div class="skeleton-desc skeleton" style="width: 60%;"></div><div class="skeleton-btn skeleton"></div></div>'.repeat(3);
 }
-
-function renderGiveawaySkeleton(count = 2) {
-    const list = document.getElementById('giveawayList');
-    if (!list) return;
-
-    list.innerHTML = '';
-    for (let i = 0; i < count; i++) {
-        const div = document.createElement('div');
-        div.className = 'tg-post glass-panel skeleton-card';
-        div.innerHTML = `
-            <div class="skeleton skeleton-tg-img"></div>
-            <div class="tg-content">
-                <div class="skeleton skeleton-tg-title"></div>
-                <div class="skeleton skeleton-tg-desc"></div>
-                <div class="skeleton skeleton-tg-desc" style="width: 70%; margin-bottom: 16px;"></div>
-                <div class="skeleton skeleton-tg-btn"></div>
-            </div>
-        `;
-        list.appendChild(div);
-    }
-}
-
 // =========================================================================
 // 6. HISTORY API MODAL CLOSE & HARDWARE BACK BUTTON HANDLER
 // =========================================================================
@@ -632,6 +596,7 @@ function loadDataFromFirestore() {
     }, (error) => console.error("Error fetching settings snapshot:", error));
 
     // 2. Listen to Products
+    if (!isProductsLoaded) renderSkeletons(document.getElementById('productList'));
     productLoadTimeoutId = window.setTimeout(() => {
         if (!isProductsLoaded) {
             productsLoadError = products.length ? null : { code: "timeout" };
@@ -670,6 +635,7 @@ function loadDataFromFirestore() {
     });
 
     // 3. Listen to Giveaways
+    if (!isGiveawaysLoaded) renderSkeletons(document.getElementById('giveawayList'));
     onSnapshot(collection(db, "giveaways"), (snapshot) => {
         isGiveawaysLoaded = true;
         const loaded = [];
@@ -695,6 +661,7 @@ function loadDataFromFirestore() {
     });
 
     // 4. Listen to Unlockable Rewards
+    if (!isRewardsLoaded) renderSkeletons(document.getElementById('earnRewardsList'));
     onSnapshot(collection(db, "rewards"), (snapshot) => {
         isRewardsLoaded = true;
         const loaded = [];
