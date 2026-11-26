@@ -833,7 +833,7 @@ function setupAppPreferencesToggles() {
         pushSwitch.checked = ('Notification' in window && Notification.permission === 'granted');
         pushSwitch.addEventListener('change', async () => {
             if (!('Notification' in window)) {
-                alert("Browser notifications are not supported on this device.");
+                showCustomAlert("Browser notifications are not supported on this device.");
                 pushSwitch.checked = false;
                 return;
             }
@@ -901,6 +901,200 @@ function initEarnPage() {
     setupAdAntiAutoClickerListeners();
 }
 
+// =========================================================================
+// CUSTOM NEUMORPHIC POPUP ENGINE (COOLDOWN, ALERT & DELETE CONFIRM)
+// =========================================================================
+let activeCooldownModalTimer = null;
+
+function ensureCustomDialogModal() {
+    let overlay = document.getElementById('azCustomDialogOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azCustomDialogOverlay';
+        overlay.className = 'modal az-dialog-overlay hidden';
+        overlay.innerHTML = '<div id="azCustomDialogBox" class="modal-content glass-panel az-dialog-box"></div>';
+        document.body.appendChild(overlay);
+    }
+    return overlay;
+}
+
+function closeCustomDialogModal() {
+    if (activeCooldownModalTimer) {
+        clearInterval(activeCooldownModalTimer);
+        activeCooldownModalTimer = null;
+    }
+    const overlay = document.getElementById('azCustomDialogOverlay');
+    if (overlay) overlay.classList.add('hidden');
+}
+
+function showCustomAlert(input) {
+    const opts = typeof input === 'string'
+        ? { icon: 'ℹ️', title: 'Notice', message: input, btnText: 'OK' }
+        : {
+            icon: input.icon || 'ℹ️',
+            title: input.title || 'Notice',
+            message: input.message || '',
+            btnText: input.btnText || 'OK'
+        };
+
+    const overlay = ensureCustomDialogModal();
+    const box = document.getElementById('azCustomDialogBox');
+    closeCustomDialogModal();
+
+    box.innerHTML = `
+        <div class="az-dialog-icon">${opts.icon}</div>
+        <h3 class="distinct-title az-dialog-title">${escapeHtml(opts.title)}</h3>
+        <p class="az-dialog-msg">${escapeHtml(opts.message)}</p>
+        <div class="az-dialog-actions">
+            <button type="button" id="azDialogOkBtn" class="cyber-btn az-dialog-primary-btn">${escapeHtml(opts.btnText)}</button>
+        </div>
+    `;
+
+    overlay.classList.remove('hidden');
+    const okBtn = document.getElementById('azDialogOkBtn');
+    const closeHandler = () => closeCustomDialogModal();
+    if (okBtn) okBtn.addEventListener('click', closeHandler);
+    overlay.onclick = (e) => {
+        if (e.target === overlay) closeHandler();
+    };
+}
+
+function showCustomConfirm(input) {
+    const opts = typeof input === 'string'
+        ? { icon: '🗑️', title: 'Confirm Action', message: input, confirmText: 'Delete', cancelText: 'Cancel', danger: true }
+        : {
+            icon: input.icon || '🗑️',
+            title: input.title || 'Confirm Action',
+            message: input.message || '',
+            confirmText: input.confirmText || 'Confirm',
+            cancelText: input.cancelText || 'Cancel',
+            danger: input.danger !== false
+        };
+
+    return new Promise((resolve) => {
+        const overlay = ensureCustomDialogModal();
+        const box = document.getElementById('azCustomDialogBox');
+        closeCustomDialogModal();
+
+        box.innerHTML = `
+            <div class="az-dialog-icon">${opts.icon}</div>
+            <h3 class="distinct-title az-dialog-title">${escapeHtml(opts.title)}</h3>
+            <p class="az-dialog-msg">${escapeHtml(opts.message)}</p>
+            <div class="az-dialog-actions two-col">
+                <button type="button" id="azDialogCancelBtn" class="cyber-btn az-dialog-cancel-btn">${escapeHtml(opts.cancelText)}</button>
+                <button type="button" id="azDialogConfirmBtn" class="cyber-btn ${opts.danger ? 'az-dialog-danger-btn' : 'az-dialog-primary-btn'}">${escapeHtml(opts.confirmText)}</button>
+            </div>
+        `;
+
+        overlay.classList.remove('hidden');
+
+        const finish = (val) => {
+            overlay.onclick = null;
+            closeCustomDialogModal();
+            resolve(val);
+        };
+
+        document.getElementById('azDialogCancelBtn')?.addEventListener('click', () => finish(false));
+        document.getElementById('azDialogConfirmBtn')?.addEventListener('click', () => finish(true));
+        overlay.onclick = (e) => {
+            if (e.target === overlay) finish(false);
+        };
+    });
+}
+
+function showCooldownModal(targetUntilMs, rewardItem = null) {
+    const overlay = ensureCustomDialogModal();
+    const box = document.getElementById('azCustomDialogBox');
+    closeCustomDialogModal();
+
+    const totalCooldownSec = Math.max(5, Number(storeSettings.adCooldownSec) || 25);
+    const initialLeft = Math.max(0, Math.ceil((targetUntilMs - Date.now()) / 1000));
+    const denom = Math.max(totalCooldownSec, initialLeft, 1);
+
+    box.innerHTML = `
+        <div class="az-cooldown-ring-wrap">
+            <div id="azCooldownTimerText" class="az-cooldown-seconds">${initialLeft}s</div>
+        </div>
+        <h3 id="azCooldownTitle" class="distinct-title az-dialog-title">Next Ad Cooldown</h3>
+        <p id="azCooldownSub" class="az-dialog-msg">Wait for the timer to finish to watch the next ad.</p>
+        <div class="az-cooldown-progress-track">
+            <div id="azCooldownProgressFill" class="az-cooldown-progress-fill" style="width: 0%;"></div>
+        </div>
+        <div class="az-dialog-actions two-col">
+            <button type="button" id="azCooldownCancelBtn" class="cyber-btn az-dialog-cancel-btn">Cancel</button>
+            <button type="button" id="azCooldownWatchBtn" class="cyber-btn az-dialog-watch-btn" disabled>Wait ${initialLeft}s</button>
+        </div>
+    `;
+
+    overlay.classList.remove('hidden');
+
+    const timerText = document.getElementById('azCooldownTimerText');
+    const titleEl = document.getElementById('azCooldownTitle');
+    const subEl = document.getElementById('azCooldownSub');
+    const progressFill = document.getElementById('azCooldownProgressFill');
+    const cancelBtn = document.getElementById('azCooldownCancelBtn');
+    const watchBtn = document.getElementById('azCooldownWatchBtn');
+
+    const updateState = () => {
+        const msLeft = targetUntilMs - Date.now();
+        const secLeft = Math.max(0, Math.ceil(msLeft / 1000));
+        const pct = Math.min(100, Math.max(0, ((denom - Math.max(0, msLeft / 1000)) / denom) * 100));
+
+        if (progressFill) progressFill.style.width = pct.toFixed(1) + '%';
+
+        if (secLeft > 0) {
+            if (timerText) timerText.textContent = secLeft + 's';
+            if (watchBtn) {
+                watchBtn.disabled = true;
+                watchBtn.textContent = 'Wait ' + secLeft + 's';
+                watchBtn.classList.remove('ready');
+            }
+        } else {
+            if (activeCooldownModalTimer) {
+                clearInterval(activeCooldownModalTimer);
+                activeCooldownModalTimer = null;
+            }
+            if (timerText) {
+                timerText.textContent = '0s';
+                timerText.classList.add('ready');
+            }
+            if (titleEl) titleEl.textContent = 'Ad Ready!';
+            if (subEl) subEl.textContent = 'Cooldown finished. Tap below to watch the next ad.';
+            if (progressFill) progressFill.style.width = '100%';
+            if (watchBtn) {
+                watchBtn.disabled = false;
+                watchBtn.textContent = '🎬 Watch Ad';
+                watchBtn.classList.add('ready');
+            }
+        }
+    };
+
+    updateState();
+    activeCooldownModalTimer = setInterval(updateState, 250);
+
+    cancelBtn?.addEventListener('click', () => {
+        overlay.onclick = null;
+        closeCustomDialogModal();
+    });
+
+    watchBtn?.addEventListener('click', () => {
+        if (watchBtn.disabled) return;
+        overlay.onclick = null;
+        closeCustomDialogModal();
+        triggerWatchAdFlow(rewardItem);
+    });
+
+    overlay.onclick = (e) => {
+        if (e.target === overlay) {
+            overlay.onclick = null;
+            closeCustomDialogModal();
+        }
+    };
+}
+
+// =========================================================================
+// ADSTERRA MULTI-SIZE AD ENGINE (CLEAN TIMER + AUTO CLOSE BUTTON)
+// =========================================================================
 function closeAndCleanupAdModal() {
     if (adCountdownInterval) {
         clearInterval(adCountdownInterval);
@@ -919,9 +1113,13 @@ function closeAndCleanupAdModal() {
 
     const adModal = document.getElementById('adWatchModal');
     const closeBtn = document.getElementById('adCloseBtn');
+    const countdownBadge = document.getElementById('adCountdownBadge');
+    const abortBtn = document.getElementById('adAbortBtn');
     const mediaStage = document.getElementById('adMediaStage');
     if (mediaStage) mediaStage.innerHTML = '';
     if (closeBtn) closeBtn.className = 'ad-random-close-btn hidden';
+    if (countdownBadge) countdownBadge.classList.remove('hidden');
+    if (abortBtn) abortBtn.classList.remove('hidden');
     if (adModal) adModal.classList.add('hidden');
 }
 
@@ -957,6 +1155,7 @@ function buildAdsterraSrcdoc(normalizedScript, token, originUrl, width, height) 
     const h = Number(height) || 250;
     const minW = Math.max(80, Math.floor(w * 0.45));
     const minH = Math.max(30, Math.floor(h * 0.45));
+    const closeScriptTag = '<' + '/script>';
 
     return [
         '<!DOCTYPE html>',
@@ -974,7 +1173,7 @@ function buildAdsterraSrcdoc(normalizedScript, token, originUrl, width, height) 
         'var __minH = ' + minH + ';',
         'function __azNotify(status){ if(__azSent) return; __azSent = true; try{ window.parent.postMessage({ type: "AZ_AD_STATUS", token: __azToken, status: status }, "*"); }catch(e){} }',
         'window.addEventListener("error", function(e){ if(e && e.target && e.target.tagName === "SCRIPT"){ __azBlocked = true; __azNotify("blocked"); } }, true);',
-        '<\\/script>',
+        closeScriptTag,
         '</head>',
         '<body>',
         normalizedScript,
@@ -998,7 +1197,7 @@ function buildAdsterraSrcdoc(normalizedScript, token, originUrl, width, height) 
         '    if(tries >= 34){ clearInterval(timer); __azNotify("blocked"); }',
         '  }, 300);',
         '})();',
-        '<\\/script>',
+        closeScriptTag,
         '</body>',
         '</html>'
     ].join('\n');
@@ -1011,22 +1210,25 @@ function triggerWatchAdFlow(rewardItem = null) {
         return;
     }
 
-    // 1. Check persisted Cooldown (Default 30s)
+    // 1. Check persisted Cooldown with Matching Live Cooldown Popup
     const persistedCooldown = Number(localStorage.getItem('az_ad_cooldown_until') || '0');
     adCooldownUntil = Math.max(adCooldownUntil, persistedCooldown);
-    const now = Date.now();
-    if (now < adCooldownUntil) {
-        const waitSec = Math.ceil((adCooldownUntil - now) / 1000);
-        alert(`Please wait ${waitSec}s cooldown before watching the next ad.`);
+    if (Date.now() < adCooldownUntil) {
+        showCooldownModal(adCooldownUntil, rewardItem);
         return;
     }
 
-    // 2. Check Daily Ad Limit (Default 25 ads/day)
+    // 2. Check Daily Ad Limit
     const dailyLimit = Math.max(1, Number(storeSettings.adDailyLimit) || 25);
     const today = getTodayDateStr();
     const usedToday = (currentUserProfile.dailyAdDate === today) ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
     if (usedToday >= dailyLimit) {
-        alert(`Daily ad limit reached (${usedToday}/${dailyLimit} ads today). Please come back tomorrow!`);
+        showCustomAlert({
+            icon: '🎯',
+            title: 'Daily Limit Reached',
+            message: `You have completed ${usedToday}/${dailyLimit} ads today. Come back tomorrow to earn more points!`,
+            btnText: 'Got It'
+        });
         return;
     }
 
@@ -1039,6 +1241,7 @@ function start15SecondAdPopup(rewardItem = null) {
 
     const adModal = document.getElementById('adWatchModal');
     const countdownBadge = document.getElementById('adCountdownBadge');
+    const abortBtn = document.getElementById('adAbortBtn');
     const closeBtn = document.getElementById('adCloseBtn');
     const sponsorTitle = document.getElementById('adSponsorTitle');
     const mediaStage = document.getElementById('adMediaStage');
@@ -1057,28 +1260,37 @@ function start15SecondAdPopup(rewardItem = null) {
     closeBtn.textContent = '✕';
     closeBtn.setAttribute('aria-label', 'Close ad and claim reward');
     sponsorTitle.textContent = effectiveAdTitle;
-    countdownBadge.textContent = 'Loading Ad...';
+    countdownBadge.classList.remove('hidden');
+    countdownBadge.textContent = '...';
+    if (abortBtn) abortBtn.classList.remove('hidden');
+
+    const revealAutoCloseButton = () => {
+        isAdCompleted = true;
+        countdownBadge.classList.add('hidden');
+        if (abortBtn) abortBtn.classList.add('hidden');
+
+        const positions = ['pos-top-right', 'pos-top-left', 'pos-bottom-right', 'pos-bottom-left'];
+        const randomPos = positions[Math.floor(Math.random() * positions.length)];
+        closeBtn.className = `ad-random-close-btn ${randomPos}`;
+    };
 
     const startCountdownTimer = () => {
         if (adCountdownInterval) return;
-        countdownBadge.textContent = `${adSecondsLeft}s remaining...`;
+        countdownBadge.classList.remove('hidden');
+        countdownBadge.textContent = `${adSecondsLeft}s`;
+
         adCountdownInterval = setInterval(() => {
             if (document.hidden) {
-                countdownBadge.textContent = '⏸️ Paused (Tab Inactive)';
+                countdownBadge.textContent = `⏸ ${adSecondsLeft}s`;
                 return;
             }
             adSecondsLeft -= 1;
             if (adSecondsLeft > 0) {
-                countdownBadge.textContent = `${adSecondsLeft}s remaining...`;
+                countdownBadge.textContent = `${adSecondsLeft}s`;
             } else {
                 clearInterval(adCountdownInterval);
                 adCountdownInterval = null;
-                isAdCompleted = true;
-                countdownBadge.textContent = 'Reward Ready! Tap ✕';
-
-                const positions = ['pos-top-right', 'pos-top-left', 'pos-bottom-right', 'pos-bottom-left'];
-                const randomPos = positions[Math.floor(Math.random() * positions.length)];
-                closeBtn.className = `ad-random-close-btn ${randomPos}`;
+                revealAutoCloseButton();
             }
         }, 1000);
     };
@@ -1093,12 +1305,12 @@ function start15SecondAdPopup(rewardItem = null) {
             adLoadTimeoutId = null;
         }
         isAdCompleted = false;
-        countdownBadge.textContent = 'Ad Blocked';
+        countdownBadge.classList.add('hidden');
         mediaStage.innerHTML = `
             <div class="ad-error-box">
                 <h3>⚠️ Sponsor Ad Not Loaded</h3>
                 <p>${escapeHtml(message)}</p>
-                <button type="button" id="adErrorCloseBtn" class="cyber-btn" style="background: #ef4444; color: #fff; border: none;">Close &amp; Try Again</button>
+                <button type="button" id="adErrorCloseBtn" class="cyber-btn az-dialog-danger-btn">Close &amp; Try Again</button>
             </div>
         `;
         const errBtn = document.getElementById('adErrorCloseBtn');
@@ -1112,7 +1324,6 @@ function start15SecondAdPopup(rewardItem = null) {
         : ((!isVideo && !isImage && /^https?:\/\//i.test(mediaUrl)) ? mediaUrl : '');
 
     if (selectedCode.includes('<')) {
-        // Isolated srcdoc Iframe with Auto-Detected Size (300x250, 320x50, 160x300, etc.)
         activeAdToken = 'az_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
         const normalizedScript = normalizeBannerScriptForSrcdoc(selectedCode);
         const bannerSize = detectAdBannerSize(normalizedScript);
@@ -1123,11 +1334,14 @@ function start15SecondAdPopup(rewardItem = null) {
         const loadingNotice = document.createElement('div');
         loadingNotice.id = 'adLoadingNotice';
         loadingNotice.className = 'ad-loading-notice';
-        loadingNotice.innerHTML = '<span class="ad-spinner"></span><span>Verifying sponsor ad...</span>';
+        loadingNotice.innerHTML = '<span class="ad-spinner"></span><span>Loading...</span>';
 
         const bannerSlot = document.createElement('div');
         bannerSlot.id = 'adNetworkBannerSlot';
         bannerSlot.className = 'ad-banner-slot';
+        bannerSlot.style.width = (bannerSize.width + 12) + 'px';
+        bannerSlot.style.height = (bannerSize.height + 12) + 'px';
+        bannerSlot.style.maxWidth = '100%';
 
         const iframe = document.createElement('iframe');
         iframe.className = 'ad-banner-sandbox-iframe';
@@ -1158,7 +1372,7 @@ function start15SecondAdPopup(rewardItem = null) {
                 if (notice) notice.classList.add('hidden');
                 startCountdownTimer();
             } else {
-                showAdBlockedError('AdBlocker, Brave Shields, or Private DNS (AdGuard) blocked the ad. Please disable it and try again to earn points.');
+                showAdBlockedError('AdBlocker, Brave Shields, or Private DNS (AdGuard) blocked the ad. Disable it and try again to earn points.');
             }
         };
         window.addEventListener('message', activeAdMessageHandler);
@@ -1170,16 +1384,16 @@ function start15SecondAdPopup(rewardItem = null) {
         }, 12000);
 
     } else if (smartlinkUrl) {
-        countdownBadge.textContent = 'Tap to Visit';
+        countdownBadge.textContent = '15s';
         mediaStage.innerHTML = `
-            <div class="glass-panel" style="max-width: 420px; width: 100%; padding: 28px 22px; border-radius: 18px; text-align: center;">
-                <div style="font-size: 2.5rem; margin-bottom: 10px;">🚀</div>
-                <h3 class="distinct-title" style="font-size: 1.15rem; margin-bottom: 8px;">${escapeHtml(effectiveAdTitle)}</h3>
-                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.55;">
-                    Tap the button below to open the sponsor page and stay for 15 seconds. Then return here to claim your points.
+            <div class="glass-panel" style="max-width: 400px; width: 100%; padding: 26px 20px; border-radius: 18px; text-align: center;">
+                <div style="font-size: 2.3rem; margin-bottom: 10px;">🚀</div>
+                <h3 class="distinct-title" style="font-size: 1.1rem; margin-bottom: 8px;">${escapeHtml(effectiveAdTitle)}</h3>
+                <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.5;">
+                    Tap below to visit the sponsor page for 15 seconds, then return here.
                 </p>
                 <a id="adSmartlinkLaunchBtn" href="${escapeHtml(smartlinkUrl)}" target="_blank" rel="noopener" class="cyber-btn reward-watch-btn">
-                    🔥 Open Sponsor Offer (15s)
+                    🔥 Open Sponsor Offer
                 </a>
             </div>
         `;
@@ -1188,19 +1402,15 @@ function start15SecondAdPopup(rewardItem = null) {
             launchBtn.addEventListener('click', () => {
                 if (adCountdownInterval) return;
                 const targetEnd = Date.now() + 15000;
-                countdownBadge.textContent = '15s remaining...';
+                countdownBadge.textContent = '15s';
                 adCountdownInterval = setInterval(() => {
                     const left = Math.ceil((targetEnd - Date.now()) / 1000);
                     if (left > 0) {
-                        countdownBadge.textContent = `${left}s remaining...`;
+                        countdownBadge.textContent = `${left}s`;
                     } else {
                         clearInterval(adCountdownInterval);
                         adCountdownInterval = null;
-                        isAdCompleted = true;
-                        countdownBadge.textContent = 'Reward Ready! Tap ✕';
-                        const positions = ['pos-top-right', 'pos-top-left', 'pos-bottom-right', 'pos-bottom-left'];
-                        const randomPos = positions[Math.floor(Math.random() * positions.length)];
-                        closeBtn.className = `ad-random-close-btn ${randomPos}`;
+                        revealAutoCloseButton();
                     }
                 }, 500);
             });
@@ -1208,19 +1418,19 @@ function start15SecondAdPopup(rewardItem = null) {
     } else if (mediaUrl && isVideo) {
         mediaStage.innerHTML = `
             <div style="max-width: 640px; width: 100%; text-align: center;">
-                <video id="inAppAdVideo" src="${escapeHtml(mediaUrl)}" autoplay loop muted playsinline style="width: 100%; max-height: 62vh; border-radius: 16px; border: 1px solid rgba(0,243,255,0.3);"></video>
+                <video id="inAppAdVideo" src="${escapeHtml(mediaUrl)}" autoplay loop muted playsinline style="width: 100%; max-height: 62vh; border-radius: 16px;"></video>
             </div>
         `;
         startCountdownTimer();
     } else if (mediaUrl && isImage) {
         mediaStage.innerHTML = `
             <div style="max-width: 540px; width: 100%; text-align: center;">
-                <img src="${escapeHtml(mediaUrl)}" alt="Sponsor Ad" style="width: 100%; max-height: 60vh; object-fit: contain; border-radius: 16px; border: 1px solid rgba(0,243,255,0.3);">
+                <img src="${escapeHtml(mediaUrl)}" alt="Sponsor Ad" style="width: 100%; max-height: 60vh; object-fit: contain; border-radius: 16px;">
             </div>
         `;
         startCountdownTimer();
     } else {
-        showAdBlockedError('No Adsterra 300x250 script configured in Admin Panel yet.');
+        showAdBlockedError('No Adsterra script configured in Admin Panel yet.');
     }
 
     adModal.classList.remove('hidden');
@@ -1259,7 +1469,11 @@ function setupAdAntiAutoClickerListeners() {
                         suspiciousClicks: increment(1)
                     }).catch(() => {});
                 }
-                alert("⚠️ Auto-Clicker or rapid tapping detected! Ad cancelled.");
+                showCustomAlert({
+                    icon: '⚠️',
+                    title: 'Auto-Clicker Detected',
+                    message: 'Rapid tapping detected while watching the ad. Ad cancelled.'
+                });
             }
         }
     });
@@ -1267,12 +1481,16 @@ function setupAdAntiAutoClickerListeners() {
     closeBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!e.isTrusted || !isAdCompleted) {
-            alert("⚠️ Untrusted synthetic click detected!");
+            showCustomAlert({
+                icon: '⚠️',
+                title: 'Security Alert',
+                message: 'Untrusted synthetic click detected.'
+            });
             return;
         }
 
         const ptsReward = Number((activeAdRewardItem && activeAdRewardItem.adPoints) || storeSettings.adPoints) || 10;
-        const cooldownSec = Math.max(5, Number(storeSettings.adCooldownSec) || 30);
+        const cooldownSec = Math.max(5, Number(storeSettings.adCooldownSec) || 25);
         const today = getTodayDateStr();
         const isSameDay = Boolean(currentUserProfile && currentUserProfile.dailyAdDate === today);
 
@@ -1289,9 +1507,9 @@ function setupAdAntiAutoClickerListeners() {
                     dailyAdsWatched: isSameDay ? increment(1) : 1
                 });
                 if (earnToast) {
-                    earnToast.textContent = `🎉 +${ptsReward} Points credited! Next ad ready in ${cooldownSec}s.`;
+                    earnToast.textContent = `🎉 +${ptsReward} Points credited!`;
                     earnToast.classList.remove('hidden');
-                    setTimeout(() => earnToast.classList.add('hidden'), 4000);
+                    setTimeout(() => earnToast.classList.add('hidden'), 3500);
                 }
             } catch (err) {
                 console.error("Error crediting ad points:", err);
@@ -1415,7 +1633,7 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
             });
         } catch (err) {
             console.error("Error unlocking reward:", err);
-            alert("Could not unlock reward. Please try again.");
+            showCustomAlert("Could not unlock reward. Please try again.");
             return;
         }
     }
@@ -1622,7 +1840,7 @@ function openProductModal(prod) {
     }
 
     document.getElementById('btnBuyWhatsApp').onclick = () => {
-        if (!selectedTier) return alert('Please select a pricing tier!');
+        if (!selectedTier) return showCustomAlert('Please select a pricing tier!');
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
@@ -1634,7 +1852,7 @@ function openProductModal(prod) {
     };
 
     document.getElementById('btnBuyTelegram').onclick = () => {
-        if (!selectedTier) return alert('Please select a pricing tier!');
+        if (!selectedTier) return showCustomAlert('Please select a pricing tier!');
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
@@ -1841,7 +2059,7 @@ function setupSettingsForm() {
             }
         } catch (error) {
             console.error("Error saving settings:", error);
-            alert("Error saving settings. Check console.");
+            showCustomAlert("Error saving settings. Check console.");
         }
     });
 }
@@ -1982,7 +2200,7 @@ function editReward(id) {
 
 async function deleteReward(id) {
     if (!isSuperAdmin()) return;
-    if (confirm("Delete this unlockable reward?")) {
+    if (await showCustomConfirm({ icon: '🗑️', title: 'Confirm Delete', message: "Delete this unlockable reward?", confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
         try {
             await deleteDoc(doc(db, "rewards", id));
         } catch (err) {
@@ -2054,7 +2272,7 @@ function setupBackupAndRestore() {
 
             const file = fileInput.files && fileInput.files[0];
             if (!file) {
-                alert("Please select a backup .json file first!");
+                showCustomAlert("Please select a backup .json file first!");
                 return;
             }
 
@@ -2217,7 +2435,7 @@ function editSocialLink(id) {
 
 async function deleteSocialLink(id) {
     if (!isSuperAdmin()) return;
-    if (confirm("Delete this floating social link?")) {
+    if (await showCustomConfirm({ icon: '🗑️', title: 'Confirm Delete', message: "Delete this floating social link?", confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
         try {
             await deleteDoc(doc(db, "socials", id));
         } catch (error) {
@@ -2364,7 +2582,7 @@ function editProduct(id) {
 async function deleteProduct(id) {
     if (!isSuperAdmin()) return;
 
-    if (confirm("Delete this product from catalog?")) {
+    if (await showCustomConfirm({ icon: '🗑️', title: 'Confirm Delete', message: "Delete this product from catalog?", confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
         try {
             await deleteDoc(doc(db, "products", id));
         } catch (error) {
@@ -2467,7 +2685,7 @@ function editGiveaway(id) {
 async function deleteGiveaway(id) {
     if (!isSuperAdmin()) return;
 
-    if (confirm("Delete this giveaway drop?")) {
+    if (await showCustomConfirm({ icon: '🗑️', title: 'Confirm Delete', message: "Delete this giveaway drop?", confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
         try {
             await deleteDoc(doc(db, "giveaways", id));
         } catch (error) {
