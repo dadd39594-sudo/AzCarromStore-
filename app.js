@@ -53,6 +53,8 @@ let storeSettings = {
     adPoints: 10,
     adCooldownSec: 30,
     adDailyLimit: 25,
+    socialBarEnabled: false,
+    socialBarScript: "",
     adMediaUrl: "",
     adScriptCode: "",
     adCtaUrl: "https://t.me/AZCarromAdmin"
@@ -582,6 +584,7 @@ function loadDataFromFirestore() {
         if (docSnap.exists()) {
             storeSettings = { ...storeSettings, ...docSnap.data() };
             saveCache('az_cache_settings', storeSettings);
+            injectSocialBarIfAllowed();
         } else if (isSuperAdmin()) {
             setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
         }
@@ -607,6 +610,9 @@ function loadDataFromFirestore() {
                 document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
             if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
             if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
+            if (document.getElementById('setSocialBarEnabled')) document.getElementById('setSocialBarEnabled').checked = Boolean(storeSettings.socialBarEnabled);
+            if (document.getElementById('setSocialBarScript')) document.getElementById('setSocialBarScript').value = storeSettings.socialBarScript || '';
+            updateAdRotationCountUI();
             }
         }
         if (document.getElementById('setAdCtaUrl')) {
@@ -902,6 +908,86 @@ function initEarnPage() {
 }
 
 // =========================================================================
+// =========================================================================
+// DYNAMIC SOCIAL BAR INJECTOR (EARN & DROPS ONLY) & ROTATION COUNTER
+// =========================================================================
+let __azSocialBarInjected = false;
+let activeSmartlinkVisHandler = null;
+let activeSmartlinkBlurHandler = null;
+let activeSmartlinkFocusHandler = null;
+
+function injectSocialBarIfAllowed() {
+    if (__azSocialBarInjected) return;
+    const isEarnPage = Boolean(document.getElementById('earnPageMain'));
+    const isGiveawayPage = Boolean(document.getElementById('giveawayList') && !document.getElementById('giveawayForm'));
+    if (!isEarnPage && !isGiveawayPage) return;
+
+    if (!storeSettings.socialBarEnabled) return;
+    const rawScript = String(storeSettings.socialBarScript || '').trim();
+    if (!rawScript) return;
+
+    __azSocialBarInjected = true;
+    const normalized = rawScript
+        .replace(/src\s*=\s*"\/\//gi, 'src="https://')
+        .replace(/src\s*=\s*'\/\//gi, "src='https://");
+
+    try {
+        if (normalized.includes('<')) {
+            const temp = document.createElement('div');
+            temp.innerHTML = normalized;
+            const scripts = Array.from(temp.querySelectorAll('script'));
+            scripts.forEach((sourceScript) => {
+                const liveScript = document.createElement('script');
+                Array.from(sourceScript.attributes).forEach((attr) => {
+                    liveScript.setAttribute(attr.name, attr.value);
+                });
+                if (!sourceScript.hasAttribute('src')) {
+                    liveScript.textContent = sourceScript.textContent;
+                }
+                document.body.appendChild(liveScript);
+            });
+        } else if (/^https?:\/\//i.test(normalized)) {
+            const liveScript = document.createElement('script');
+            liveScript.src = normalized;
+            liveScript.async = true;
+            document.body.appendChild(liveScript);
+        }
+    } catch (err) {
+        console.warn('Social Bar injection warning:', err);
+    }
+}
+
+function updateAdRotationCountUI() {
+    const textarea = document.getElementById('setAdScriptCode');
+    const badge = document.getElementById('adRotationCountBadge');
+    if (!textarea || !badge) return;
+
+    const chunks = String(textarea.value || '')
+        .split(/\r?\n\s*-{3,}\s*\r?\n/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+    if (chunks.length === 0) {
+        badge.textContent = '0 Units Active in Rotation';
+        badge.classList.remove('has-units');
+        return;
+    }
+
+    let banners = 0;
+    let smartlinks = 0;
+    chunks.forEach((chunk) => {
+        if (chunk.includes('<')) banners += 1;
+        else if (/^https?:\/\//i.test(chunk)) smartlinks += 1;
+    });
+
+    const parts = [];
+    if (banners > 0) parts.push(banners + ' Banner');
+    if (smartlinks > 0) parts.push(smartlinks + ' Smartlink');
+    const detail = parts.length > 0 ? ' (' + parts.join(', ') + ')' : '';
+    badge.textContent = chunks.length + (chunks.length === 1 ? ' Unit' : ' Units') + ' Active in Rotation' + detail;
+    badge.classList.add('has-units');
+}
+
 // CUSTOM NEUMORPHIC POPUP ENGINE (COOLDOWN, ALERT & DELETE CONFIRM)
 // =========================================================================
 let activeCooldownModalTimer = null;
@@ -1107,6 +1193,18 @@ function closeAndCleanupAdModal() {
     if (activeAdMessageHandler) {
         window.removeEventListener('message', activeAdMessageHandler);
         activeAdMessageHandler = null;
+    }
+    if (activeSmartlinkVisHandler) {
+        document.removeEventListener('visibilitychange', activeSmartlinkVisHandler);
+        activeSmartlinkVisHandler = null;
+    }
+    if (activeSmartlinkBlurHandler) {
+        window.removeEventListener('blur', activeSmartlinkBlurHandler);
+        activeSmartlinkBlurHandler = null;
+    }
+    if (activeSmartlinkFocusHandler) {
+        window.removeEventListener('focus', activeSmartlinkFocusHandler);
+        activeSmartlinkFocusHandler = null;
     }
     activeAdToken = null;
     isAdCompleted = false;
@@ -1384,35 +1482,126 @@ function start15SecondAdPopup(rewardItem = null) {
         }, 12000);
 
     } else if (smartlinkUrl) {
+        // Strict Smartlink Tab-Visit Verification (Counts only time spent on sponsor tab)
+        let smartlinkRemainingMs = 15000;
+        let smartlinkHasLaunched = false;
+        let smartlinkIsAway = false;
+        let smartlinkAwayStart = 0;
+
         countdownBadge.textContent = '15s';
-        mediaStage.innerHTML = `
-            <div class="glass-panel" style="max-width: 400px; width: 100%; padding: 26px 20px; border-radius: 18px; text-align: center;">
-                <div style="font-size: 2.3rem; margin-bottom: 10px;">🚀</div>
-                <h3 class="distinct-title" style="font-size: 1.1rem; margin-bottom: 8px;">${escapeHtml(effectiveAdTitle)}</h3>
-                <p style="font-size: 0.84rem; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.5;">
-                    Tap below to visit the sponsor page for 15 seconds, then return here.
-                </p>
-                <a id="adSmartlinkLaunchBtn" href="${escapeHtml(smartlinkUrl)}" target="_blank" rel="noopener" class="cyber-btn reward-watch-btn">
-                    🔥 Open Sponsor Offer
-                </a>
-            </div>
-        `;
+        mediaStage.innerHTML =
+            '<div class="glass-panel smartlink-card">' +
+                '<div style="font-size: 2.3rem; margin-bottom: 10px;">🚀</div>' +
+                '<h3 class="distinct-title" style="font-size: 1.12rem; margin-bottom: 8px;">' + escapeHtml(effectiveAdTitle) + '</h3>' +
+                '<div id="smartlinkStatusPill" class="smartlink-status-pill waiting">Open sponsor page &amp; stay for 15s</div>' +
+                '<p style="font-size: 0.83rem; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.5;">' +
+                    'Timer runs only while you are viewing the sponsor tab. Returning early pauses the countdown.' +
+                '</p>' +
+                '<a id="adSmartlinkLaunchBtn" href="' + escapeHtml(smartlinkUrl) + '" target="_blank" rel="noopener" class="cyber-btn reward-watch-btn">' +
+                    '🔥 Open Sponsor Offer (15s)' +
+                '</a>' +
+            '</div>';
+
         const launchBtn = document.getElementById('adSmartlinkLaunchBtn');
+        const statusPill = document.getElementById('smartlinkStatusPill');
+
+        const cleanupSmartlinkListeners = () => {
+            if (adCountdownInterval) {
+                clearInterval(adCountdownInterval);
+                adCountdownInterval = null;
+            }
+            if (activeSmartlinkVisHandler) {
+                document.removeEventListener('visibilitychange', activeSmartlinkVisHandler);
+                activeSmartlinkVisHandler = null;
+            }
+            if (activeSmartlinkBlurHandler) {
+                window.removeEventListener('blur', activeSmartlinkBlurHandler);
+                activeSmartlinkBlurHandler = null;
+            }
+            if (activeSmartlinkFocusHandler) {
+                window.removeEventListener('focus', activeSmartlinkFocusHandler);
+                activeSmartlinkFocusHandler = null;
+            }
+        };
+
+        const completeSmartlinkVisit = () => {
+            if (isAdCompleted) return;
+            smartlinkRemainingMs = 0;
+            smartlinkIsAway = false;
+            smartlinkAwayStart = 0;
+            cleanupSmartlinkListeners();
+            if (statusPill) {
+                statusPill.className = 'smartlink-status-pill done';
+                statusPill.textContent = '✅ 15s visit verified!';
+            }
+            if (launchBtn) launchBtn.classList.add('hidden');
+            revealAutoCloseButton();
+        };
+
+        const markAway = () => {
+            if (!smartlinkHasLaunched || isAdCompleted || smartlinkIsAway) return;
+            smartlinkIsAway = true;
+            smartlinkAwayStart = Date.now();
+        };
+
+        const markReturned = () => {
+            if (!smartlinkHasLaunched || isAdCompleted) return;
+            if (smartlinkIsAway && smartlinkAwayStart > 0) {
+                const elapsed = Math.max(0, Date.now() - smartlinkAwayStart);
+                smartlinkRemainingMs = Math.max(0, smartlinkRemainingMs - elapsed);
+            }
+            smartlinkIsAway = false;
+            smartlinkAwayStart = 0;
+
+            if (smartlinkRemainingMs <= 0) {
+                completeSmartlinkVisit();
+            } else {
+                const leftSec = Math.ceil(smartlinkRemainingMs / 1000);
+                countdownBadge.textContent = '⏸ ' + leftSec + 's';
+                if (statusPill) {
+                    statusPill.className = 'smartlink-status-pill paused';
+                    statusPill.textContent = '⏸ Paused — stay ' + leftSec + 's more on sponsor page';
+                }
+                if (launchBtn) {
+                    launchBtn.textContent = '🔄 Re-open Sponsor Offer (' + leftSec + 's left)';
+                }
+            }
+        };
+
+        activeSmartlinkVisHandler = () => {
+            if (document.hidden) markAway();
+            else markReturned();
+        };
+        activeSmartlinkBlurHandler = () => markAway();
+        activeSmartlinkFocusHandler = () => {
+            if (!document.hidden) markReturned();
+        };
+
+        document.addEventListener('visibilitychange', activeSmartlinkVisHandler);
+        window.addEventListener('blur', activeSmartlinkBlurHandler);
+        window.addEventListener('focus', activeSmartlinkFocusHandler);
+
         if (launchBtn) {
             launchBtn.addEventListener('click', () => {
-                if (adCountdownInterval) return;
-                const targetEnd = Date.now() + 15000;
-                countdownBadge.textContent = '15s';
-                adCountdownInterval = setInterval(() => {
-                    const left = Math.ceil((targetEnd - Date.now()) / 1000);
-                    if (left > 0) {
-                        countdownBadge.textContent = `${left}s`;
-                    } else {
-                        clearInterval(adCountdownInterval);
-                        adCountdownInterval = null;
-                        revealAutoCloseButton();
-                    }
-                }, 500);
+                smartlinkHasLaunched = true;
+                if (statusPill) {
+                    statusPill.className = 'smartlink-status-pill waiting';
+                    statusPill.textContent = '⏳ Sponsor tab opened — stay ' + Math.ceil(smartlinkRemainingMs / 1000) + 's';
+                }
+                if (!adCountdownInterval) {
+                    adCountdownInterval = setInterval(() => {
+                        if (!smartlinkHasLaunched || isAdCompleted) return;
+                        const liveLeftMs = (smartlinkIsAway && smartlinkAwayStart > 0)
+                            ? Math.max(0, smartlinkRemainingMs - (Date.now() - smartlinkAwayStart))
+                            : Math.max(0, smartlinkRemainingMs);
+
+                        if (liveLeftMs <= 0) {
+                            completeSmartlinkVisit();
+                        } else if (smartlinkIsAway) {
+                            countdownBadge.textContent = Math.ceil(liveLeftMs / 1000) + 's';
+                        }
+                    }, 250);
+                }
             });
         }
     } else if (mediaUrl && isVideo) {
@@ -2025,6 +2214,9 @@ function renderAdminData() {
                 document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
             if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
             if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
+            if (document.getElementById('setSocialBarEnabled')) document.getElementById('setSocialBarEnabled').checked = Boolean(storeSettings.socialBarEnabled);
+            if (document.getElementById('setSocialBarScript')) document.getElementById('setSocialBarScript').value = storeSettings.socialBarScript || '';
+            updateAdRotationCountUI();
             }
     }
     if (document.getElementById('setAdCtaUrl')) {
@@ -2066,6 +2258,11 @@ function setupSettingsForm() {
 
 // ================= ADMIN: UNIFIED EARN REWARDS & 15S ADS TAB =================
 function setupRewardsAndAdForm() {
+    const adScriptInput = document.getElementById('setAdScriptCode');
+    if (adScriptInput) {
+        adScriptInput.addEventListener('input', updateAdRotationCountUI);
+        updateAdRotationCountUI();
+    }
     const rewForm = document.getElementById('rewardForm');
     if (rewForm) {
         rewForm.addEventListener('submit', async (e) => {
@@ -2116,6 +2313,8 @@ async function saveRewardData() {
     const adScriptCodeVal = (document.getElementById('setAdScriptCode')?.value || '').trim();
     const adCooldownVal = Math.max(5, Number(document.getElementById('setAdCooldown')?.value) || 30);
     const adDailyLimitVal = Math.max(1, Number(document.getElementById('setAdDailyLimit')?.value) || 25);
+    const socialBarEnabledVal = Boolean(document.getElementById('setSocialBarEnabled')?.checked);
+    const socialBarScriptVal = (document.getElementById('setSocialBarScript')?.value || '').trim();
 
     const rewData = {
         title: document.getElementById('rewTitle').value.trim(),
@@ -2138,7 +2337,9 @@ async function saveRewardData() {
         adMediaUrl: adMediaUrlVal,
         adScriptCode: adScriptCodeVal,
         adCooldownSec: adCooldownVal,
-        adDailyLimit: adDailyLimitVal
+        adDailyLimit: adDailyLimitVal,
+        socialBarEnabled: socialBarEnabledVal,
+        socialBarScript: socialBarScriptVal
     };
 
     try {
@@ -2194,6 +2395,7 @@ function editReward(id) {
 
     document.getElementById('rewardFormTitle').textContent = "Edit Earn Reward & Ad Post";
     document.getElementById('rewSubmitBtn').textContent = "Update Earn Reward";
+    updateAdRotationCountUI();
     document.getElementById('rewCancelBtn').classList.remove('hidden');
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -2225,6 +2427,9 @@ function resetRewardForm() {
                 document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
             if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
             if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
+            if (document.getElementById('setSocialBarEnabled')) document.getElementById('setSocialBarEnabled').checked = Boolean(storeSettings.socialBarEnabled);
+            if (document.getElementById('setSocialBarScript')) document.getElementById('setSocialBarScript').value = storeSettings.socialBarScript || '';
+            updateAdRotationCountUI();
             }
     }
     document.getElementById('rewardFormTitle').textContent = "Upload New Earn Reward & Ad Post";

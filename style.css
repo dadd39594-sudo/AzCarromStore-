@@ -2439,3 +2439,66 @@ body {
     opacity: 1 !important;
     cursor: pointer !important;
 }
+
+
+/* AZ_SOCIAL_SMARTLINK_V11_3 */
+.ad-rotation-count {
+    margin-top: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--bg-surface);
+    box-shadow: var(--neu-shadow-in);
+    width: fit-content;
+}
+.ad-rotation-count.has-units {
+    color: var(--accent-emerald);
+}
+.social-bar-admin-box {
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--bg-surface);
+    box-shadow: var(--neu-shadow-in);
+}
+.social-bar-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.smartlink-card {
+    max-width: 400px;
+    width: 100%;
+    padding: 26px 20px;
+    border-radius: 20px;
+    text-align: center;
+}
+.smartlink-status-pill {
+    display: inline-block;
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-bottom: 14px;
+}
+.smartlink-status-pill.waiting {
+    background: rgba(0, 243, 255, 0.14);
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    color: #38bdf8;
+}
+.smartlink-status-pill.paused {
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #fbbf24;
+}
+.smartlink-status-pill.done {
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #10b981;
+}
