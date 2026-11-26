@@ -1850,7 +1850,7 @@ textarea.cyber-input {
 
 .product-title {
     white-space: normal !important; /* লাইন ব্রেক করার অনুমতি দিচ্ছে */
-    word-break: break-all !important; /* লম্বা লিংক জোর করে ভাঙবে */
+    word-break: break-word !important; /* লম্বা লিংক জোর করে ভাঙবে */
     overflow-wrap: break-word !important;
     max-width: 100% !important;
     display: block !important;
@@ -2142,4 +2142,117 @@ body {
 @media (max-width: 360px) {
     .ad-banner-slot { width: 100%; min-width: 0; padding: 6px; }
     .ad-banner-sandbox-iframe { width: 300px; max-width: 100%; }
+}
+
+
+/* AZ_ADSTERRA_V11_FIX */
+.earn-badge-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.daily-ad-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--accent-emerald);
+    background: var(--bg-surface);
+    box-shadow: var(--neu-shadow-out-sm);
+    white-space: nowrap;
+}
+.ad-top-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ad-abort-btn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    color: #fca5a5;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.ad-abort-btn:hover {
+    background: rgba(239, 68, 68, 0.3);
+    color: #ffffff;
+}
+.ad-stage-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 100%;
+    max-width: 340px;
+}
+.ad-banner-slot {
+    width: 320px;
+    min-width: 300px;
+    min-height: 270px;
+    max-width: 100%;
+    padding: 10px;
+    border-radius: 16px;
+    background: #0f1526;
+    border: 1px solid rgba(0, 243, 255, 0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    margin: 0 auto;
+}
+.ad-banner-sandbox-iframe {
+    width: 300px;
+    height: 250px;
+    border: none;
+    overflow: hidden;
+    display: block;
+    background: transparent;
+}
+.ad-loading-notice {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: #bae6fd;
+    font-weight: 600;
+}
+.ad-spinner {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgba(0, 243, 255, 0.25);
+    border-top-color: #00f3ff;
+    animation: azSpin 0.8s linear infinite;
+}
+@keyframes azSpin {
+    to { transform: rotate(360deg); }
+}
+.ad-error-box {
+    max-width: 360px;
+    width: 100%;
+    padding: 24px 20px;
+    border-radius: 16px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    text-align: center;
+    color: #f8fafc;
+}
+.ad-error-box h3 {
+    color: #f87171;
+    font-size: 1.05rem;
+    margin-bottom: 8px;
+}
+.ad-error-box p {
+    font-size: 0.84rem;
+    color: #cbd5e1;
+    line-height: 1.55;
+    margin-bottom: 16px;
 }

@@ -51,6 +51,8 @@ let storeSettings = {
     emailWebhookUrl: "",
     adTitle: "AZ Carrom VIP Sponsor",
     adPoints: 10,
+    adCooldownSec: 30,
+    adDailyLimit: 25,
     adMediaUrl: "",
     adScriptCode: "",
     adCtaUrl: "https://t.me/AZCarromAdmin"
@@ -117,7 +119,18 @@ let adCountdownInterval = null;
 let adSecondsLeft = 15;
 let adScreenTapCount = 0;
 let isAdCompleted = false;
-let adCooldownUntil = 0;
+let adLoadTimeoutId = null;
+let activeAdToken = null;
+let activeAdMessageHandler = null;
+let adCooldownUntil = Number(localStorage.getItem('az_ad_cooldown_until') || '0');
+
+function getTodayDateStr() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
 let activeAdRewardItem = null;
 
 // Track notified item IDs in current session so we don't spam system notifications
@@ -321,6 +334,13 @@ function updateAllUserUI() {
     }
     if (earnPointsCount) {
         earnPointsCount.textContent = currentUserProfile ? String(currentUserProfile.points || 0) : '0';
+    }
+    const earnDailyBadge = document.getElementById('earnDailyAdBadge');
+    if (earnDailyBadge) {
+        const dailyLimit = Math.max(1, Number(storeSettings.adDailyLimit) || 25);
+        const today = getTodayDateStr();
+        const usedToday = (currentUserProfile && currentUserProfile.dailyAdDate === today) ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
+        earnDailyBadge.textContent = `Today: ${usedToday} / ${dailyLimit} Ads`;
     }
     if (document.getElementById('earnRewardsList') && isRewardsLoaded) {
         renderEarnRewards();
@@ -585,6 +605,8 @@ function loadDataFromFirestore() {
             document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
             if (document.getElementById('setAdScriptCode')) {
                 document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
+            if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
+            if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
             }
         }
         if (document.getElementById('setAdCtaUrl')) {
@@ -705,7 +727,6 @@ function loadDataFromFirestore() {
         socialLinks = [];
         snapshot.forEach(document => {
             socialLinks.push({ id: document.id, ...document.data() });
-            saveCache('az_cache_socials', socialLinks);
         });
         
         saveCache('az_cache_socials', socialLinks);
@@ -880,23 +901,124 @@ function initEarnPage() {
     setupAdAntiAutoClickerListeners();
 }
 
+function closeAndCleanupAdModal() {
+    if (adCountdownInterval) {
+        clearInterval(adCountdownInterval);
+        adCountdownInterval = null;
+    }
+    if (adLoadTimeoutId) {
+        clearTimeout(adLoadTimeoutId);
+        adLoadTimeoutId = null;
+    }
+    if (activeAdMessageHandler) {
+        window.removeEventListener('message', activeAdMessageHandler);
+        activeAdMessageHandler = null;
+    }
+    activeAdToken = null;
+    isAdCompleted = false;
+
+    const adModal = document.getElementById('adWatchModal');
+    const closeBtn = document.getElementById('adCloseBtn');
+    const mediaStage = document.getElementById('adMediaStage');
+    if (mediaStage) mediaStage.innerHTML = '';
+    if (closeBtn) closeBtn.className = 'ad-random-close-btn hidden';
+    if (adModal) adModal.classList.add('hidden');
+}
+
+function getNextRotatedAdScript(rawText) {
+    const chunks = String(rawText || '')
+        .split(/\r?\n\s*---\s*\r?\n/)
+        .map(s => s.trim())
+        .filter(Boolean);
+    if (chunks.length === 0) return '';
+    if (chunks.length === 1) return chunks[0];
+    const idx = Number(localStorage.getItem('az_ad_rotation_idx') || '0') % chunks.length;
+    localStorage.setItem('az_ad_rotation_idx', String((idx + 1) % chunks.length));
+    return chunks[idx];
+}
+
+function normalizeBannerScriptForSrcdoc(scriptHtml) {
+    return String(scriptHtml || '')
+        .replace(/src\s*=\s*"\/\//gi, 'src="https://')
+        .replace(/src\s*=\s*'\/\//gi, "src='https://");
+}
+
+function buildAdsterraSrcdoc(normalizedScript, token, originUrl) {
+    return [
+        '<!DOCTYPE html>',
+        '<html lang="en">',
+        '<head>',
+        '<meta charset="UTF-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+        '<base href="' + originUrl + '/">',
+        '<style>html,body{margin:0;padding:0;width:300px;height:250px;overflow:hidden;background:transparent;display:flex;align-items:center;justify-content:center;}</style>',
+        '<script>',
+        'var __azToken = ' + JSON.stringify(token) + ';',
+        'var __azSent = false;',
+        'var __azBlocked = false;',
+        'function __azNotify(status){ if(__azSent) return; __azSent = true; try{ window.parent.postMessage({ type: "AZ_AD_STATUS", token: __azToken, status: status }, "*"); }catch(e){} }',
+        'window.addEventListener("error", function(e){ if(e && e.target && e.target.tagName === "SCRIPT"){ __azBlocked = true; __azNotify("blocked"); } }, true);',
+        '<\/script>',
+        '</head>',
+        '<body>',
+        normalizedScript,
+        '<script>',
+        '(function(){',
+        '  var tries = 0;',
+        '  var timer = setInterval(function(){',
+        '    if(__azBlocked || __azSent){ clearInterval(timer); return; }',
+        '    tries++;',
+        '    var adEl = document.querySelector("iframe, img, ins, object, embed, canvas, a");',
+        '    if(adEl){',
+        '      var r = adEl.getBoundingClientRect();',
+        '      if((adEl.tagName === "IFRAME" && (r.width >= 100 || r.height >= 80)) || (r.width >= 120 && r.height >= 80)){',
+        '        clearInterval(timer);',
+        '        setTimeout(function(){ if(!__azBlocked) __azNotify("loaded"); }, 500);',
+        '        return;',
+        '      }',
+        '    }',
+        '    if(tries >= 32){ clearInterval(timer); __azNotify("blocked"); }',
+        '  }, 300);',
+        '})();',
+        '<\/script>',
+        '</body>',
+        '</html>'
+    ].join('\n');
+}
+
 function triggerWatchAdFlow(rewardItem = null) {
     const loginGateModal = document.getElementById('loginGateModal');
     if (!auth.currentUser || !currentUserProfile) {
         if (loginGateModal) loginGateModal.classList.remove('hidden');
         return;
     }
+
+    // 1. Check persisted Cooldown (Default 30s)
+    const persistedCooldown = Number(localStorage.getItem('az_ad_cooldown_until') || '0');
+    adCooldownUntil = Math.max(adCooldownUntil, persistedCooldown);
     const now = Date.now();
     if (now < adCooldownUntil) {
         const waitSec = Math.ceil((adCooldownUntil - now) / 1000);
         alert(`Please wait ${waitSec}s cooldown before watching the next ad.`);
         return;
     }
+
+    // 2. Check Daily Ad Limit (Default 25 ads/day)
+    const dailyLimit = Math.max(1, Number(storeSettings.adDailyLimit) || 25);
+    const today = getTodayDateStr();
+    const usedToday = (currentUserProfile.dailyAdDate === today) ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
+    if (usedToday >= dailyLimit) {
+        alert(`Daily ad limit reached (${usedToday}/${dailyLimit} ads today). Please come back tomorrow!`);
+        return;
+    }
+
     activeAdRewardItem = rewardItem || null;
     start15SecondAdPopup(activeAdRewardItem);
 }
 
 function start15SecondAdPopup(rewardItem = null) {
+    closeAndCleanupAdModal();
+
     const adModal = document.getElementById('adWatchModal');
     const countdownBadge = document.getElementById('adCountdownBadge');
     const closeBtn = document.getElementById('adCloseBtn');
@@ -904,148 +1026,213 @@ function start15SecondAdPopup(rewardItem = null) {
     const mediaStage = document.getElementById('adMediaStage');
     if (!adModal || !countdownBadge || !closeBtn || !mediaStage) return;
 
-    const ptsReward = Number((rewardItem && rewardItem.adPoints) || storeSettings.adPoints) || 10;
     const effectiveAdTitle = (rewardItem && rewardItem.adTitle) ? rewardItem.adTitle : (storeSettings.adTitle || "AZ Carrom VIP Sponsor");
-    const scriptOrLink = ((rewardItem && rewardItem.adScriptCode) ? rewardItem.adScriptCode : (storeSettings.adScriptCode || "")).trim();
+    const rawScriptOrLink = ((rewardItem && rewardItem.adScriptCode) ? rewardItem.adScriptCode : (storeSettings.adScriptCode || "")).trim();
+    const selectedCode = getNextRotatedAdScript(rawScriptOrLink);
     const mediaUrl = ((rewardItem && rewardItem.adMediaUrl) ? rewardItem.adMediaUrl : (storeSettings.adMediaUrl || "")).trim();
-    const ctaUrl = (storeSettings.adCtaUrl || "https://t.me/AZCarromAdmin").trim();
 
     adSecondsLeft = 15;
     adScreenTapCount = 0;
     isAdCompleted = false;
 
-    // Hide close button during 15s countdown
     closeBtn.className = 'ad-random-close-btn hidden';
     closeBtn.textContent = '✕';
     closeBtn.setAttribute('aria-label', 'Close ad and claim reward');
     sponsorTitle.textContent = effectiveAdTitle;
-    countdownBadge.textContent = `15s remaining...`;
+    countdownBadge.textContent = 'Loading Ad...';
 
-    const renderLocalCta = (label, style = '') => `<a href="#" data-local-ad-cta="true" class="cyber-btn small-btn" style="${style}">${label}</a>`;
-    const lockOutboundCtas = () => {
-        mediaStage.querySelectorAll('[data-local-ad-cta]').forEach(link => {
-            link.addEventListener('click', event => event.preventDefault());
-        });
+    const startCountdownTimer = () => {
+        if (adCountdownInterval) return;
+        countdownBadge.textContent = `${adSecondsLeft}s remaining...`;
+        adCountdownInterval = setInterval(() => {
+            if (document.hidden) {
+                countdownBadge.textContent = '⏸️ Paused (Tab Inactive)';
+                return;
+            }
+            adSecondsLeft -= 1;
+            if (adSecondsLeft > 0) {
+                countdownBadge.textContent = `${adSecondsLeft}s remaining...`;
+            } else {
+                clearInterval(adCountdownInterval);
+                adCountdownInterval = null;
+                isAdCompleted = true;
+                countdownBadge.textContent = 'Reward Ready! Tap ✕';
+
+                const positions = ['pos-top-right', 'pos-top-left', 'pos-bottom-right', 'pos-bottom-left'];
+                const randomPos = positions[Math.floor(Math.random() * positions.length)];
+                closeBtn.className = `ad-random-close-btn ${randomPos}`;
+            }
+        }, 1000);
     };
+
+    const showAdBlockedError = (message) => {
+        if (adCountdownInterval) {
+            clearInterval(adCountdownInterval);
+            adCountdownInterval = null;
+        }
+        if (adLoadTimeoutId) {
+            clearTimeout(adLoadTimeoutId);
+            adLoadTimeoutId = null;
+        }
+        isAdCompleted = false;
+        countdownBadge.textContent = 'Ad Blocked';
+        mediaStage.innerHTML = `
+            <div class="ad-error-box">
+                <h3>⚠️ Sponsor Ad Not Loaded</h3>
+                <p>${escapeHtml(message)}</p>
+                <button type="button" id="adErrorCloseBtn" class="cyber-btn" style="background: #ef4444; color: #fff; border: none;">Close &amp; Try Again</button>
+            </div>
+        `;
+        const errBtn = document.getElementById('adErrorCloseBtn');
+        if (errBtn) errBtn.addEventListener('click', closeAndCleanupAdModal);
+    };
+
     const isVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl);
     const isImage = /\.(png|jpe?g|gif|webp|avif|svg|bmp)(\?.*)?$/i.test(mediaUrl) || /^(data:image\/|blob:)/i.test(mediaUrl);
-    const smartlinkUrl = /^https?:\/\//i.test(scriptOrLink)
-        ? scriptOrLink
+    const smartlinkUrl = /^https?:\/\//i.test(selectedCode)
+        ? selectedCode
         : ((!isVideo && !isImage && /^https?:\/\//i.test(mediaUrl)) ? mediaUrl : '');
 
-    if (scriptOrLink.includes('<')) {
+    if (selectedCode.includes('<')) {
+        // Isolated srcdoc Iframe for Adsterra 300x250 Banner Script
+        activeAdToken = 'az_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+        const normalizedScript = normalizeBannerScriptForSrcdoc(selectedCode);
+
+        const stageInner = document.createElement('div');
+        stageInner.className = 'ad-stage-inner';
+
+        const loadingNotice = document.createElement('div');
+        loadingNotice.id = 'adLoadingNotice';
+        loadingNotice.className = 'ad-loading-notice';
+        loadingNotice.innerHTML = '<span class="ad-spinner"></span><span>Verifying sponsor ad...</span>';
+
         const bannerSlot = document.createElement('div');
         bannerSlot.id = 'adNetworkBannerSlot';
         bannerSlot.className = 'ad-banner-slot';
-        const temp = document.createElement('div');
-        temp.innerHTML = scriptOrLink;
-        const scripts = Array.from(temp.querySelectorAll('script'));
-        scripts.forEach(script => script.remove());
-        bannerSlot.append(...temp.childNodes);
 
-        scripts.forEach(sourceScript => {
-            const liveScript = document.createElement('script');
-            if (sourceScript.hasAttribute('src')) {
-                Array.from(sourceScript.attributes).forEach(attribute => {
-                    liveScript.setAttribute(attribute.name, attribute.value);
-                });
-                liveScript.async = false;
-            } else {
-                liveScript.textContent = sourceScript.textContent;
-            }
-            bannerSlot.appendChild(liveScript);
-        });
-        mediaStage.replaceChildren(bannerSlot);
-    } else if (smartlinkUrl) {
         const iframe = document.createElement('iframe');
-        iframe.className = 'ad-sandbox-iframe';
-        iframe.src = smartlinkUrl;
-        iframe.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
-        iframe.setAttribute('referrerpolicy', 'no-referrer');
-        iframe.title = 'Sponsor offer';
-        mediaStage.replaceChildren(iframe);
+        iframe.className = 'ad-banner-sandbox-iframe';
+        iframe.width = '300';
+        iframe.height = '250';
+        iframe.setAttribute('scrolling', 'no');
+        iframe.setAttribute('frameborder', '0');
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        iframe.title = 'Sponsor Banner Ad';
+        iframe.srcdoc = buildAdsterraSrcdoc(normalizedScript, activeAdToken, window.location.origin);
+
+        bannerSlot.appendChild(iframe);
+        stageInner.appendChild(loadingNotice);
+        stageInner.appendChild(bannerSlot);
+        mediaStage.replaceChildren(stageInner);
+
+        activeAdMessageHandler = (event) => {
+            const data = event && event.data;
+            if (!data || data.type !== 'AZ_AD_STATUS' || data.token !== activeAdToken) return;
+            if (adLoadTimeoutId) {
+                clearTimeout(adLoadTimeoutId);
+                adLoadTimeoutId = null;
+            }
+            if (data.status === 'loaded') {
+                const notice = document.getElementById('adLoadingNotice');
+                if (notice) notice.classList.add('hidden');
+                startCountdownTimer();
+            } else {
+                showAdBlockedError('AdBlocker, Brave Shields, or Private DNS (AdGuard) blocked the ad. Please disable it and try again to earn points.');
+            }
+        };
+        window.addEventListener('message', activeAdMessageHandler);
+
+        adLoadTimeoutId = setTimeout(() => {
+            if (!adCountdownInterval && !isAdCompleted) {
+                showAdBlockedError('Ad failed to load within 12 seconds. Disable AdBlocker/Private DNS or check your internet connection.');
+            }
+        }, 12000);
+
+    } else if (smartlinkUrl) {
+        countdownBadge.textContent = 'Tap to Visit';
+        mediaStage.innerHTML = `
+            <div class="glass-panel" style="max-width: 420px; width: 100%; padding: 28px 22px; border-radius: 18px; text-align: center;">
+                <div style="font-size: 2.5rem; margin-bottom: 10px;">🚀</div>
+                <h3 class="distinct-title" style="font-size: 1.15rem; margin-bottom: 8px;">${escapeHtml(effectiveAdTitle)}</h3>
+                <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.55;">
+                    Tap the button below to open the sponsor page and stay for 15 seconds. Then return here to claim your points.
+                </p>
+                <a id="adSmartlinkLaunchBtn" href="${escapeHtml(smartlinkUrl)}" target="_blank" rel="noopener" class="cyber-btn reward-watch-btn">
+                    🔥 Open Sponsor Offer (15s)
+                </a>
+            </div>
+        `;
+        const launchBtn = document.getElementById('adSmartlinkLaunchBtn');
+        if (launchBtn) {
+            launchBtn.addEventListener('click', () => {
+                if (adCountdownInterval) return;
+                const targetEnd = Date.now() + 15000;
+                countdownBadge.textContent = '15s remaining...';
+                adCountdownInterval = setInterval(() => {
+                    const left = Math.ceil((targetEnd - Date.now()) / 1000);
+                    if (left > 0) {
+                        countdownBadge.textContent = `${left}s remaining...`;
+                    } else {
+                        clearInterval(adCountdownInterval);
+                        adCountdownInterval = null;
+                        isAdCompleted = true;
+                        countdownBadge.textContent = 'Reward Ready! Tap ✕';
+                        const positions = ['pos-top-right', 'pos-top-left', 'pos-bottom-right', 'pos-bottom-left'];
+                        const randomPos = positions[Math.floor(Math.random() * positions.length)];
+                        closeBtn.className = `ad-random-close-btn ${randomPos}`;
+                    }
+                }, 500);
+            });
+        }
     } else if (mediaUrl && isVideo) {
         mediaStage.innerHTML = `
             <div style="max-width: 640px; width: 100%; text-align: center;">
                 <video id="inAppAdVideo" src="${escapeHtml(mediaUrl)}" autoplay loop muted playsinline style="width: 100%; max-height: 62vh; border-radius: 16px; border: 1px solid rgba(0,243,255,0.3);"></video>
-                <div style="margin-top: 14px;">${renderLocalCta('🔥 Visit Sponsor Offer', 'background: #0284c7; color: #fff; border: none;')}</div>
             </div>
         `;
-        lockOutboundCtas();
+        startCountdownTimer();
     } else if (mediaUrl && isImage) {
         mediaStage.innerHTML = `
             <div style="max-width: 540px; width: 100%; text-align: center;">
                 <img src="${escapeHtml(mediaUrl)}" alt="Sponsor Ad" style="width: 100%; max-height: 60vh; object-fit: contain; border-radius: 16px; border: 1px solid rgba(0,243,255,0.3);">
-                <div style="margin-top: 14px;">${renderLocalCta('🔥 Visit Sponsor Offer', 'background: #0284c7; color: #fff; border: none;')}</div>
             </div>
         `;
-        lockOutboundCtas();
+        startCountdownTimer();
     } else {
-        mediaStage.innerHTML = `
-            <div class="glass-panel" style="max-width: 480px; width: 100%; padding: 32px 24px; border-radius: 20px; text-align: center; border: 1px solid rgba(0,243,255,0.35);">
-                <div style="font-size: 3rem; margin-bottom: 12px;">🎯</div>
-                <span class="new-badge" style="margin-bottom: 10px;">OFFICIAL SPONSOR</span>
-                <h2 class="distinct-title" style="font-size: 1.35rem; margin-bottom: 10px;">${escapeHtml(effectiveAdTitle || 'AZ Carrom VIP Aim Guide & Scripts')}</h2>
-                <p style="font-size: 0.9rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.6;">
-                    Dominate every match with 100% precision laser lines, auto-pocket prediction, and anti-ban protection. Keep watching until the 15s timer finishes to claim your points!
-                </p>
-                ${renderLocalCta('🚀 Explore VIP Packages', 'background: linear-gradient(135deg, #0284c7 0%, #10b981 100%); color: #fff; border: none;')}
-            </div>
-        `;
-        lockOutboundCtas();
+        showAdBlockedError('No Adsterra 300x250 script configured in Admin Panel yet.');
     }
 
     adModal.classList.remove('hidden');
-
-    if (adCountdownInterval) clearInterval(adCountdownInterval);
-    adCountdownInterval = setInterval(() => {
-        // Pause timer if user switches tabs or minimizes browser
-        if (document.hidden) {
-            countdownBadge.textContent = `⏸️ Paused (Tab Inactive)`;
-            return;
-        }
-
-        adSecondsLeft -= 1;
-        if (adSecondsLeft > 0) {
-            countdownBadge.textContent = `${adSecondsLeft}s remaining...`;
-        } else {
-            clearInterval(adCountdownInterval);
-            adCountdownInterval = null;
-            isAdCompleted = true;
-            countdownBadge.textContent = 'Reward Granted!';
-
-            // Pick a random screen position so fixed-coordinate auto-clickers fail
-            const positions = [
-                'pos-top-right',
-                'pos-top-left',
-                'pos-bottom-right',
-                'pos-bottom-left',
-            ];
-            const randomPos = positions[Math.floor(Math.random() * positions.length)];
-            closeBtn.className = `ad-random-close-btn ${randomPos}`;
-        }
-    }, 1000);
 }
+
 function setupAdAntiAutoClickerListeners() {
     const adTouchArea = document.getElementById('adTouchArea');
     const closeBtn = document.getElementById('adCloseBtn');
+    const abortBtn = document.getElementById('adAbortBtn');
     const adModal = document.getElementById('adWatchModal');
     const earnToast = document.getElementById('earnStatusToast');
     if (!adTouchArea || !closeBtn || !adModal) return;
 
-    // 1. Detect rapid tapping / auto-clicker while 15s countdown is running
-    adTouchArea.addEventListener('click', async (e) => {
-        if (e.target === closeBtn || e.target.closest('a') || e.target.closest('#adNetworkBannerSlot')) return;
+    if (abortBtn) {
+        abortBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeAndCleanupAdModal();
+        });
+    }
 
-        if (!isAdCompleted) {
+    adTouchArea.addEventListener('click', async (e) => {
+        if (
+            e.target === closeBtn ||
+            e.target === abortBtn ||
+            e.target.closest('a') ||
+            e.target.closest('#adNetworkBannerSlot') ||
+            e.target.closest('.ad-error-box')
+        ) return;
+
+        if (!isAdCompleted && adCountdownInterval) {
             adScreenTapCount += 1;
             if (adScreenTapCount > 2) {
-                // Abort ad & log suspiciousClicks in Firestore
-                if (adCountdownInterval) {
-                    clearInterval(adCountdownInterval);
-                    adCountdownInterval = null;
-                }
-                adModal.classList.add('hidden');
+                closeAndCleanupAdModal();
                 if (auth.currentUser) {
                     await updateDoc(doc(db, "users", auth.currentUser.uid), {
                         suspiciousClicks: increment(1)
@@ -1056,7 +1243,6 @@ function setupAdAntiAutoClickerListeners() {
         }
     });
 
-    // 2. Claim Points when randomized Close button is clicked after 15s
     closeBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
         if (!e.isTrusted || !isAdCompleted) {
@@ -1065,18 +1251,24 @@ function setupAdAntiAutoClickerListeners() {
         }
 
         const ptsReward = Number((activeAdRewardItem && activeAdRewardItem.adPoints) || storeSettings.adPoints) || 10;
-        isAdCompleted = false;
-        adModal.classList.add('hidden');
-        adCooldownUntil = Date.now() + 5000; // 5-second cooldown
+        const cooldownSec = Math.max(5, Number(storeSettings.adCooldownSec) || 30);
+        const today = getTodayDateStr();
+        const isSameDay = Boolean(currentUserProfile && currentUserProfile.dailyAdDate === today);
+
+        closeAndCleanupAdModal();
+        adCooldownUntil = Date.now() + (cooldownSec * 1000);
+        localStorage.setItem('az_ad_cooldown_until', String(adCooldownUntil));
 
         if (auth.currentUser) {
             try {
                 await updateDoc(doc(db, "users", auth.currentUser.uid), {
                     points: increment(ptsReward),
-                    adsWatched: increment(1)
+                    adsWatched: increment(1),
+                    dailyAdDate: today,
+                    dailyAdsWatched: isSameDay ? increment(1) : 1
                 });
                 if (earnToast) {
-                    earnToast.textContent = `🎉 +${ptsReward} Points credited to your balance!`;
+                    earnToast.textContent = `🎉 +${ptsReward} Points credited! Next ad ready in ${cooldownSec}s.`;
                     earnToast.classList.remove('hidden');
                     setTimeout(() => earnToast.classList.add('hidden'), 4000);
                 }
@@ -1592,6 +1784,8 @@ function renderAdminData() {
         document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
             if (document.getElementById('setAdScriptCode')) {
                 document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
+            if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
+            if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
             }
     }
     if (document.getElementById('setAdCtaUrl')) {
@@ -1681,6 +1875,8 @@ async function saveRewardData() {
     const adPointsVal = Number(document.getElementById('setAdPoints')?.value) || 10;
     const adMediaUrlVal = (document.getElementById('setAdMediaUrl')?.value || '').trim();
     const adScriptCodeVal = (document.getElementById('setAdScriptCode')?.value || '').trim();
+    const adCooldownVal = Math.max(5, Number(document.getElementById('setAdCooldown')?.value) || 30);
+    const adDailyLimitVal = Math.max(1, Number(document.getElementById('setAdDailyLimit')?.value) || 25);
 
     const rewData = {
         title: document.getElementById('rewTitle').value.trim(),
@@ -1691,7 +1887,9 @@ async function saveRewardData() {
         adTitle: adTitleVal,
         adPoints: adPointsVal,
         adMediaUrl: adMediaUrlVal,
-        adScriptCode: adScriptCodeVal
+        adScriptCode: adScriptCodeVal,
+        adCooldownSec: adCooldownVal,
+        adDailyLimit: adDailyLimitVal
     };
 
     const updatedGlobalSettings = {
@@ -1699,7 +1897,9 @@ async function saveRewardData() {
         adTitle: adTitleVal,
         adPoints: adPointsVal,
         adMediaUrl: adMediaUrlVal,
-        adScriptCode: adScriptCodeVal
+        adScriptCode: adScriptCodeVal,
+        adCooldownSec: adCooldownVal,
+        adDailyLimit: adDailyLimitVal
     };
 
     try {
@@ -1784,6 +1984,8 @@ function resetRewardForm() {
         document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
             if (document.getElementById('setAdScriptCode')) {
                 document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
+            if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
+            if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
             }
     }
     document.getElementById('rewardFormTitle').textContent = "Upload New Earn Reward & Ad Post";

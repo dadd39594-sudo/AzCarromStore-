@@ -10,7 +10,7 @@
     <link rel="icon" href="images/Logo.png">
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=10.0">
+    <link rel="stylesheet" href="style.css?v=11.0">
     <!-- ========================================================= -->
 </head>
 <body>
@@ -286,7 +286,7 @@
 
                         <div class="form-group full-width">
                             <label class="form-label">Ad Network Banner Script (&lt;script&gt;) or Smartlink URL (Monetag / Adsterra)</label>
-                            <textarea id="setAdScriptCode" class="cyber-input" rows="3" placeholder="Paste Adsterra/Monetag 300x250 banner &lt;script&gt; code or direct Smartlink URL here..."></textarea>
+                            <textarea id="setAdScriptCode" class="cyber-input" rows="5" placeholder="Paste Adsterra 300x250 &lt;script&gt; code here. Separate 2-4 different 300x250 ad units with --- on a new line for auto-rotation."></textarea>
 
                         </div>
 
@@ -295,6 +295,14 @@
                             <div style="display: grid; grid-template-columns: 1fr 95px; gap: 8px;">
                                 <input type="text" id="setAdTitle" class="cyber-input" placeholder="AZ Carrom VIP Sponsor" value="AZ Carrom VIP Sponsor" required>
                                 <input type="number" id="setAdPoints" class="cyber-input" placeholder="10" value="10" min="1" title="Points Awarded Per 15s Ad" required>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Cooldown (Seconds) &amp; Daily Ad Limit</label>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                                <input type="number" id="setAdCooldown" class="cyber-input" placeholder="30s Cooldown" value="30" min="5" title="Cooldown in Seconds Between Ads" required>
+                                <input type="number" id="setAdDailyLimit" class="cyber-input" placeholder="25 Daily Limit" value="25" min="1" title="Max Ads Per User Per Day" required>
                             </div>
                         </div>
 
@@ -448,6 +456,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=9.0"></script>
+    <script type="module" src="app.js?v=11.0"></script>
 </body>
 </html>

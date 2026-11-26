@@ -13,7 +13,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=10.0">
+    <link rel="stylesheet" href="style.css?v=11.0">
     <!-- ========================================================= -->
 </head>
 <body>
@@ -52,7 +52,10 @@
         <div class="earn-hero-card glass-panel">
             <div class="earn-hero-top">
                 <div class="earn-user-badge-wrap">
-                    <span id="earnUsernameBadge" class="username-pill">@guest_user</span>
+                    <div class="earn-badge-row">
+                        <span id="earnUsernameBadge" class="username-pill">@guest_user</span>
+                        <span id="earnDailyAdBadge" class="daily-ad-pill">Today: 0 / 25 Ads</span>
+                    </div>
                     <h2 class="distinct-title" style="font-size: 1.2rem; margin-top: 6px;">VIP Reward Drops</h2>
                     <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">Watch 15s ads on any reward drop below to unlock it for free.</p>
                 </div>
@@ -148,7 +151,10 @@
                     <span class="ad-live-dot"></span>
                     <span id="adSponsorTitle">AZ Carrom VIP Sponsor</span>
                 </div>
-                <div id="adCountdownBadge" class="ad-timer-pill">15s remaining...</div>
+                <div class="ad-top-controls">
+                    <div id="adCountdownBadge" class="ad-timer-pill">Loading Ad...</div>
+                    <button type="button" id="adAbortBtn" class="ad-abort-btn" aria-label="Cancel Ad">Cancel</button>
+                </div>
             </div>
 
             <!-- Randomized Close / Claim Button (Hidden during 15s countdown) -->
@@ -234,6 +240,6 @@
         </a>
     </nav>
 
-    <script type="module" src="app.js?v=10.0"></script>
+    <script type="module" src="app.js?v=11.0"></script>
 </body>
 </html>
