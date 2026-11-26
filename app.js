@@ -927,7 +927,7 @@ function closeAndCleanupAdModal() {
 
 function getNextRotatedAdScript(rawText) {
     const chunks = String(rawText || '')
-        .split(/\r?\n\s*---\s*\r?\n/)
+        .split(/\r?\n\s*-{3,}\s*\r?\n/)
         .map(s => s.trim())
         .filter(Boolean);
     if (chunks.length === 0) return '';
@@ -937,13 +937,27 @@ function getNextRotatedAdScript(rawText) {
     return chunks[idx];
 }
 
+function detectAdBannerSize(scriptHtml) {
+    const str = String(scriptHtml || '');
+    const wMatch = str.match(/['"]?width['"]?\s*:\s*(\d+)/i);
+    const hMatch = str.match(/['"]?height['"]?\s*:\s*(\d+)/i);
+    const width = wMatch ? Math.min(Math.max(Number(wMatch[1]), 120), 728) : 300;
+    const height = hMatch ? Math.min(Math.max(Number(hMatch[1]), 50), 600) : 250;
+    return { width, height };
+}
+
 function normalizeBannerScriptForSrcdoc(scriptHtml) {
     return String(scriptHtml || '')
         .replace(/src\s*=\s*"\/\//gi, 'src="https://')
         .replace(/src\s*=\s*'\/\//gi, "src='https://");
 }
 
-function buildAdsterraSrcdoc(normalizedScript, token, originUrl) {
+function buildAdsterraSrcdoc(normalizedScript, token, originUrl, width, height) {
+    const w = Number(width) || 300;
+    const h = Number(height) || 250;
+    const minW = Math.max(80, Math.floor(w * 0.45));
+    const minH = Math.max(30, Math.floor(h * 0.45));
+
     return [
         '<!DOCTYPE html>',
         '<html lang="en">',
@@ -951,14 +965,16 @@ function buildAdsterraSrcdoc(normalizedScript, token, originUrl) {
         '<meta charset="UTF-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
         '<base href="' + originUrl + '/">',
-        '<style>html,body{margin:0;padding:0;width:300px;height:250px;overflow:hidden;background:transparent;display:flex;align-items:center;justify-content:center;}</style>',
+        '<style>html,body{margin:0;padding:0;width:' + w + 'px;height:' + h + 'px;overflow:hidden;background:transparent;display:flex;align-items:center;justify-content:center;}</style>',
         '<script>',
         'var __azToken = ' + JSON.stringify(token) + ';',
         'var __azSent = false;',
         'var __azBlocked = false;',
+        'var __minW = ' + minW + ';',
+        'var __minH = ' + minH + ';',
         'function __azNotify(status){ if(__azSent) return; __azSent = true; try{ window.parent.postMessage({ type: "AZ_AD_STATUS", token: __azToken, status: status }, "*"); }catch(e){} }',
         'window.addEventListener("error", function(e){ if(e && e.target && e.target.tagName === "SCRIPT"){ __azBlocked = true; __azNotify("blocked"); } }, true);',
-        '<\/script>',
+        '<\\/script>',
         '</head>',
         '<body>',
         normalizedScript,
@@ -971,16 +987,18 @@ function buildAdsterraSrcdoc(normalizedScript, token, originUrl) {
         '    var adEl = document.querySelector("iframe, img, ins, object, embed, canvas, a");',
         '    if(adEl){',
         '      var r = adEl.getBoundingClientRect();',
-        '      if((adEl.tagName === "IFRAME" && (r.width >= 100 || r.height >= 80)) || (r.width >= 120 && r.height >= 80)){',
+        '      var elW = Math.max(r.width, Number(adEl.getAttribute("width") || 0));',
+        '      var elH = Math.max(r.height, Number(adEl.getAttribute("height") || 0));',
+        '      if(elW >= __minW && elH >= __minH){',
         '        clearInterval(timer);',
         '        setTimeout(function(){ if(!__azBlocked) __azNotify("loaded"); }, 500);',
         '        return;',
         '      }',
         '    }',
-        '    if(tries >= 32){ clearInterval(timer); __azNotify("blocked"); }',
+        '    if(tries >= 34){ clearInterval(timer); __azNotify("blocked"); }',
         '  }, 300);',
         '})();',
-        '<\/script>',
+        '<\\/script>',
         '</body>',
         '</html>'
     ].join('\n');
@@ -1094,9 +1112,10 @@ function start15SecondAdPopup(rewardItem = null) {
         : ((!isVideo && !isImage && /^https?:\/\//i.test(mediaUrl)) ? mediaUrl : '');
 
     if (selectedCode.includes('<')) {
-        // Isolated srcdoc Iframe for Adsterra 300x250 Banner Script
+        // Isolated srcdoc Iframe with Auto-Detected Size (300x250, 320x50, 160x300, etc.)
         activeAdToken = 'az_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
         const normalizedScript = normalizeBannerScriptForSrcdoc(selectedCode);
+        const bannerSize = detectAdBannerSize(normalizedScript);
 
         const stageInner = document.createElement('div');
         stageInner.className = 'ad-stage-inner';
@@ -1112,13 +1131,15 @@ function start15SecondAdPopup(rewardItem = null) {
 
         const iframe = document.createElement('iframe');
         iframe.className = 'ad-banner-sandbox-iframe';
-        iframe.width = '300';
-        iframe.height = '250';
+        iframe.width = String(bannerSize.width);
+        iframe.height = String(bannerSize.height);
+        iframe.style.width = bannerSize.width + 'px';
+        iframe.style.height = bannerSize.height + 'px';
         iframe.setAttribute('scrolling', 'no');
         iframe.setAttribute('frameborder', '0');
         iframe.referrerPolicy = 'strict-origin-when-cross-origin';
         iframe.title = 'Sponsor Banner Ad';
-        iframe.srcdoc = buildAdsterraSrcdoc(normalizedScript, activeAdToken, window.location.origin);
+        iframe.srcdoc = buildAdsterraSrcdoc(normalizedScript, activeAdToken, window.location.origin, bannerSize.width, bannerSize.height);
 
         bannerSlot.appendChild(iframe);
         stageInner.appendChild(loadingNotice);
