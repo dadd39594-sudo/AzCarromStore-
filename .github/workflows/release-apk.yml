@@ -621,10 +621,7 @@ jobs:
           TAG="v${{ steps.ver.outputs.version }}"
           cp android-build/app/build/outputs/apk/release/app-release.apk AZ-Carrom-Store.apk
 
-          NOTES="100% Standalone Android APK (1-Tap Native Google Sign-In + Native Server Time Fix).
-
-**SHA-1 Fingerprint (Add once in Firebase Console -> Project Settings -> Android App com.azcarromstore.app):**
-\`${{ steps.sign.outputs.sha1 }}\`"
+          NOTES="100% Standalone Android APK (1-Tap Native Google Sign-In and Native Server Time Fix). SHA-1: ${{ steps.sign.outputs.sha1 }}"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" AZ-Carrom-Store.apk --clobber
