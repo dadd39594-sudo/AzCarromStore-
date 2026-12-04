@@ -1,4 +1,4 @@
-// AZ Carrom Store v13.6 — Zero-Cache Network-Only Service Worker
+// AZ Carrom Store v13.7 — Zero-Cache Network-Only Service Worker
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -18,7 +18,6 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Always bypass HTTP/WebView cache for HTML, CSS, JS, and JSON updates
   if (req.mode === 'navigate' || /\.(html|css|js|json)$/i.test(url.pathname)) {
     event.respondWith(
       fetch(req.url, {

@@ -1653,14 +1653,17 @@ function loadDataFromFirestore() {
 }
 
 // =========================================================================
-// 0.000s INSTANT SPA TAB ENGINE (SWIPEABLE + SLIDE/FADE ANIMATION + ZERO CACHE)
+// 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '13.6';
+const AZ_APP_VERSION = '13.7';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
 const __azPrefetchPromises = new Map();
-let __azSpaAnimSeq = 0;
+let __azSpaScrollRaf = false;
+let __azSpaSettleTimer = null;
+let __azProgrammaticTargetIdx = -1;
+let __azProgrammaticClearTimer = null;
 
 const __azRouteMeta = {
     'index.html':    { title: 'AZ Carrom Store', header: 'AZ Carrom Store', tick: true,  socials: true  },
@@ -1685,21 +1688,120 @@ function normalizeSpaRoute(pathOrHref) {
     }
 }
 
+function hoistAdminModalToBody(rootEl) {
+    if (!rootEl) return;
+    const adm = rootEl.querySelector('#adminDashboard');
+    if (adm && adm.parentElement !== document.body) {
+        document.body.appendChild(adm);
+    }
+}
+
+function applySpaScrollVisuals() {
+    const host = document.getElementById('azSpaHost');
+    if (!host) return;
+    const w = host.clientWidth || window.innerWidth || 1;
+    const progress = host.scrollLeft / w;
+    const views = host.querySelectorAll(':scope > .az-spa-view');
+
+    views.forEach((v, idx) => {
+        const dist = Math.min(1, Math.abs(progress - idx));
+        const op = 1 - (dist * 0.45);
+        v.style.opacity = dist < 0.005 ? '1' : op.toFixed(3);
+        const mainEl = v.firstElementChild;
+        if (mainEl) {
+            mainEl.style.transform = dist < 0.005 ? '' : ('scale(' + (1 - dist * 0.035).toFixed(4) + ')');
+        }
+    });
+
+    const nearestIdx = Math.min(__azSpaRoutes.length - 1, Math.max(0, Math.round(progress)));
+    const nextRoute = __azSpaRoutes[nearestIdx];
+
+    if (__azProgrammaticTargetIdx !== -1 && Math.abs(progress - __azProgrammaticTargetIdx) < 0.02) {
+        __azProgrammaticTargetIdx = -1;
+    }
+
+    if (nextRoute && nextRoute !== __azCurrentSpaRoute) {
+        __azCurrentSpaRoute = nextRoute;
+        syncHeaderAndNavForRoute(nextRoute);
+
+        // Keep URL updated on manual finger swipe
+        if (__azProgrammaticTargetIdx === -1) {
+            const newUrl = nextRoute === 'index.html' ? '/' : '/' + nextRoute;
+            try { history.replaceState({ spaRoute: nextRoute }, '', newUrl); } catch (e) {}
+            if (navigator.vibrate) {
+                try { navigator.vibrate(8); } catch (err) {}
+            }
+        }
+
+        if (!__azMountedRoutes.has(nextRoute)) {
+            ensureRouteMounted(nextRoute);
+        }
+    }
+
+    if (__azSpaSettleTimer) clearTimeout(__azSpaSettleTimer);
+    __azSpaSettleTimer = setTimeout(() => {
+        onSpaRouteSettled(__azCurrentSpaRoute);
+    }, 130);
+}
+
+function onSpaRouteSettled(route) {
+    const notifDd = document.getElementById('notifDropdown');
+    if (notifDd) notifDd.classList.add('hidden');
+
+    if (route === 'giveaway.html' || route === 'earn.html') {
+        injectSocialBarIfAllowed();
+    } else if (route === 'admin.html') {
+        syncPaymentGatewayInputs();
+        syncKeyStockDropdowns();
+    }
+    updatePurchaseHistoryBadges();
+}
+
 function getSpaHost() {
     let host = document.getElementById('azSpaHost');
     if (host) return host;
     const currentMain = document.querySelector('main.main-content');
     if (!currentMain || !currentMain.parentNode) return null;
 
+    document.body.classList.add('az-spa-shell');
+
+    // Hoist #adminDashboard out of <main> onto body so fixed fullscreen overlay never clips
+    hoistAdminModalToBody(currentMain);
+
     host = document.createElement('div');
     host.id = 'azSpaHost';
-    currentMain.parentNode.insertBefore(host, currentMain);
+    host.className = 'az-spa-track';
 
-    const view = document.createElement('div');
-    view.className = 'az-spa-view';
-    view.dataset.route = __azCurrentSpaRoute;
-    view.appendChild(currentMain);
-    host.appendChild(view);
+    const existingFooter = document.querySelector('body > .legal-footer');
+    const currIdx = Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute));
+
+    // Create all 4 side-by-side native swipe slots in exact bottom-nav order
+    __azSpaRoutes.forEach((route, idx) => {
+        const view = document.createElement('section');
+        view.className = 'az-spa-view';
+        view.dataset.route = route;
+        view.dataset.pageIndex = String(idx);
+
+        if (route === __azCurrentSpaRoute) {
+            view.appendChild(currentMain);
+            if (existingFooter) view.appendChild(existingFooter);
+        } else {
+            view.innerHTML =
+                '<div class="az-spa-placeholder">' +
+                    '<div class="skeleton" style="height:26px;width:45%;margin-bottom:14px;border-radius:10px;"></div>' +
+                    '<div class="skeleton" style="height:120px;width:100%;margin-bottom:12px;border-radius:18px;"></div>' +
+                    '<div class="skeleton" style="height:120px;width:100%;border-radius:18px;"></div>' +
+                '</div>';
+        }
+        host.appendChild(view);
+    });
+
+    const topHeader = document.querySelector('header.top-header');
+    if (topHeader && topHeader.parentNode) {
+        topHeader.parentNode.insertBefore(host, topHeader.nextSibling);
+    } else {
+        document.body.insertBefore(host, document.body.firstChild);
+    }
 
     if (!document.getElementById('floatingSocialsContainer')) {
         const socDiv = document.createElement('div');
@@ -1709,6 +1811,31 @@ function getSpaHost() {
         if (nav && nav.parentNode) nav.parentNode.insertBefore(socDiv, nav);
         else document.body.appendChild(socDiv);
     }
+
+    // Snap immediately to active route with 0ms delay
+    const snapInstantToActive = () => {
+        const idx = Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute));
+        const targetX = idx * (host.clientWidth || window.innerWidth || 0);
+        host.scrollLeft = targetX;
+        applySpaScrollVisuals();
+    };
+    snapInstantToActive();
+    requestAnimationFrame(snapInstantToActive);
+
+    // 60fps native scroll listener (exact same buttery pattern as Admin Panel!)
+    host.addEventListener('scroll', () => {
+        if (__azSpaScrollRaf) return;
+        __azSpaScrollRaf = true;
+        requestAnimationFrame(() => {
+            __azSpaScrollRaf = false;
+            applySpaScrollVisuals();
+        });
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+        const idx = Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute));
+        host.scrollLeft = idx * (host.clientWidth || window.innerWidth || 0);
+    }, { passive: true });
 
     __azMountedRoutes.add(__azCurrentSpaRoute);
     return host;
@@ -1780,10 +1907,11 @@ async function ensureRouteMounted(route) {
 
     const host = getSpaHost();
     if (!host) return false;
+    const slot = host.querySelector(':scope > .az-spa-view[data-route="' + route + '"]');
+    if (!slot) return false;
 
     const p = (async () => {
         try {
-            // Always fetch fresh HTML with no-store so updates never lag behind
             const res = await fetch('/' + route + '?_v=' + encodeURIComponent(AZ_APP_VERSION) + '&_t=' + Date.now(), {
                 cache: 'no-store'
             });
@@ -1793,12 +1921,15 @@ async function ensureRouteMounted(route) {
             const newMain = docParsed.querySelector('main.main-content');
             if (!newMain) return false;
 
-            const view = document.createElement('div');
-            view.className = 'az-spa-view hidden';
-            view.dataset.route = route;
-            view.appendChild(document.adoptNode(newMain));
-            host.appendChild(view);
+            // Hoist #adminDashboard out of prefetched admin.html onto body
+            const prefetchedAdminDash = newMain.querySelector('#adminDashboard');
+            if (prefetchedAdminDash && !document.getElementById('adminDashboard')) {
+                document.body.appendChild(document.adoptNode(prefetchedAdminDash));
+            } else if (prefetchedAdminDash) {
+                prefetchedAdminDash.remove();
+            }
 
+            // Adopt static route modals onto document.body
             const modalIds = ['productModal', 'leaderboardModal', 'refShareSheet', 'loginGateModal', 'adWatchModal', 'rewardClaimModal', 'taskDetailModal'];
             modalIds.forEach((mid) => {
                 if (document.getElementById(mid)) return;
@@ -1806,8 +1937,17 @@ async function ensureRouteMounted(route) {
                 if (mEl) document.body.appendChild(document.adoptNode(mEl));
             });
 
+            slot.innerHTML = '';
+            slot.appendChild(document.adoptNode(newMain));
+
+            const footerEl = docParsed.querySelector('.legal-footer');
+            if (footerEl) {
+                slot.appendChild(document.adoptNode(footerEl));
+            }
+
             __azMountedRoutes.add(route);
             initRouteOnce(route);
+            applySpaScrollVisuals();
             return true;
         } catch (err) {
             console.warn('SPA prefetch skipped for ' + route + ':', err);
@@ -1847,25 +1987,10 @@ function syncHeaderAndNavForRoute(route) {
         if (meta.socials && socBar.children.length === 0) renderFloatingSocials();
     }
 
-    const footer = document.querySelector('.legal-footer');
-    if (footer) footer.classList.toggle('hidden', !meta.socials);
-
     document.querySelectorAll('.bottom-nav .nav-item').forEach((link) => {
         const linkRoute = normalizeSpaRoute(link.getAttribute('href'));
         link.classList.toggle('active', linkRoute === route);
     });
-}
-
-function clearSpaAnimClasses(el) {
-    if (!el) return;
-    el.classList.remove(
-        'az-spa-leaving',
-        'az-spa-entering',
-        'az-slide-out-left',
-        'az-slide-out-right',
-        'az-slide-in-right',
-        'az-slide-in-left'
-    );
 }
 
 async function switchSpaRoute(route, pushHistory = true) {
@@ -1874,168 +1999,42 @@ async function switchSpaRoute(route, pushHistory = true) {
         return;
     }
 
-    if (route === __azCurrentSpaRoute) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-    }
-
-    const mounted = await ensureRouteMounted(route);
-    if (!mounted) {
+    const host = getSpaHost();
+    if (!host) {
         window.location.href = '/' + route;
         return;
     }
 
+    const targetIdx = __azSpaRoutes.indexOf(route);
+    if (targetIdx === -1) return;
+
     const notifDd = document.getElementById('notifDropdown');
     if (notifDd) notifDd.classList.add('hidden');
 
-    const prevRoute = __azCurrentSpaRoute;
-    const prevIdx = __azSpaRoutes.indexOf(prevRoute);
-    const nextIdx = __azSpaRoutes.indexOf(route);
-    const movingForward = (nextIdx >= prevIdx);
+    if (route === __azCurrentSpaRoute) {
+        const activeView = host.querySelector(':scope > .az-spa-view[data-route="' + route + '"]');
+        if (activeView) activeView.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+    }
+
+    if (!__azMountedRoutes.has(route)) {
+        ensureRouteMounted(route);
+    }
+
+    __azProgrammaticTargetIdx = targetIdx;
+    if (__azProgrammaticClearTimer) clearTimeout(__azProgrammaticClearTimer);
+    __azProgrammaticClearTimer = setTimeout(() => { __azProgrammaticTargetIdx = -1; }, 750);
 
     __azCurrentSpaRoute = route;
-    const seq = ++__azSpaAnimSeq;
-
-    const views = Array.from(document.querySelectorAll('#azSpaHost .az-spa-view'));
-    const outView = views.find((v) => v.dataset.route === prevRoute) || null;
-    const inView = views.find((v) => v.dataset.route === route) || null;
-
-    views.forEach((v) => {
-        clearSpaAnimClasses(v);
-        if (v !== outView && v !== inView) {
-            v.classList.add('hidden');
-        }
-    });
-
-    if (inView) {
-        inView.classList.remove('hidden');
-        inView.classList.add('az-spa-entering', movingForward ? 'az-slide-in-right' : 'az-slide-in-left');
-    }
-
-    if (outView && outView !== inView) {
-        outView.classList.remove('hidden');
-        outView.classList.add('az-spa-leaving', movingForward ? 'az-slide-out-left' : 'az-slide-out-right');
-    }
-
     syncHeaderAndNavForRoute(route);
-    window.scrollTo(0, 0);
 
     if (pushHistory) {
         const newUrl = route === 'index.html' ? '/' : '/' + route;
         try { history.pushState({ spaRoute: route }, '', newUrl); } catch (e) {}
     }
 
-    if (route === 'index.html') renderProductsHome();
-    else if (route === 'giveaway.html') { renderGiveawaysUser(); injectSocialBarIfAllowed(); }
-    else if (route === 'earn.html') { renderEarnTasks(); renderEarnRewards(); renderLeaderboard(false); injectSocialBarIfAllowed(); }
-    else if (route === 'admin.html') {
-        updateAllUserUI();
-        syncPaymentGatewayInputs();
-        syncKeyStockDropdowns();
-        if (isSuperAdmin()) renderAdminData();
-    }
-    updatePurchaseHistoryBadges();
-
-    setTimeout(() => {
-        if (__azSpaAnimSeq !== seq) return;
-        if (outView && outView !== inView) {
-            clearSpaAnimClasses(outView);
-            outView.classList.add('hidden');
-        }
-        if (inView) {
-            clearSpaAnimClasses(inView);
-        }
-    }, 520);
-}
-
-function isAnyBlockingModalOpen() {
-    const blockingIds = [
-        'productModal',
-        'leaderboardModal',
-        'adminDashboard',
-        'azPurchaseHistoryModal',
-        'taskDetailModal',
-        'refShareSheet',
-        'loginGateModal',
-        'adWatchModal',
-        'rewardClaimModal',
-        'azPlayerProfileOverlay',
-        'azProfileEditorOverlay',
-        'azAvatarLightbox',
-        'azCustomDialogOverlay',
-        'azUniversalLoginOverlay',
-        'azOfflineLockOverlay',
-        'buyCheckoutSheet'
-    ];
-    return blockingIds.some((id) => {
-        const el = document.getElementById(id);
-        return Boolean(el && !el.classList.contains('hidden'));
-    });
-}
-
-function initSpaTouchSwipe() {
-    let startX = 0;
-    let startY = 0;
-    let startTime = 0;
-    let tracking = false;
-    let lockedVertical = false;
-
-    document.addEventListener('touchstart', (e) => {
-        if (!e.touches || e.touches.length !== 1) {
-            tracking = false;
-            return;
-        }
-        if (isAnyBlockingModalOpen()) {
-            tracking = false;
-            return;
-        }
-        if (e.target && e.target.closest('input, textarea, select, .filter-chips-bar, .palette-slider-track, .prod-color-slider, .adm-swipe-track, .pe-avatar-grid-4, .pe-frame-grid-4, .notif-dropdown, .social-floating')) {
-            tracking = false;
-            return;
-        }
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
-        startTime = Date.now();
-        tracking = true;
-        lockedVertical = false;
-    }, { passive: true });
-
-    document.addEventListener('touchmove', (e) => {
-        if (!tracking || lockedVertical || !e.touches || e.touches.length !== 1) return;
-        const dx = e.touches[0].clientX - startX;
-        const dy = e.touches[0].clientY - startY;
-        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
-            lockedVertical = true;
-        }
-    }, { passive: true });
-
-    document.addEventListener('touchend', (e) => {
-        if (!tracking || lockedVertical) {
-            tracking = false;
-            return;
-        }
-        tracking = false;
-        if (!e.changedTouches || e.changedTouches.length === 0) return;
-        if (isAnyBlockingModalOpen()) return;
-
-        const dx = e.changedTouches[0].clientX - startX;
-        const dy = e.changedTouches[0].clientY - startY;
-        const elapsed = Date.now() - startTime;
-
-        if (elapsed > 750) return;
-        if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
-
-        const currIdx = __azSpaRoutes.indexOf(__azCurrentSpaRoute);
-        if (currIdx === -1) return;
-
-        const targetIdx = dx < 0 ? (currIdx + 1) : (currIdx - 1);
-        if (targetIdx < 0 || targetIdx >= __azSpaRoutes.length) return;
-
-        if (navigator.vibrate) {
-            try { navigator.vibrate(10); } catch (err) {}
-        }
-        switchSpaRoute(__azSpaRoutes[targetIdx], true);
-    }, { passive: true });
+    const targetLeft = targetIdx * (host.clientWidth || window.innerWidth || 0);
+    host.scrollTo({ left: targetLeft, behavior: 'smooth' });
 }
 
 function initInstantSpaRouter() {
@@ -2043,8 +2042,8 @@ function initInstantSpaRouter() {
     if (!detected) return;
     __azCurrentSpaRoute = detected;
     getSpaHost();
+    syncHeaderAndNavForRoute(__azCurrentSpaRoute);
     initRouteOnce(__azCurrentSpaRoute);
-    initSpaTouchSwipe();
 
     document.addEventListener('click', (e) => {
         const link = e.target.closest('.bottom-nav a.nav-item, .notif-list a.notif-item');
@@ -2055,16 +2054,13 @@ function initInstantSpaRouter() {
         switchSpaRoute(targetRoute, true);
     });
 
+    // Prefetch all remaining 3 tabs immediately so swiping is 100% ready at 0ms
     const prefetchAll = () => {
         __azSpaRoutes.forEach((r) => {
             if (r !== __azCurrentSpaRoute) ensureRouteMounted(r);
         });
     };
-    if ('requestIdleCallback' in window) {
-        requestIdleCallback(prefetchAll, { timeout: 600 });
-    } else {
-        setTimeout(prefetchAll, 220);
-    }
+    setTimeout(prefetchAll, 80);
 }
 
 let __azCheckingUpdate = false;
@@ -2093,7 +2089,6 @@ async function checkLiveAppUpdate() {
 }
 
 function registerAppServiceWorker() {
-    // Immediately wipe any leftover Cache Storage from older versions
     if ('caches' in window) {
         caches.keys()
             .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))

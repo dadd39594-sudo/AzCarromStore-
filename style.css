@@ -6704,21 +6704,6 @@ body {
     box-shadow: 0 0 12px rgba(239, 68, 68, 0.45) !important;
 }
 /* AZ_NATIVE_APP_FINAL_V13_3_END */
-
-/* AZ_TURBO_SPA_V13_4_START */
-.main-content {
-    animation: none !important;
-}
-#azSpaHost {
-    width: 100%;
-    min-height: calc(100dvh - 140px);
-}
-.az-spa-view {
-    width: 100%;
-    will-change: contents;
-}
-/* AZ_TURBO_SPA_V13_4_END */
-
 /* AZ_TASKS_V13_5_START */
 /* Earn Page Tasks / Rewards Switcher */
 .earn-mode-tabs {
@@ -6928,49 +6913,74 @@ body {
 }
 /* AZ_TASKS_V13_5_END */
 
-/* AZ_SWIPE_ANIM_V13_6_START */
-#azSpaHost {
-    position: relative;
-    width: 100%;
-    overflow-x: hidden;
-    min-height: calc(100dvh - 140px);
+/* AZ_NATIVE_PAGER_V13_7_START */
+body.az-spa-shell {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden !important;
+    padding: 0 !important;
 }
-.az-spa-view {
-    width: 100%;
-    will-change: transform, opacity;
-}
-.az-spa-view.az-spa-leaving {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
+
+#azSpaHost.az-spa-track {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     z-index: 1;
-    pointer-events: none;
 }
-.az-spa-view.az-spa-entering {
-    position: relative;
-    z-index: 2;
+#azSpaHost.az-spa-track::-webkit-scrollbar {
+    display: none;
 }
 
-@keyframes azSlideOutLeft {
-    0%   { opacity: 1; transform: translate3d(0, 0, 0); }
-    100% { opacity: 0; transform: translate3d(-28%, 0, 0); }
-}
-@keyframes azSlideInRight {
-    0%   { opacity: 0; transform: translate3d(28%, 0, 0); }
-    100% { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-@keyframes azSlideOutRight {
-    0%   { opacity: 1; transform: translate3d(0, 0, 0); }
-    100% { opacity: 0; transform: translate3d(28%, 0, 0); }
-}
-@keyframes azSlideInLeft {
-    0%   { opacity: 0; transform: translate3d(-28%, 0, 0); }
-    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+.az-spa-view {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-top: 68px;
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    will-change: opacity;
+    contain: layout style;
 }
 
-.az-slide-out-left  { animation: azSlideOutLeft  0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.az-slide-in-right  { animation: azSlideInRight  0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.az-slide-out-right { animation: azSlideOutRight 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-.az-slide-in-left   { animation: azSlideInLeft   0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
-/* AZ_SWIPE_ANIM_V13_6_END */
+.az-spa-view .main-content {
+    animation: none !important;
+    width: 100% !important;
+    max-width: 900px !important;
+    margin: 0 auto;
+    will-change: transform;
+    transform-origin: center top;
+}
+
+.az-spa-view .legal-footer {
+    margin-bottom: 6px !important;
+    padding: 14px 10px 4px;
+}
+
+.az-spa-placeholder {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 20px 16px;
+}
+
+/* Keep inner horizontal scrollers independent from outer page swipe */
+.filter-chips-bar,
+.palette-slider-track,
+.prod-color-slider {
+    overscroll-behavior-x: contain;
+}
+/* AZ_NATIVE_PAGER_V13_7_END */
