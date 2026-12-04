@@ -8,7 +8,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.8">
+    <link rel="stylesheet" href="style.css?v=12.9">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -629,6 +629,38 @@
                             </form>
                         </div>
 
+                        <!-- Key Stock Manager Card (Auto-Play Keys by Product & Plan) -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">🔑 Key Stock</h3>
+                                <span id="admKeyStockTotal" class="adm-count-pill">0 Free</span>
+                            </div>
+                            <form id="keyStockForm" class="adm-form">
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Product</label>
+                                        <select id="keyProdSelect" class="cyber-input adm-input" required></select>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Plan / Days</label>
+                                        <select id="keyPlanSelect" class="cyber-input adm-input" required></select>
+                                    </div>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="adm-label">Keys (1 Key Per Line)</label>
+                                    <textarea id="keyBulkInput" class="cyber-input adm-input" rows="4" placeholder="KEY-XXXX-1111&#10;KEY-XXXX-2222&#10;KEY-XXXX-3333" required></textarea>
+                                </div>
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="btnAddKeysStock" class="cyber-btn adm-save-btn">+ Add Keys to Stock</button>
+                                    <p id="keyStockSuccess" class="adm-toast-ok hidden">Keys added!</p>
+                                </div>
+                            </form>
+
+                            <div class="adm-divider" style="margin: 12px 0;"></div>
+                            <div id="adminKeyStockSummary" class="key-stock-summary"></div>
+                            <div id="adminKeyStockList" class="adm-items-list" style="margin-top: 10px; max-height: 220px; overflow-y: auto;"></div>
+                        </div>
+
                         <!-- Incoming UPI / Auto Orders Card -->
                         <div class="adm-card">
                             <div class="adm-card-head">
@@ -751,6 +783,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=12.8"></script>
+    <script type="module" src="app.js?v=12.9"></script>
 </body>
 </html>

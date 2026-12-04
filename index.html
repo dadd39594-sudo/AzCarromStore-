@@ -16,7 +16,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.8">
+    <link rel="stylesheet" href="style.css?v=12.9">
     <!-- ========================================================= -->
     <meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
     <!-- AZ_SEO_V11_4_START -->
@@ -236,13 +236,27 @@
                         <button type="button" id="btnSubmitUpiOrder" class="cyber-btn adm-save-btn">✅ Submit Payment</button>
                     </div>
 
-                    <!-- Step 3: Order Submitted Confirmation -->
+                    <!-- Step 3: Order Submitted & Live Auto Key Delivery Panel -->
                     <div id="buyOrderSuccessPanel" class="buy-success-panel hidden">
-                        <div style="font-size:2.2rem; margin-bottom:6px;">✅</div>
-                        <div class="upi-success-title">Payment Submitted!</div>
-                        <div id="upiOrderSummaryText" class="upi-success-sub">Order received for verification.</div>
-                        <button type="button" id="btnSendUtrWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp" style="margin-bottom:8px;">Send Proof on WhatsApp</button>
-                        <button type="button" id="btnDoneBuySheet" class="cyber-btn fsp-sheet-cancel">Done</button>
+                        <div id="upiPendingView">
+                            <div style="font-size:2.2rem; margin-bottom:6px;">⏳</div>
+                            <div class="upi-success-title">Payment Submitted!</div>
+                            <div id="upiOrderSummaryText" class="upi-success-sub">Waiting for verification. Your key will appear here automatically.</div>
+                            <button type="button" id="btnSendUtrWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp" style="margin-bottom:8px;">Send Proof on WhatsApp</button>
+                            <button type="button" id="btnDoneBuySheet" class="cyber-btn fsp-sheet-cancel">Done</button>
+                        </div>
+
+                        <div id="upiKeyDeliveredView" class="hidden">
+                            <div style="font-size:2.3rem; margin-bottom:4px;">🎉</div>
+                            <div class="upi-success-title">Key Unlocked!</div>
+                            <div id="deliveredKeyMeta" class="upi-success-sub">Your key is ready &amp; saved to My Keys.</div>
+                            <div class="delivered-key-box">
+                                <code id="deliveredKeyText" class="delivered-key-code">XXXX-XXXX</code>
+                                <button type="button" id="btnCopyDeliveredKey" class="upi-copy-btn">Copy</button>
+                            </div>
+                            <div id="deliveredEmailBadge" class="key-emailed-pill hidden">📧 Emailed ✓</div>
+                            <button type="button" id="btnDoneDeliveredKey" class="cyber-btn adm-save-btn" style="margin-top:10px;">Done</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -294,6 +308,6 @@
     </nav>
 
     <script>window.setTimeout(function () { var list = document.getElementById("productList"); if (list && list.querySelector(".skeleton-card")) { var error = document.createElement("div"); error.className = "glass-panel"; error.setAttribute("role", "alert"); error.textContent = "Store scripts did not start. Reload the page and check the browser console."; list.replaceChildren(error); } }, 15000);</script>
-    <script type="module" src="app.js?v=12.8"></script>
+    <script type="module" src="app.js?v=12.9"></script>
 </body>
 </html>

@@ -74,6 +74,11 @@ let rewards = [];
 let socialLinks = [];
 let allUsers = [];
 let orders = [];
+let keyStock = [];
+let myOrders = [];
+let keyStockUnsubscribe = null;
+let myOrdersUnsubscribe = null;
+let activeOrderWatchUnsub = null;
 
 // Current Logged-In User Profile State
 let currentUserProfile = null;
@@ -1118,6 +1123,7 @@ function renderSkeletons(container) {
 // 6. HISTORY API MODAL CLOSE & HARDWARE BACK BUTTON HANDLER
 // =========================================================================
 function closeProductModal(isFromPopState = false) {
+    if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
     const buySheet = document.getElementById('buyCheckoutSheet');
     if (buySheet) buySheet.classList.add('hidden');
 
@@ -1358,6 +1364,9 @@ function loadDataFromFirestore() {
         if (document.getElementById('adminProductList')) {
             renderAdminProducts();
         }
+        if (document.getElementById('keyProdSelect')) {
+            syncKeyStockDropdowns();
+        }
         evaluateNotificationsAndFeed();
     }, (error) => {
         console.error("Error fetching products snapshot:", error);
@@ -1474,6 +1483,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     setupNotificationBell();
     setupHeaderProfileButton();
+    checkUrlCopyKeyParam();
     setupAppPreferencesToggles();
 
     const searchInput = document.getElementById('productSearch');
@@ -1500,6 +1510,7 @@ document.addEventListener('DOMContentLoaded', () => {
     onAuthStateChanged(auth, async (user) => {
         if (user) {
             await ensureUserProfileInFirestore(user);
+            startUserAndAdminKeyListeners(user);
             const gateModal = document.getElementById('loginGateModal');
             if (gateModal) gateModal.classList.add('hidden');
         } else {
@@ -1509,6 +1520,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 userProfileUnsubscribe();
                 userProfileUnsubscribe = null;
             }
+            stopUserAndAdminKeyListeners();
         }
         updateAllUserUI();
     });
@@ -2838,6 +2850,166 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
     };
 }
 
+/* AZ_KEY_DELIVERY_V12_9_START */
+function stopUserAndAdminKeyListeners() {
+    if (myOrdersUnsubscribe) { myOrdersUnsubscribe(); myOrdersUnsubscribe = null; }
+    if (keyStockUnsubscribe) { keyStockUnsubscribe(); keyStockUnsubscribe = null; }
+    myOrders = [];
+    keyStock = [];
+}
+
+function startUserAndAdminKeyListeners(user) {
+    stopUserAndAdminKeyListeners();
+    if (!user) return;
+
+    // 1. Real-time listener for current user's own orders / delivered keys
+    try {
+        const q = query(collection(db, "orders"), where("uid", "==", user.uid));
+        myOrdersUnsubscribe = onSnapshot(q, (snap) => {
+            const list = [];
+            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+            myOrders = list.sort((a, b) => (Number(b.deliveredAt || b.createdAt) || 0) - (Number(a.deliveredAt || a.createdAt) || 0));
+        }, (err) => console.warn('My orders listener skipped:', err.code || err.message));
+    } catch (e) {}
+
+    // 2. Owner-only listener for private Key Stock collection
+    if (isSuperAdmin(user)) {
+        keyStockUnsubscribe = onSnapshot(collection(db, "keyStock"), (snap) => {
+            const list = [];
+            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+            keyStock = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            if (document.getElementById('adminKeyStockList')) renderAdminKeyStock();
+        }, (err) => console.warn('Key stock listener warning:', err.code || err.message));
+    }
+}
+
+function checkUrlCopyKeyParam() {
+    const params = new URLSearchParams(window.location.search);
+    const keyVal = (params.get('copykey') || '').trim();
+    if (!keyVal) return;
+    const itemName = (params.get('item') || 'Auto-Play Key').trim();
+
+    try {
+        const cleanUrl = window.location.pathname + window.location.hash;
+        history.replaceState(null, '', cleanUrl);
+    } catch (e) {}
+
+    const overlay = ensureCustomDialogModal();
+    const box = document.getElementById('azCustomDialogBox');
+    closeCustomDialogModal();
+    box.innerHTML =
+        '<div class="az-dialog-icon">🔑</div>' +
+        '<h3 class="distinct-title az-dialog-title">' + escapeHtml(itemName) + '</h3>' +
+        '<p class="az-dialog-msg">Tap below to copy your activation key.</p>' +
+        '<div class="delivered-key-box" style="margin-bottom:14px;">' +
+            '<code class="delivered-key-code">' + escapeHtml(keyVal) + '</code>' +
+        '</div>' +
+        '<div class="az-dialog-actions two-col">' +
+            '<button type="button" id="azUrlKeyCloseBtn" class="cyber-btn az-dialog-cancel-btn">Close</button>' +
+            '<button type="button" id="azUrlKeyCopyBtn" class="cyber-btn az-dialog-primary-btn">📋 Copy Key</button>' +
+        '</div>';
+
+    overlay.classList.remove('hidden');
+    document.getElementById('azUrlKeyCloseBtn')?.addEventListener('click', closeCustomDialogModal);
+    const copyBtn = document.getElementById('azUrlKeyCopyBtn');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(keyVal).catch(() => {});
+            copyBtn.textContent = '✅ Copied!';
+            setTimeout(() => { copyBtn.textContent = '📋 Copy Key'; }, 1800);
+        });
+    }
+    overlay.onclick = (e) => { if (e.target === overlay) closeCustomDialogModal(); };
+}
+
+function dispatchKeyDeliveredEmail(orderObj, deliveredKey) {
+    const toEmail = String(orderObj.buyerEmail || '').trim();
+    if (!toEmail || !toEmail.includes('@')) return;
+
+    const itemName = orderObj.productName || 'Auto-Play Key';
+    const planName = orderObj.plan || 'Plan';
+    const buyerName = orderObj.buyerName || 'Champion';
+    const orderId = orderObj.orderId || 'AZ';
+    const copyUrl = 'https://azcarromstore.onrender.com/?copykey=' + encodeURIComponent(deliveredKey) + '&item=' + encodeURIComponent(itemName);
+
+    const htmlBody =
+        '<div style="background:#0b1020;color:#f8fafc;font-family:Arial,sans-serif;padding:24px;border-radius:16px;max-width:500px;margin:auto;border:1px solid #1e3a5f;">' +
+            '<h2 style="color:#00f3ff;margin:0 0 8px;">🎉 Congratulations, ' + escapeHtml(buyerName) + '!</h2>' +
+            '<p style="color:#cbd5e1;font-size:14px;line-height:1.6;">Thank you for choosing <strong>AZ Carrom Store</strong>! Your order <strong>#' + escapeHtml(orderId) + '</strong> for <strong>' + escapeHtml(itemName) + ' (' + escapeHtml(planName) + ')</strong> has been verified and activated.</p>' +
+            '<div style="background:#11182c;border:1px dashed #00f3ff;border-radius:12px;padding:16px;text-align:center;margin:18px 0;">' +
+                '<div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Your Activation Key</div>' +
+                '<div style="font-size:20px;font-weight:800;color:#00f3ff;letter-spacing:1px;word-break:break-all;">' + escapeHtml(deliveredKey) + '</div>' +
+            '</div>' +
+            '<div style="text-align:center;margin:20px 0;">' +
+                '<a href="' + copyUrl + '" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:14px;">📋 Tap to Copy Key (1-Click)</a>' +
+            '</div>' +
+            '<p style="color:#64748b;font-size:12px;text-align:center;margin-top:16px;">You can also view this key anytime inside your Profile → My Keys on AZ Carrom Store.</p>' +
+        '</div>';
+
+    triggerEmailWebhook({
+        type: 'KEY_DELIVERED',
+        noReply: true,
+        orderId,
+        userName: buyerName,
+        userEmail: toEmail,
+        productName: itemName,
+        plan: planName,
+        price: orderObj.price || '',
+        deliveredKey,
+        copyUrl,
+        userSubject: '🎉 Congratulations! Your ' + itemName + ' (' + planName + ') Key is Ready',
+        userMessage: 'Congratulations ' + buyerName + '! Thank you for ordering from AZ Carrom Store.\n\nProduct: ' + itemName + ' (' + planName + ')\nOrder: #' + orderId + '\nYour Key: ' + deliveredKey + '\n\n1-Click Copy Link: ' + copyUrl,
+        userHtml: htmlBody
+    });
+}
+
+function buildMyKeysVaultHtml() {
+    const deliveredOrders = myOrders.filter(o => o.status === 'approved' && o.deliveredKey);
+    const pendingOrders = myOrders.filter(o => o.status === 'pending');
+
+    if (deliveredOrders.length === 0 && pendingOrders.length === 0) {
+        return (
+            '<div class="pprof-keys-section">' +
+                '<div class="pprof-rew-head"><span>🔑 My Keys</span><span class="pprof-rew-count">0 Keys</span></div>' +
+                '<div class="pprof-empty-rewards">Purchased keys will appear here</div>' +
+            '</div>'
+        );
+    }
+
+    const itemsHtml = deliveredOrders.map(ord =>
+        '<div class="my-key-card">' +
+            '<div class="my-key-top">' +
+                '<span class="my-key-prod">' + escapeHtml(ord.productName || 'Key') + ' (' + escapeHtml(ord.plan || '') + ')</span>' +
+                '<span class="pprof-rew-status collected">Active ✓</span>' +
+            '</div>' +
+            '<div class="my-key-row">' +
+                '<code class="my-key-code">' + escapeHtml(ord.deliveredKey) + '</code>' +
+                '<button type="button" class="upi-copy-btn my-key-copy-btn" data-key="' + escapeHtml(ord.deliveredKey) + '">Copy</button>' +
+            '</div>' +
+        '</div>'
+    ).join('') +
+    pendingOrders.map(ord =>
+        '<div class="my-key-card pending">' +
+            '<div class="my-key-top">' +
+                '<span class="my-key-prod">' + escapeHtml(ord.productName || 'Order') + ' (' + escapeHtml(ord.plan || '') + ')</span>' +
+                '<span class="pprof-rew-status pending">Verifying</span>' +
+            '</div>' +
+            '<div class="pprof-rew-cost">Order #' + escapeHtml(ord.orderId || '') + ' • UTR: ' + escapeHtml(ord.utr || 'API') + '</div>' +
+        '</div>'
+    ).join('');
+
+    return (
+        '<div class="pprof-keys-section">' +
+            '<div class="pprof-rew-head">' +
+                '<span>🔑 My Keys</span>' +
+                '<span class="pprof-rew-count">' + deliveredOrders.length + ' Active</span>' +
+            '</div>' +
+            '<div class="pprof-rew-list">' + itemsHtml + '</div>' +
+        '</div>'
+    );
+}
+/* AZ_KEY_DELIVERY_V12_9_END */
+
 /* AZ_PLAYER_PROFILE_POPUP_V12_3_2_START */
 function openAvatarLightbox(imgSrc, playerName, frameSrc = '') {
     let lbOverlay = document.getElementById('azAvatarLightbox');
@@ -2944,7 +3116,7 @@ function openPlayerProfilePopup(userObj, rank) {
     }
 
     const ownEditBtnHtml = isOwnProfile
-        ? '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn" style="margin-top: 14px;">✏️ Edit Profile &amp; Frame</button>'
+        ? buildMyKeysVaultHtml() + '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn" style="margin-top: 14px;">✏️ Edit Profile &amp; Frame</button>'
         : '';
 
     overlay.innerHTML =
@@ -3011,6 +3183,14 @@ function openPlayerProfilePopup(userObj, rank) {
     document.getElementById('azPprofEditSelfBtn')?.addEventListener('click', () => {
         closeProfile();
         openProfileEditorModal();
+    });
+    overlay.querySelectorAll('.my-key-copy-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const k = btn.dataset.key || '';
+            navigator.clipboard.writeText(k).catch(() => {});
+            btn.textContent = 'Copied ✓';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        });
     });
     overlay.onclick = (e) => {
         if (e.target === overlay) closeProfile();
@@ -3587,6 +3767,7 @@ function openProductModal(prod) {
                         return;
                     }
                     const orderId = 'AZ' + Date.now().toString().slice(-8);
+                    const buyerEmailVal = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || (contact.includes('@') ? contact : '');
                     const orderObj = {
                         orderId,
                         method: 'manual_upi',
@@ -3599,15 +3780,16 @@ function openProductModal(prod) {
                         utr,
                         contact,
                         buyerName: (currentUserProfile && currentUserProfile.name) || 'Guest',
-                        buyerEmail: (currentUserProfile && currentUserProfile.email) || contact,
+                        buyerEmail: buyerEmailVal,
                         uid: auth.currentUser ? auth.currentUser.uid : '',
                         createdAt: Date.now()
                     };
 
                     submitBtn.disabled = true;
                     submitBtn.textContent = '⏳ Submitting...';
+                    let createdDocRef = null;
                     try {
-                        await addDoc(collection(db, "orders"), orderObj);
+                        createdDocRef = await addDoc(collection(db, "orders"), orderObj);
                     } catch (err) {
                         console.warn('Firestore orders write fallback:', err.code || err.message);
                     }
@@ -3625,9 +3807,14 @@ function openProductModal(prod) {
                         message: 'Order #' + orderId + ' | ' + orderObj.productName + ' (' + orderObj.plan + ') | Price: ' + orderObj.price + ' | UTR: ' + utr + ' | Buyer: ' + orderObj.buyerName + ' (' + orderObj.buyerEmail + ')'
                     });
 
+                    const pendingView = document.getElementById('upiPendingView');
+                    const deliveredView = document.getElementById('upiKeyDeliveredView');
+                    if (pendingView) pendingView.classList.remove('hidden');
+                    if (deliveredView) deliveredView.classList.add('hidden');
+
                     const summaryEl = document.getElementById('upiOrderSummaryText');
                     if (summaryEl) {
-                        summaryEl.textContent = 'Order #' + orderId + ' • UTR: ' + utr + ' — Verification pending.';
+                        summaryEl.textContent = 'Order #' + orderId + ' • UTR: ' + utr + ' — Waiting for approval...';
                     }
 
                     const waProofBtn = document.getElementById('btnSendUtrWhatsApp');
@@ -3637,6 +3824,41 @@ function openProductModal(prod) {
                             const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
                             window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank');
                         };
+                    }
+
+                    // Watch this order in real-time if logged in -> instant key popup when Admin approves!
+                    if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
+                    if (createdDocRef && auth.currentUser) {
+                        activeOrderWatchUnsub = onSnapshot(createdDocRef, (snap) => {
+                            if (!snap.exists()) return;
+                            const d = snap.data();
+                            if (d.status === 'approved' && d.deliveredKey) {
+                                if (pendingView) pendingView.classList.add('hidden');
+                                if (deliveredView) deliveredView.classList.remove('hidden');
+                                const codeEl = document.getElementById('deliveredKeyText');
+                                const metaEl = document.getElementById('deliveredKeyMeta');
+                                const mailBadge = document.getElementById('deliveredEmailBadge');
+                                const copyKeyBtn = document.getElementById('btnCopyDeliveredKey');
+                                const doneDelBtn = document.getElementById('btnDoneDeliveredKey');
+
+                                if (codeEl) codeEl.textContent = d.deliveredKey;
+                                if (metaEl) metaEl.textContent = (d.productName || 'Key') + ' (' + (d.plan || '') + ') — Saved in My Keys!';
+                                if (mailBadge) mailBadge.classList.toggle('hidden', !d.buyerEmail);
+                                if (copyKeyBtn) {
+                                    copyKeyBtn.onclick = () => {
+                                        navigator.clipboard.writeText(d.deliveredKey).catch(() => {});
+                                        copyKeyBtn.textContent = 'Copied ✓';
+                                        setTimeout(() => { copyKeyBtn.textContent = 'Copy'; }, 1600);
+                                    };
+                                }
+                                if (doneDelBtn) {
+                                    doneDelBtn.onclick = () => buySheet && buySheet.classList.add('hidden');
+                                }
+                                if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
+                            } else if (d.status === 'rejected') {
+                                if (summaryEl) summaryEl.textContent = '❌ Order #' + orderId + ' was rejected. Contact support on WhatsApp.';
+                            }
+                        }, () => {});
                     }
 
                     submitBtn.disabled = false;
@@ -3850,6 +4072,7 @@ function initSettingsAndAdminPage() {
     setupProductForm();
     setupGiveawayForm();
     setupRewardsAndAdForm();
+    setupKeyStockForm();
     setupPaymentGatewayForm();
     setupSettingsForm();
     setupBackupAndRestore();
@@ -3952,6 +4175,208 @@ function setupPaymentGatewayForm() {
     });
 }
 
+// ================= ADMIN: KEY STOCK MANAGER & AUTO KEY DELIVERY =================
+function syncKeyStockDropdowns() {
+    const prodSelect = document.getElementById('keyProdSelect');
+    const planSelect = document.getElementById('keyPlanSelect');
+    if (!prodSelect || !planSelect) return;
+
+    const prevProd = prodSelect.value;
+    prodSelect.innerHTML = '';
+
+    if (products.length === 0) {
+        prodSelect.innerHTML = '<option value="">No products</option>';
+        planSelect.innerHTML = '<option value="">No plans</option>';
+        return;
+    }
+
+    products.forEach((p) => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.name || 'Product';
+        prodSelect.appendChild(opt);
+    });
+
+    if (prevProd && products.some(p => p.id === prevProd)) {
+        prodSelect.value = prevProd;
+    }
+
+    const populatePlans = () => {
+        const selectedProd = products.find(p => p.id === prodSelect.value) || products[0];
+        const prevPlan = planSelect.value;
+        planSelect.innerHTML = '';
+        const tiers = (selectedProd && Array.isArray(selectedProd.tiers) && selectedProd.tiers.length > 0)
+            ? selectedProd.tiers
+            : [{ duration: '1 Day' }, { duration: '7 Day' }, { duration: '15 Day' }, { duration: '30 Day' }];
+
+        tiers.forEach((t) => {
+            const opt = document.createElement('option');
+            opt.value = String(t.duration || 'Plan').trim();
+            opt.textContent = String(t.duration || 'Plan').trim() + (t.price ? (' (' + t.price + ')') : '');
+            planSelect.appendChild(opt);
+        });
+
+        if (prevPlan && Array.from(planSelect.options).some(o => o.value === prevPlan)) {
+            planSelect.value = prevPlan;
+        }
+    };
+
+    prodSelect.onchange = populatePlans;
+    populatePlans();
+}
+
+function setupKeyStockForm() {
+    syncKeyStockDropdowns();
+    const form = document.getElementById('keyStockForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!isSuperAdmin()) return;
+
+        const prodId = document.getElementById('keyProdSelect')?.value || '';
+        const planVal = (document.getElementById('keyPlanSelect')?.value || '').trim();
+        const rawKeys = (document.getElementById('keyBulkInput')?.value || '');
+        const prod = products.find(p => p.id === prodId);
+
+        const lines = rawKeys.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (!prodId || !planVal || lines.length === 0) {
+            showCustomAlert('প্রোডাক্ট, প্ল্যান এবং অন্তত ১টি Key দিন।');
+            return;
+        }
+
+        const btn = document.getElementById('btnAddKeysStock');
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving...'; }
+
+        try {
+            const now = Date.now();
+            for (const keyStr of lines) {
+                await addDoc(collection(db, "keyStock"), {
+                    productId: prodId,
+                    productName: (prod && prod.name) || 'Product',
+                    plan: planVal,
+                    key: keyStr,
+                    used: false,
+                    createdAt: now
+                });
+            }
+            const bulkEl = document.getElementById('keyBulkInput');
+            if (bulkEl) bulkEl.value = '';
+            const okEl = document.getElementById('keyStockSuccess');
+            if (okEl) {
+                okEl.textContent = '✅ ' + lines.length + ' Key(s) added to stock!';
+                okEl.classList.remove('hidden');
+                setTimeout(() => okEl.classList.add('hidden'), 3000);
+            }
+        } catch (err) {
+            console.error('Error adding key stock:', err);
+            showCustomAlert('Key সেভ করা যায়নি! Firebase Rules-এ keyStock যোগ করা আছে কি না চেক করুন।');
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = '+ Add Keys to Stock'; }
+        }
+    });
+}
+
+function renderAdminKeyStock() {
+    const totalEl = document.getElementById('admKeyStockTotal');
+    const summaryEl = document.getElementById('adminKeyStockSummary');
+    const listEl = document.getElementById('adminKeyStockList');
+
+    const unusedKeys = keyStock.filter(k => !k.used);
+    if (totalEl) totalEl.textContent = unusedKeys.length + ' Free';
+
+    if (summaryEl) {
+        if (unusedKeys.length === 0) {
+            summaryEl.innerHTML = '<div class="adm-empty-note">No unused keys in stock</div>';
+        } else {
+            const counts = new Map();
+            unusedKeys.forEach(k => {
+                const label = (k.productName || 'Item') + ' • ' + (k.plan || 'Plan');
+                counts.set(label, (counts.get(label) || 0) + 1);
+            });
+            summaryEl.innerHTML = Array.from(counts.entries()).map(([label, cnt]) =>
+                '<span class="ks-chip">' + escapeHtml(label) + ' <strong>(' + cnt + ')</strong></span>'
+            ).join('');
+        }
+    }
+
+    if (!listEl) return;
+    if (keyStock.length === 0) {
+        listEl.innerHTML = '';
+        return;
+    }
+
+    listEl.innerHTML = '';
+    keyStock.slice(0, 40).forEach((k) => {
+        const div = document.createElement('div');
+        div.className = 'adm-order-card';
+        div.innerHTML =
+            '<div class="adm-order-top">' +
+                '<span class="adm-order-id">' + escapeHtml(k.productName || 'Item') + ' • ' + escapeHtml(k.plan || '') + '</span>' +
+                '<span class="adm-order-status ' + (k.used ? 'rejected' : 'approved') + '">' + (k.used ? 'Used' : 'Ready') + '</span>' +
+            '</div>' +
+            '<div class="ks-row-bottom">' +
+                '<code class="ks-code-mini">' + escapeHtml(k.key || '') + '</code>' +
+                '<button type="button" onclick="deleteKeyStockItem(\'' + k.id + '\')" class="adm-mini-btn del">Del</button>' +
+            '</div>';
+        listEl.appendChild(div);
+    });
+}
+
+async function deleteKeyStockItem(keyDocId) {
+    if (!isSuperAdmin()) return;
+    try {
+        await deleteDoc(doc(db, "keyStock", keyDocId));
+    } catch (err) {
+        console.error('Error deleting key:', err);
+    }
+}
+
+function findMatchingUnusedKey(ord) {
+    const targetProdId = String(ord.productId || '').trim();
+    const targetProdName = String(ord.productName || '').trim().toLowerCase();
+    const targetPlan = String(ord.plan || '').trim().toLowerCase();
+
+    return keyStock.find(k => {
+        if (k.used) return false;
+        const planOk = String(k.plan || '').trim().toLowerCase() === targetPlan;
+        if (!planOk) return false;
+        if (targetProdId && k.productId === targetProdId) return true;
+        return String(k.productName || '').trim().toLowerCase() === targetProdName;
+    }) || null;
+}
+
+function promptManualKeyOnEmptyStock(ord) {
+    return new Promise((resolve) => {
+        const overlay = ensureCustomDialogModal();
+        const box = document.getElementById('azCustomDialogBox');
+        closeCustomDialogModal();
+
+        box.innerHTML =
+            '<div class="az-dialog-icon">🔑</div>' +
+            '<h3 class="distinct-title az-dialog-title">Stock Empty</h3>' +
+            '<p class="az-dialog-msg">"' + escapeHtml(ord.productName || '') + ' (' + escapeHtml(ord.plan || '') + ')"-এর কোনো Key স্টকে নেই। নিচে ১টি Key লিখুন অথবা খালি রেখে Approve করুন:</p>' +
+            '<input type="text" id="azManualApproveKeyInput" class="cyber-input adm-input" placeholder="Paste activation key..." style="margin-bottom:14px;">' +
+            '<div class="az-dialog-actions two-col">' +
+                '<button type="button" id="azManKeyCancel" class="cyber-btn az-dialog-cancel-btn">Cancel</button>' +
+                '<button type="button" id="azManKeySubmit" class="cyber-btn az-dialog-primary-btn">Deliver ✓</button>' +
+            '</div>';
+
+        overlay.classList.remove('hidden');
+        const finish = (val) => {
+            overlay.onclick = null;
+            closeCustomDialogModal();
+            resolve(val);
+        };
+        document.getElementById('azManKeyCancel')?.addEventListener('click', () => finish(null));
+        document.getElementById('azManKeySubmit')?.addEventListener('click', () => {
+            const val = (document.getElementById('azManualApproveKeyInput')?.value || '').trim();
+            finish(val);
+        });
+        overlay.onclick = (e) => { if (e.target === overlay) finish(null); };
+    });
+}
+
 function renderAdminOrders() {
     const list = document.getElementById('adminOrdersList');
     const countEl = document.getElementById('admOrdersCount');
@@ -3966,6 +4391,14 @@ function renderAdminOrders() {
     list.innerHTML = '';
     orders.slice(0, 30).forEach((ord) => {
         const st = ord.status || 'pending';
+        const matchedKey = st === 'pending' ? findMatchingUnusedKey(ord) : null;
+        const stockHint = st === 'pending'
+            ? ('<div class="adm-item-sub" style="color:' + (matchedKey ? '#34d399' : '#fbbf24') + ';">' + (matchedKey ? '🔑 Auto Key Ready in Stock' : '⚠️ Stock Empty (Manual Key)') + '</div>')
+            : '';
+        const deliveredHtml = ord.deliveredKey
+            ? '<div class="adm-item-sub" style="color:var(--accent-cyan);">🔑 Sent: ' + escapeHtml(ord.deliveredKey) + '</div>'
+            : '';
+
         const div = document.createElement('div');
         div.className = 'adm-order-card';
         div.innerHTML =
@@ -3974,10 +4407,12 @@ function renderAdminOrders() {
                 '<span class="adm-order-status ' + escapeHtml(st) + '">' + escapeHtml(st) + '</span>' +
             '</div>' +
             '<div class="adm-item-title">' + escapeHtml(ord.productName || 'Order') + ' (' + escapeHtml(ord.plan || '') + ')</div>' +
-            '<div class="adm-item-sub">UTR: ' + escapeHtml(ord.utr || 'API') + ' • ' + escapeHtml(ord.buyerName || 'Guest') + '</div>' +
+            '<div class="adm-item-sub">UTR: ' + escapeHtml(ord.utr || 'API') + ' • ' + escapeHtml(ord.buyerName || 'Guest') + (ord.buyerEmail ? (' • ' + escapeHtml(ord.buyerEmail)) : '') + '</div>' +
+            stockHint +
+            deliveredHtml +
             (st === 'pending'
                 ? '<div class="adm-order-actions">' +
-                    '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
+                    '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'approved\')" class="adm-mini-btn approve">Approve &amp; Send Key ✓</button>' +
                     '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'rejected\')" class="adm-mini-btn del">Reject ✕</button>' +
                   '</div>'
                 : '');
@@ -3987,11 +4422,49 @@ function renderAdminOrders() {
 
 async function updateAdminOrderStatus(orderDocId, newStatus) {
     if (!isSuperAdmin()) return;
+    const ord = orders.find(o => o.id === orderDocId);
+    if (!ord) return;
+
     try {
-        await updateDoc(doc(db, "orders", orderDocId), {
-            status: newStatus,
-            reviewedAt: Date.now()
-        });
+        if (newStatus === 'approved') {
+            let keyToSend = '';
+            const stockItem = findMatchingUnusedKey(ord);
+
+            if (stockItem) {
+                keyToSend = stockItem.key;
+                await updateDoc(doc(db, "keyStock", stockItem.id), {
+                    used: true,
+                    usedByOrderId: ord.orderId || orderDocId,
+                    usedByEmail: ord.buyerEmail || '',
+                    usedAt: Date.now()
+                });
+            } else {
+                const manualKey = await promptManualKeyOnEmptyStock(ord);
+                if (manualKey === null) return; // Admin cancelled
+                keyToSend = manualKey;
+            }
+
+            await updateDoc(doc(db, "orders", orderDocId), {
+                status: 'approved',
+                deliveredKey: keyToSend,
+                deliveredAt: Date.now(),
+                reviewedAt: Date.now()
+            });
+
+            if (keyToSend) {
+                dispatchKeyDeliveredEmail(ord, keyToSend);
+                showCustomAlert({
+                    icon: '🔑',
+                    title: 'Key Delivered!',
+                    message: 'Key "' + keyToSend + '" ইউজারের স্ক্রিন, My Keys ও জিমেইলে পাঠানো হয়েছে।'
+                });
+            }
+        } else {
+            await updateDoc(doc(db, "orders", orderDocId), {
+                status: newStatus,
+                reviewedAt: Date.now()
+            });
+        }
     } catch (err) {
         console.error('Error updating order status:', err);
         showCustomAlert('Could not update order status.');
@@ -4796,3 +5269,4 @@ window.deleteGiveaway = deleteGiveaway;
 window.editReward = editReward;
 window.deleteReward = deleteReward;
 window.updateAdminOrderStatus = updateAdminOrderStatus;
+window.deleteKeyStockItem = deleteKeyStockItem;
