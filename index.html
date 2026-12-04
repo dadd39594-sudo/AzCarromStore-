@@ -16,7 +16,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=11.4">
+    <link rel="stylesheet" href="style.css?v=12.0">
     <!-- ========================================================= -->
     <meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
     <!-- AZ_SEO_V11_4_START -->
@@ -68,54 +68,51 @@
     </header>
 
     <!-- ================= MAIN CONTENT ================= -->
-    <main class="main-content">
-        <div class="section-heading">
-            <span>Available Products</span>
-            <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 400;">Verified Digital Delivery</span>
+    <main class="main-content home-minimal-main">
+        <div class="home-top-bar">
+            <h2 class="home-heading">Store</h2>
+            <span class="home-live-pill"><span class="live-dot"></span>Instant</span>
         </div>
-        
-        <!-- ================= HIGH-CONTRAST SEARCH BAR ================= -->
-        <div class="search-container">
+
+        <div class="search-container home-search-wrap">
             <span class="search-icon-inside">🔍</span>
             <input 
                 type="search" 
                 id="productSearch" 
                 class="search-input" 
-                placeholder="Search tools, VIP scripts, or passes..." 
+                placeholder="Search..." 
                 autocomplete="off"
                 spellcheck="false"
             >
         </div>
 
-        <!-- ================= BENTO PRODUCT LIST & SKELETONS ================= -->
-        <div id="productList" class="product-list">
-            <div class="product-item glass-panel skeleton-card">
-                <div class="skeleton product-icon skeleton-icon"></div>
-                <div class="product-info">
-                    <div class="skeleton skeleton-title"></div>
-                    <div class="skeleton skeleton-status"></div>
-                </div>
+        <div id="storeFilterChips" class="filter-chips-bar" role="tablist" aria-label="Categories">
+            <button type="button" class="filter-chip active" data-filter="all">All</button>
+            <button type="button" class="filter-chip" data-filter="keys">Keys</button>
+            <button type="button" class="filter-chip" data-filter="tools">Tools</button>
+            <button type="button" class="filter-chip" data-filter="vip">VIP</button>
+        </div>
+
+        <div id="productList" class="product-list home-grid">
+            <div class="home-prod-card skeleton-card">
+                <div class="skeleton hpc-skel-img"></div>
+                <div class="skeleton hpc-skel-title"></div>
+                <div class="skeleton hpc-skel-price"></div>
             </div>
-            <div class="product-item glass-panel skeleton-card">
-                <div class="skeleton product-icon skeleton-icon"></div>
-                <div class="product-info">
-                    <div class="skeleton skeleton-title"></div>
-                    <div class="skeleton skeleton-status"></div>
-                </div>
+            <div class="home-prod-card skeleton-card">
+                <div class="skeleton hpc-skel-img"></div>
+                <div class="skeleton hpc-skel-title"></div>
+                <div class="skeleton hpc-skel-price"></div>
             </div>
-            <div class="product-item glass-panel skeleton-card">
-                <div class="skeleton product-icon skeleton-icon"></div>
-                <div class="product-info">
-                    <div class="skeleton skeleton-title"></div>
-                    <div class="skeleton skeleton-status"></div>
-                </div>
+            <div class="home-prod-card skeleton-card">
+                <div class="skeleton hpc-skel-img"></div>
+                <div class="skeleton hpc-skel-title"></div>
+                <div class="skeleton hpc-skel-price"></div>
             </div>
-            <div class="product-item glass-panel skeleton-card">
-                <div class="skeleton product-icon skeleton-icon"></div>
-                <div class="product-info">
-                    <div class="skeleton skeleton-title"></div>
-                    <div class="skeleton skeleton-status"></div>
-                </div>
+            <div class="home-prod-card skeleton-card">
+                <div class="skeleton hpc-skel-img"></div>
+                <div class="skeleton hpc-skel-title"></div>
+                <div class="skeleton hpc-skel-price"></div>
             </div>
         </div>
     </main>
@@ -125,34 +122,56 @@
         <!-- Injected via app.js -->
     </div>
 
-    <!-- ================= PRODUCT DETAIL MODAL (WITH HISTORY API SUPPORT) ================= -->
-    <div id="productModal" class="modal hidden">
-        <div class="modal-content glass-panel">
-            <button id="closeModal" class="close-btn" aria-label="Close modal">&times;</button>
-            <img id="modalImg" src="images/Logo.png" alt="Product" class="modal-product-img" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
-            <h2 id="modalTitle">Product Name</h2>
-            <div id="modalDesc" class="modal-desc">Product description will appear here...</div>
-            
-            <!-- PRICING TIERS -->
-            <div style="text-align: left; margin-bottom: 8px;">
-                <span style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em;">Select Duration</span>
+    <!-- ================= FULL-SCREEN PRODUCT & KEY SCREEN (v12.0) ================= -->
+    <div id="productModal" class="modal fullscreen-product-view hidden">
+        <div class="fsp-shell">
+            <div class="fsp-topbar">
+                <button type="button" id="closeModal" class="fsp-back-btn" aria-label="Back">←</button>
+                <span class="fsp-topbar-label">Details</span>
+                <span class="fsp-status-pill"><span class="live-dot"></span>Available</span>
             </div>
-            <div id="modalTiersContainer" class="pricing-tiers-list">
-                <!-- Selectable tiers injected via JS -->
+
+            <div class="fsp-body">
+                <div class="fsp-hero-card">
+                    <div class="fsp-hero-glow"></div>
+                    <img id="modalImg" src="images/Logo.png" alt="Product" class="fsp-hero-img" onerror="this.src='https://placehold.co/120x120/0d1428/00f3ff?text=AZ'">
+                    <h2 id="modalTitle" class="fsp-title">Product</h2>
+                    <div class="fsp-mini-badges">
+                        <span class="fsp-mini-tag">⚡ Instant</span>
+                        <span class="fsp-mini-tag">🔑 Auto</span>
+                        <span class="fsp-mini-tag">🛡️ Safe</span>
+                    </div>
+                </div>
+
+                <div class="fsp-section">
+                    <div class="fsp-section-head">
+                        <span>Select Plan</span>
+                        <span id="modalSelectedDur" class="fsp-selected-dur">---</span>
+                    </div>
+                    <div id="modalTiersContainer" class="plan-grid"></div>
+                </div>
+
+                <div class="fsp-section">
+                    <div class="fsp-section-head">
+                        <span>Info</span>
+                    </div>
+                    <div id="modalDesc" class="fsp-desc">...</div>
+                </div>
+
+                <button type="button" id="btnDownloadUpdate" class="cyber-btn fsp-update-btn" style="display: none;">
+                    <span>📥</span> Update
+                </button>
             </div>
-            
-            <!-- CHECKOUT BUTTONS -->
-            <div class="modal-buttons" style="margin-top: 18px;">
-                <button id="btnBuyWhatsApp" class="cyber-btn flex-btn btn-whatsapp">
-                    <span>💬</span> Buy via WhatsApp
-                </button>
-                <button id="btnBuyTelegram" class="cyber-btn flex-btn btn-telegram">
-                    <span>✈️</span> Buy via Telegram
-                </button>
-                <!-- DYNAMIC UPDATE LINK -->
-                <button id="btnDownloadUpdate" class="cyber-btn flex-btn" style="width: 100%; margin-top: 4px;">
-                    <span>📥</span> Get Latest Update
-                </button>
+
+            <div class="fsp-checkout-dock">
+                <div class="fsp-price-col">
+                    <span class="fsp-price-label">Total</span>
+                    <span id="modalSelectedPrice" class="fsp-price-value">---</span>
+                </div>
+                <div class="fsp-dock-actions">
+                    <button type="button" id="btnBuyWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp">WhatsApp</button>
+                    <button type="button" id="btnBuyTelegram" class="cyber-btn fsp-pay-btn btn-telegram">Telegram</button>
+                </div>
             </div>
         </div>
     </div>
@@ -202,6 +221,6 @@
     </nav>
 
     <script>window.setTimeout(function () { var list = document.getElementById("productList"); if (list && list.querySelector(".skeleton-card")) { var error = document.createElement("div"); error.className = "glass-panel"; error.setAttribute("role", "alert"); error.textContent = "Store scripts did not start. Reload the page and check the browser console."; list.replaceChildren(error); } }, 15000);</script>
-    <script type="module" src="app.js?v=11.4"></script>
+    <script type="module" src="app.js?v=12.0"></script>
 </body>
 </html>

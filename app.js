@@ -71,6 +71,7 @@ let userProfileUnsubscribe = null;
 
 // Search Filter & Loading Flags
 let currentSearchQuery = "";
+let currentStoreFilter = "all";
 let isProductsLoaded = false;
 let productsLoadError = null;
 let productLoadTimeoutId = null;
@@ -417,6 +418,10 @@ function extractTelegramUsername(rawInput) {
 // =========================================================================
 function renderSkeletons(container) {
     if (!container) return;
+    if (container.id === 'productList') {
+        container.innerHTML = '<div class="home-prod-card skeleton-card"><div class="skeleton hpc-skel-img"></div><div class="skeleton hpc-skel-title"></div><div class="skeleton hpc-skel-price"></div></div>'.repeat(4);
+        return;
+    }
     container.innerHTML = '<div class="skeleton-card"><div class="skeleton-img skeleton"></div><div class="skeleton-title skeleton"></div><div class="skeleton-desc skeleton" style="width: 90%;"></div><div class="skeleton-desc skeleton" style="width: 60%;"></div><div class="skeleton-btn skeleton"></div></div>'.repeat(3);
 }
 // =========================================================================
@@ -427,6 +432,7 @@ function closeProductModal(isFromPopState = false) {
     if (!modal || modal.classList.contains('hidden')) return;
 
     modal.classList.add('hidden');
+    document.body.classList.remove('modal-open-lock');
 
     if (!isFromPopState && window.location.hash === '#modal_open') {
         history.back();
@@ -764,6 +770,18 @@ document.addEventListener('DOMContentLoaded', () => {
         searchInput.addEventListener('input', (e) => {
             currentSearchQuery = e.target.value || "";
             renderProductsHome();
+        });
+    }
+
+    const filterChipsWrap = document.getElementById('storeFilterChips');
+    if (filterChipsWrap) {
+        filterChipsWrap.querySelectorAll('.filter-chip').forEach((chip) => {
+            chip.addEventListener('click', () => {
+                filterChipsWrap.querySelectorAll('.filter-chip').forEach((c) => c.classList.remove('active'));
+                chip.classList.add('active');
+                currentStoreFilter = chip.dataset.filter || 'all';
+                renderProductsHome();
+            });
         });
     }
 
@@ -1916,65 +1934,81 @@ function renderFloatingSocials() {
 // =========================================================================
 // HOME PAGE - RENDER PRODUCTS (BENTO GRID WITH LIVE SEARCH & "NEW" BADGE)
 // =========================================================================
+function matchesStoreFilter(prod, filter) {
+    if (!filter || filter === 'all') return true;
+    const text = (String(prod.name || '') + ' ' + String(prod.desc || '')).toLowerCase();
+    if (filter === 'keys') return /key|auto|play|pass|day|week|month|license/.test(text);
+    if (filter === 'tools') return /tool|script|aim|guide|mod|apk|helper|panel/.test(text);
+    if (filter === 'vip') return /vip|pro|premium|ultra|elite|max/.test(text);
+    return true;
+}
+
+function getCardBadge(prod) {
+    if (isItemNew(prod.createdAt)) return { label: 'NEW', cls: 'new' };
+    const name = String(prod.name || '').toLowerCase();
+    if (/vip|pro|premium/.test(name)) return { label: 'VIP', cls: 'vip' };
+    if (/auto|key/.test(name)) return { label: 'AUTO', cls: 'auto' };
+    return { label: 'HOT', cls: 'hot' };
+}
+
 function renderProductsHome() {
     const list = document.getElementById('productList');
     if (!list) return;
+    list.classList.add('home-grid');
+
     if (productsLoadError) {
         const code = escapeHtml(productsLoadError.code || "unknown");
-        const advice = productsLoadError.code === "permission-denied"
-            ? "Firestore rejected public product reads. Review the products collection read rule."
-            : productsLoadError.code === "timeout"
-                ? "Firebase did not respond in time. Check the browser network connection and Firebase project availability."
-                : "Check the browser network, Firebase project configuration, and Firestore rules.";
-        list.innerHTML = `<div class="glass-panel" role="alert" style="grid-column: 1 / -1; padding: 28px 20px; text-align: center; border-radius: 14px;"><p style="color: var(--accent-red); font-weight: 600; margin-bottom: 6px;">Products could not be loaded (${code})</p><p style="color: var(--text-muted); font-size: 0.85rem;">${advice}</p></div>`;
+        list.innerHTML = `<div class="glass-panel" role="alert" style="grid-column: 1 / -1; padding: 26px 18px; text-align: center; border-radius: 18px;"><p style="color: var(--accent-red); font-weight: 600;">Offline (${code})</p></div>`;
         return;
     }
 
     const queryStr = currentSearchQuery.trim().toLowerCase();
-    const filteredProducts = queryStr 
-        ? products.filter(p => {
-            const nameMatch = String(p.name || '').toLowerCase().includes(queryStr);
-            const descMatch = String(p.desc || '').toLowerCase().includes(queryStr);
-            return nameMatch || descMatch;
-        })
-        : products;
+    const filteredProducts = products.filter(p => {
+        const matchesQuery = !queryStr ||
+            String(p.name || '').toLowerCase().includes(queryStr) ||
+            String(p.desc || '').toLowerCase().includes(queryStr);
+        return matchesQuery && matchesStoreFilter(p, currentStoreFilter);
+    });
 
     list.innerHTML = '';
 
     if (filteredProducts.length === 0) {
-        if (queryStr) {
-            list.innerHTML = `
-                <div class="glass-panel" style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; border-radius: 14px;">
-                    <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Products Found</p>
-                    <p style="color: var(--text-muted); font-size: 0.85rem;">No results matching "${escapeHtml(queryStr)}". Try another keyword.</p>
-                </div>
-            `;
-        } else {
-            list.innerHTML = `
-                <div class="glass-panel" style="grid-column: 1 / -1; padding: 40px 20px; text-align: center; border-radius: 14px;">
-                    <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Products Available Yet</p>
-                    <p style="color: var(--text-muted); font-size: 0.85rem;">Add products in the Admin Dashboard to start selling.</p>
-                </div>
-            `;
-        }
-        return;
-    }
-    
-    filteredProducts.forEach(prod => {
-        const displayPrice = Array.isArray(prod.tiers) && prod.tiers.length > 0 ? `Starts at ${prod.tiers[0].price}` : 'Check Pricing';
-        const newBadgeMarkup = isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
-
-        const div = document.createElement('div');
-        div.className = 'product-item glass-panel';
-        div.innerHTML = `
-            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="${escapeHtml(prod.name || 'Product')}" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
-            <div class="product-info">
-                <h3 class="product-title">${escapeHtml(prod.name || 'Unnamed product')}${newBadgeMarkup}</h3>
-                <p class="product-status">${escapeHtml(displayPrice)}</p>
+        list.innerHTML = `
+            <div class="glass-panel" style="grid-column: 1 / -1; padding: 36px 20px; text-align: center; border-radius: 18px;">
+                <p style="color: var(--title-accent); font-weight: 700; font-size: 0.96rem;">Empty</p>
+                <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 4px;">${queryStr ? 'No match found' : 'No items'}</p>
             </div>
         `;
-        div.addEventListener('click', () => openProductModal(prod));
-        list.appendChild(div);
+        return;
+    }
+
+    filteredProducts.forEach(prod => {
+        const startPrice = Array.isArray(prod.tiers) && prod.tiers.length > 0 ? prod.tiers[0].price : 'View';
+        const badge = getCardBadge(prod);
+
+        const card = document.createElement('div');
+        card.className = 'home-prod-card';
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.innerHTML = `
+            <span class="hpc-badge ${badge.cls}">${badge.label}</span>
+            <div class="hpc-thumb-wrap">
+                <img src="${escapeHtml(prod.img || 'images/Logo.png')}" class="hpc-thumb" alt="${escapeHtml(prod.name || 'Item')}" onerror="this.src='https://placehold.co/120x120/0d1428/00f3ff?text=AZ'">
+            </div>
+            <h3 class="hpc-title">${escapeHtml(prod.name || 'Item')}</h3>
+            <div class="hpc-footer">
+                <span class="hpc-price">${escapeHtml(startPrice)}</span>
+                <span class="hpc-arrow" aria-hidden="true">→</span>
+            </div>
+        `;
+        card.addEventListener('click', () => openProductModal(prod));
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openProductModal(prod);
+            }
+        });
+        list.appendChild(card);
     });
 }
 
@@ -1993,60 +2027,70 @@ function escapeHtml(str) {
 function openProductModal(prod) {
     const modal = document.getElementById('productModal');
     if (!modal) return;
-    
+
     document.getElementById('modalImg').src = prod.img || 'images/Logo.png';
-    document.getElementById('modalTitle').innerHTML = `${escapeHtml(prod.name || 'Unnamed product')}${isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : ''}`;
-    document.getElementById('modalDesc').textContent = prod.desc;
+    document.getElementById('modalTitle').textContent = prod.name || 'Item';
+    const descEl = document.getElementById('modalDesc');
+    if (descEl) descEl.textContent = (prod.desc || '').trim() || 'Instant digital key delivery.';
 
     const tiersContainer = document.getElementById('modalTiersContainer');
+    const selectedPriceEl = document.getElementById('modalSelectedPrice');
+    const selectedDurEl = document.getElementById('modalSelectedDur');
     tiersContainer.innerHTML = '';
-    
+
     let selectedTier = null;
-    const tiersList = prod.tiers || [];
+    const tiersList = Array.isArray(prod.tiers) ? prod.tiers : [];
+
+    const syncSelectedSummary = (tier) => {
+        selectedTier = tier;
+        if (selectedPriceEl) selectedPriceEl.textContent = tier ? (tier.price || '---') : '---';
+        if (selectedDurEl) selectedDurEl.textContent = tier ? (tier.duration || '---') : '---';
+    };
 
     if (tiersList.length === 0) {
-        tiersContainer.innerHTML = `<p style="color: var(--accent-red); font-size: 0.85rem; padding: 10px 0;">No pricing tiers available for this product.</p>`;
+        tiersContainer.innerHTML = '<p style="grid-column: 1 / -1; color: var(--accent-red); font-size: 0.84rem; padding: 10px 0;">No plans</p>';
+        syncSelectedSummary(null);
     } else {
         tiersList.forEach((tier, index) => {
-            const label = document.createElement('label');
-            label.className = `tier-label ${index === 0 ? 'selected' : ''}`;
-            if (index === 0) selectedTier = tier;
+            const chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'plan-chip' + (index === 0 ? ' selected' : '');
+            if (index === 0) syncSelectedSummary(tier);
 
-            label.innerHTML = `
-                <input type="radio" name="modal_tier" value="${index}" ${index === 0 ? 'checked' : ''}>
-                <span class="tier-dur-text">${escapeHtml(tier.duration)}</span>
-                <span class="tier-pri-text">${escapeHtml(tier.price)}</span>
+            chip.innerHTML = `
+                <span class="plan-chip-dur">${escapeHtml(tier.duration || 'Plan')}</span>
+                <span class="plan-chip-pri">${escapeHtml(tier.price || '')}</span>
             `;
-            
-            label.addEventListener('click', () => {
-                document.querySelectorAll('.tier-label').forEach(l => l.classList.remove('selected'));
-                label.classList.add('selected');
-                selectedTier = tier;
+
+            chip.addEventListener('click', () => {
+                tiersContainer.querySelectorAll('.plan-chip').forEach((c) => c.classList.remove('selected'));
+                chip.classList.add('selected');
+                syncSelectedSummary(tier);
             });
 
-            tiersContainer.appendChild(label);
+            tiersContainer.appendChild(chip);
         });
     }
 
     document.getElementById('btnBuyWhatsApp').onclick = () => {
-        if (!selectedTier) return showCustomAlert('Please select a pricing tier!');
+        if (!selectedTier) return showCustomAlert('Select a plan');
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
-        
-        const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Listed Price: *${tierPrice}*.`;
+
+        const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Price: *${tierPrice}*.`;
         const encodedMessage = encodeURIComponent(messageText);
         const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
         window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMessage}`, '_blank');
     };
 
     document.getElementById('btnBuyTelegram').onclick = () => {
-        if (!selectedTier) return showCustomAlert('Please select a pricing tier!');
+        if (!selectedTier) return showCustomAlert('Select a plan');
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
-        
-        const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Listed Price: *${tierPrice}*.`;
+
+        const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Price: *${tierPrice}*.`;
         const encodedMessage = encodeURIComponent(messageText);
         const extractedUsername = extractTelegramUsername(storeSettings.telegram);
         window.open(`https://t.me/${extractedUsername}?text=${encodedMessage}`, '_blank');
@@ -2055,13 +2099,17 @@ function openProductModal(prod) {
     const btnDownloadUpdate = document.getElementById('btnDownloadUpdate');
     if (btnDownloadUpdate) {
         if (prod.updateLink && prod.updateLink.trim() !== '') {
-            btnDownloadUpdate.style.display = 'flex';
+            btnDownloadUpdate.style.display = 'inline-flex';
             btnDownloadUpdate.onclick = () => window.open(prod.updateLink, '_blank');
         } else {
             btnDownloadUpdate.style.display = 'none';
         }
     }
 
+    const bodyScroll = modal.querySelector('.fsp-body');
+    if (bodyScroll) bodyScroll.scrollTop = 0;
+
+    document.body.classList.add('modal-open-lock');
     modal.classList.remove('hidden');
 
     if (window.location.hash !== '#modal_open') {
