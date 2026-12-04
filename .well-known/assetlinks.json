@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.azcarromstore.app",
+      "sha256_cert_fingerprints": ["D9:B4:AB:0A:28:CF:11:9C:DC:F7:3A:DD:D1:0A:5B:89:60:3C:7C:9E:BD:76:13:56:E4:9B:66:60:61:51:81:04"]
+    }
+  }
+]
