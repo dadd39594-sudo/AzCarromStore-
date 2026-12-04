@@ -6927,3 +6927,50 @@ body {
     gap: 14px;
 }
 /* AZ_TASKS_V13_5_END */
+
+/* AZ_SWIPE_ANIM_V13_6_START */
+#azSpaHost {
+    position: relative;
+    width: 100%;
+    overflow-x: hidden;
+    min-height: calc(100dvh - 140px);
+}
+.az-spa-view {
+    width: 100%;
+    will-change: transform, opacity;
+}
+.az-spa-view.az-spa-leaving {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 1;
+    pointer-events: none;
+}
+.az-spa-view.az-spa-entering {
+    position: relative;
+    z-index: 2;
+}
+
+@keyframes azSlideOutLeft {
+    0%   { opacity: 1; transform: translate3d(0, 0, 0); }
+    100% { opacity: 0; transform: translate3d(-28%, 0, 0); }
+}
+@keyframes azSlideInRight {
+    0%   { opacity: 0; transform: translate3d(28%, 0, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes azSlideOutRight {
+    0%   { opacity: 1; transform: translate3d(0, 0, 0); }
+    100% { opacity: 0; transform: translate3d(28%, 0, 0); }
+}
+@keyframes azSlideInLeft {
+    0%   { opacity: 0; transform: translate3d(-28%, 0, 0); }
+    100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.az-slide-out-left  { animation: azSlideOutLeft  0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.az-slide-in-right  { animation: azSlideInRight  0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.az-slide-out-right { animation: azSlideOutRight 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.az-slide-in-left   { animation: azSlideInLeft   0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+/* AZ_SWIPE_ANIM_V13_6_END */

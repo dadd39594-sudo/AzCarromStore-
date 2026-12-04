@@ -1653,12 +1653,14 @@ function loadDataFromFirestore() {
 }
 
 // =========================================================================
-// 0.000s INSTANT SPA TAB ENGINE (ZERO PAGE RELOAD, ZERO LOADING BAR)
+// 0.000s INSTANT SPA TAB ENGINE (SWIPEABLE + SLIDE/FADE ANIMATION + ZERO CACHE)
 // =========================================================================
+const AZ_APP_VERSION = '13.6';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
 const __azPrefetchPromises = new Map();
+let __azSpaAnimSeq = 0;
 
 const __azRouteMeta = {
     'index.html':    { title: 'AZ Carrom Store', header: 'AZ Carrom Store', tick: true,  socials: true  },
@@ -1699,7 +1701,6 @@ function getSpaHost() {
     view.appendChild(currentMain);
     host.appendChild(view);
 
-    // Ensure floating socials container exists even if user started directly on admin.html
     if (!document.getElementById('floatingSocialsContainer')) {
         const socDiv = document.createElement('div');
         socDiv.id = 'floatingSocialsContainer';
@@ -1782,7 +1783,10 @@ async function ensureRouteMounted(route) {
 
     const p = (async () => {
         try {
-            const res = await fetch('/' + route, { cache: 'default' });
+            // Always fetch fresh HTML with no-store so updates never lag behind
+            const res = await fetch('/' + route + '?_v=' + encodeURIComponent(AZ_APP_VERSION) + '&_t=' + Date.now(), {
+                cache: 'no-store'
+            });
             if (!res.ok) return false;
             const htmlText = await res.text();
             const docParsed = new DOMParser().parseFromString(htmlText, 'text/html');
@@ -1795,7 +1799,6 @@ async function ensureRouteMounted(route) {
             view.appendChild(document.adoptNode(newMain));
             host.appendChild(view);
 
-            // Adopt static route modals onto document.body so they work above any view
             const modalIds = ['productModal', 'leaderboardModal', 'refShareSheet', 'loginGateModal', 'adWatchModal', 'rewardClaimModal', 'taskDetailModal'];
             modalIds.forEach((mid) => {
                 if (document.getElementById(mid)) return;
@@ -1853,9 +1856,26 @@ function syncHeaderAndNavForRoute(route) {
     });
 }
 
+function clearSpaAnimClasses(el) {
+    if (!el) return;
+    el.classList.remove(
+        'az-spa-leaving',
+        'az-spa-entering',
+        'az-slide-out-left',
+        'az-slide-out-right',
+        'az-slide-in-right',
+        'az-slide-in-left'
+    );
+}
+
 async function switchSpaRoute(route, pushHistory = true) {
     if (!__azSpaRoutes.includes(route)) {
         window.location.href = route;
+        return;
+    }
+
+    if (route === __azCurrentSpaRoute) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
     }
 
@@ -1865,14 +1885,37 @@ async function switchSpaRoute(route, pushHistory = true) {
         return;
     }
 
-    // Close open dropdowns
     const notifDd = document.getElementById('notifDropdown');
     if (notifDd) notifDd.classList.add('hidden');
 
+    const prevRoute = __azCurrentSpaRoute;
+    const prevIdx = __azSpaRoutes.indexOf(prevRoute);
+    const nextIdx = __azSpaRoutes.indexOf(route);
+    const movingForward = (nextIdx >= prevIdx);
+
     __azCurrentSpaRoute = route;
-    document.querySelectorAll('#azSpaHost .az-spa-view').forEach((v) => {
-        v.classList.toggle('hidden', v.dataset.route !== route);
+    const seq = ++__azSpaAnimSeq;
+
+    const views = Array.from(document.querySelectorAll('#azSpaHost .az-spa-view'));
+    const outView = views.find((v) => v.dataset.route === prevRoute) || null;
+    const inView = views.find((v) => v.dataset.route === route) || null;
+
+    views.forEach((v) => {
+        clearSpaAnimClasses(v);
+        if (v !== outView && v !== inView) {
+            v.classList.add('hidden');
+        }
     });
+
+    if (inView) {
+        inView.classList.remove('hidden');
+        inView.classList.add('az-spa-entering', movingForward ? 'az-slide-in-right' : 'az-slide-in-left');
+    }
+
+    if (outView && outView !== inView) {
+        outView.classList.remove('hidden');
+        outView.classList.add('az-spa-leaving', movingForward ? 'az-slide-out-left' : 'az-slide-out-right');
+    }
 
     syncHeaderAndNavForRoute(route);
     window.scrollTo(0, 0);
@@ -1882,7 +1925,6 @@ async function switchSpaRoute(route, pushHistory = true) {
         try { history.pushState({ spaRoute: route }, '', newUrl); } catch (e) {}
     }
 
-    // Instant in-memory UI refresh (0ms network wait)
     if (route === 'index.html') renderProductsHome();
     else if (route === 'giveaway.html') { renderGiveawaysUser(); injectSocialBarIfAllowed(); }
     else if (route === 'earn.html') { renderEarnTasks(); renderEarnRewards(); renderLeaderboard(false); injectSocialBarIfAllowed(); }
@@ -1893,6 +1935,107 @@ async function switchSpaRoute(route, pushHistory = true) {
         if (isSuperAdmin()) renderAdminData();
     }
     updatePurchaseHistoryBadges();
+
+    setTimeout(() => {
+        if (__azSpaAnimSeq !== seq) return;
+        if (outView && outView !== inView) {
+            clearSpaAnimClasses(outView);
+            outView.classList.add('hidden');
+        }
+        if (inView) {
+            clearSpaAnimClasses(inView);
+        }
+    }, 520);
+}
+
+function isAnyBlockingModalOpen() {
+    const blockingIds = [
+        'productModal',
+        'leaderboardModal',
+        'adminDashboard',
+        'azPurchaseHistoryModal',
+        'taskDetailModal',
+        'refShareSheet',
+        'loginGateModal',
+        'adWatchModal',
+        'rewardClaimModal',
+        'azPlayerProfileOverlay',
+        'azProfileEditorOverlay',
+        'azAvatarLightbox',
+        'azCustomDialogOverlay',
+        'azUniversalLoginOverlay',
+        'azOfflineLockOverlay',
+        'buyCheckoutSheet'
+    ];
+    return blockingIds.some((id) => {
+        const el = document.getElementById(id);
+        return Boolean(el && !el.classList.contains('hidden'));
+    });
+}
+
+function initSpaTouchSwipe() {
+    let startX = 0;
+    let startY = 0;
+    let startTime = 0;
+    let tracking = false;
+    let lockedVertical = false;
+
+    document.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) {
+            tracking = false;
+            return;
+        }
+        if (isAnyBlockingModalOpen()) {
+            tracking = false;
+            return;
+        }
+        if (e.target && e.target.closest('input, textarea, select, .filter-chips-bar, .palette-slider-track, .prod-color-slider, .adm-swipe-track, .pe-avatar-grid-4, .pe-frame-grid-4, .notif-dropdown, .social-floating')) {
+            tracking = false;
+            return;
+        }
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+        startTime = Date.now();
+        tracking = true;
+        lockedVertical = false;
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+        if (!tracking || lockedVertical || !e.touches || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - startX;
+        const dy = e.touches[0].clientY - startY;
+        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+            lockedVertical = true;
+        }
+    }, { passive: true });
+
+    document.addEventListener('touchend', (e) => {
+        if (!tracking || lockedVertical) {
+            tracking = false;
+            return;
+        }
+        tracking = false;
+        if (!e.changedTouches || e.changedTouches.length === 0) return;
+        if (isAnyBlockingModalOpen()) return;
+
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        const elapsed = Date.now() - startTime;
+
+        if (elapsed > 750) return;
+        if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+
+        const currIdx = __azSpaRoutes.indexOf(__azCurrentSpaRoute);
+        if (currIdx === -1) return;
+
+        const targetIdx = dx < 0 ? (currIdx + 1) : (currIdx - 1);
+        if (targetIdx < 0 || targetIdx >= __azSpaRoutes.length) return;
+
+        if (navigator.vibrate) {
+            try { navigator.vibrate(10); } catch (err) {}
+        }
+        switchSpaRoute(__azSpaRoutes[targetIdx], true);
+    }, { passive: true });
 }
 
 function initInstantSpaRouter() {
@@ -1901,22 +2044,17 @@ function initInstantSpaRouter() {
     __azCurrentSpaRoute = detected;
     getSpaHost();
     initRouteOnce(__azCurrentSpaRoute);
+    initSpaTouchSwipe();
 
-    // Intercept bottom-nav & notification clicks for 0.000s instant switching
     document.addEventListener('click', (e) => {
         const link = e.target.closest('.bottom-nav a.nav-item, .notif-list a.notif-item');
         if (!link) return;
         const targetRoute = normalizeSpaRoute(link.getAttribute('href'));
         if (!targetRoute) return;
         e.preventDefault();
-        if (targetRoute === __azCurrentSpaRoute) {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-        }
         switchSpaRoute(targetRoute, true);
     });
 
-    // Silently prefetch all remaining tabs right after first paint
     const prefetchAll = () => {
         __azSpaRoutes.forEach((r) => {
             if (r !== __azCurrentSpaRoute) ensureRouteMounted(r);
@@ -1929,13 +2067,59 @@ function initInstantSpaRouter() {
     }
 }
 
+let __azCheckingUpdate = false;
+
+async function checkLiveAppUpdate() {
+    if (__azCheckingUpdate || !navigator.onLine) return;
+    __azCheckingUpdate = true;
+    try {
+        const res = await fetch('/version.json?_t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        const liveVer = data && data.v ? String(data.v).trim() : '';
+        if (liveVer && liveVer !== AZ_APP_VERSION) {
+            if (sessionStorage.getItem('az_reloaded_ver') === liveVer) return;
+            sessionStorage.setItem('az_reloaded_ver', liveVer);
+            if ('caches' in window) {
+                const keys = await caches.keys().catch(() => []);
+                await Promise.all(keys.map((k) => caches.delete(k))).catch(() => {});
+            }
+            window.location.reload();
+        }
+    } catch (e) {
+    } finally {
+        __azCheckingUpdate = false;
+    }
+}
+
 function registerAppServiceWorker() {
-    if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('/sw.js').then((reg) => {
+    // Immediately wipe any leftover Cache Storage from older versions
+    if ('caches' in window) {
+        caches.keys()
+            .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+            .catch(() => {});
+    }
+
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js?v=' + encodeURIComponent(AZ_APP_VERSION), {
+            updateViaCache: 'none'
+        }).then((reg) => {
+            reg.update().catch(() => {});
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) {
+                    reg.update().catch(() => {});
+                    checkLiveAppUpdate();
+                }
+            });
+        }).catch(() => {});
+    } else {
         document.addEventListener('visibilitychange', () => {
-            if (!document.hidden) reg.update().catch(() => {});
+            if (!document.hidden) checkLiveAppUpdate();
         });
-    }).catch(() => {});
+    }
+
+    window.addEventListener('focus', () => checkLiveAppUpdate());
+    setTimeout(() => checkLiveAppUpdate(), 1200);
 }
 
 // =========================================================================
