@@ -1050,6 +1050,7 @@ function updateAllUserUI() {
     if (document.getElementById('earnRewardsList') && isRewardsLoaded) {
         renderEarnRewards();
     }
+    updatePurchaseHistoryBadges();
     if (isLiveUsersLoaded) renderLeaderboard(true);
 }
 
@@ -3062,6 +3063,54 @@ function getLocalSavedOrders() {
     return Array.isArray(arr) ? arr : [];
 }
 
+function getHiddenOrderIdsSet() {
+    const localHidden = loadCache('az_hidden_orders');
+    const profHidden = (currentUserProfile && Array.isArray(currentUserProfile.hiddenOrderIds))
+        ? currentUserProfile.hiddenOrderIds
+        : [];
+    const set = new Set();
+    if (Array.isArray(localHidden)) {
+        localHidden.forEach(id => { if (id) set.add(String(id)); });
+    }
+    profHidden.forEach(id => { if (id) set.add(String(id)); });
+    return set;
+}
+
+async function deletePurchaseHistoryItem(orderId, docId) {
+    const idsToHide = [orderId, docId].map(v => String(v || '').trim()).filter(Boolean);
+    if (idsToHide.length === 0) return;
+
+    // 1. Remove from local cached orders
+    try {
+        const remainingLocal = getLocalSavedOrders().filter((o) => {
+            const oKey = String((o && o.orderId) || '').trim();
+            const oDoc = String((o && o.id) || '').trim();
+            return !idsToHide.includes(oKey) && !idsToHide.includes(oDoc);
+        });
+        saveCache('az_local_orders', remainingLocal);
+    } catch (e) {}
+
+    // 2. Persist hidden IDs locally so deleted cards never reappear on refresh
+    const hiddenSet = getHiddenOrderIdsSet();
+    idsToHide.forEach(id => hiddenSet.add(id));
+    const hiddenArr = Array.from(hiddenSet).slice(-150);
+    saveCache('az_hidden_orders', hiddenArr);
+
+    // 3. Sync hidden list to current user's profile doc in Firestore (cross-device)
+    if (auth.currentUser) {
+        if (currentUserProfile) {
+            currentUserProfile = { ...currentUserProfile, hiddenOrderIds: hiddenArr };
+            saveCache('az_cache_user_profile', currentUserProfile);
+        }
+        updateDoc(doc(db, "users", auth.currentUser.uid), {
+            hiddenOrderIds: hiddenArr
+        }).catch(() => {});
+    }
+
+    updatePurchaseHistoryBadges();
+    renderPurchaseHistoryModal();
+}
+
 function saveLocalOrderRecord(orderObj) {
     try {
         const list = getLocalSavedOrders();
@@ -3073,6 +3122,7 @@ function saveLocalOrderRecord(orderObj) {
 }
 
 function getCombinedUserPurchaseHistory() {
+    const hiddenSet = getHiddenOrderIdsSet();
     const map = new Map();
     getLocalSavedOrders().forEach((o) => {
         if (o && o.orderId) map.set(o.orderId, o);
@@ -3082,7 +3132,13 @@ function getCombinedUserPurchaseHistory() {
         const key = o.orderId || o.id;
         if (key) map.set(key, o);
     });
-    return Array.from(map.values()).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    return Array.from(map.values())
+        .filter((o) => {
+            const oid = String((o && o.orderId) || '').trim();
+            const did = String((o && o.id) || '').trim();
+            return (!oid || !hiddenSet.has(oid)) && (!did || !hiddenSet.has(did));
+        })
+        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
 }
 
 function formatOrderDateTime(ts) {
@@ -3215,6 +3271,7 @@ function renderPurchaseHistoryModal() {
         const stLabel = st === 'approved' ? 'Completed ✓' : st === 'rejected' ? 'Rejected ✕' : 'Pending ⏳';
         const methodLabel = ord.method === 'auto_api' ? 'Auto Payment' : 'Manual UPI';
         const ordId = ord.orderId || (ord.id ? ord.id.slice(0, 8) : 'AZ');
+        const rawDocId = ord.id || '';
 
         const keySection = (st === 'approved' && ord.deliveredKey)
             ? '<div class="ph-key-box">' +
@@ -3238,7 +3295,10 @@ function renderPurchaseHistoryModal() {
                     '<div class="ph-prod-name">' + escapeHtml(ord.productName || 'Digital Order') + '</div>' +
                     '<div class="ph-prod-plan">' + escapeHtml(ord.plan || 'Standard') + ' • ' + escapeHtml(formatOrderDateTime(ord.createdAt)) + '</div>' +
                 '</div>' +
-                '<span class="ph-status-badge ' + st + '">' + stLabel + '</span>' +
+                '<div class="ph-card-top-right">' +
+                    '<span class="ph-status-badge ' + st + '">' + stLabel + '</span>' +
+                    '<button type="button" class="ph-del-card-btn" data-ord-id="' + escapeHtml(ord.orderId || '') + '" data-doc-id="' + escapeHtml(rawDocId) + '" aria-label="Delete order" title="Delete">✕</button>' +
+                '</div>' +
             '</div>' +
             '<div class="ph-meta-grid">' +
                 '<div class="ph-meta-item"><span>Order ID</span><strong>#' + escapeHtml(ordId) + '</strong></div>' +
@@ -3250,6 +3310,21 @@ function renderPurchaseHistoryModal() {
             supportSection;
 
         listEl.appendChild(card);
+    });
+
+    listEl.querySelectorAll('.ph-del-card-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+            const ok = await showCustomConfirm({
+                icon: '🗑️',
+                title: 'Delete Order Card',
+                message: 'Remove this order from your Purchase History?',
+                confirmText: 'Delete',
+                cancelText: 'Cancel',
+                danger: true
+            });
+            if (!ok) return;
+            await deletePurchaseHistoryItem(btn.dataset.ordId || '', btn.dataset.docId || '');
+        });
     });
 
     listEl.querySelectorAll('.ph-copy-key-btn').forEach((btn) => {

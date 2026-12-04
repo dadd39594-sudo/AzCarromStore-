@@ -6585,3 +6585,39 @@ select.adm-input option {
     line-height: 1.5;
 }
 /* AZ_STOCK_HISTORY_V13_2_END */
+
+/* AZ_HISTORY_DELETE_V13_2_1_START */
+.ph-card-top-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+}
+.ph-del-card-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(239, 68, 68, 0.16);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.45);
+    box-shadow: var(--neu-shadow-out-sm);
+    font-size: 0.78rem;
+    font-weight: 800;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+}
+.ph-del-card-btn:hover {
+    background: #ef4444;
+    color: #ffffff;
+}
+.ph-del-card-btn:active {
+    transform: scale(0.92);
+    box-shadow: var(--neu-shadow-in);
+}
+/* AZ_HISTORY_DELETE_V13_2_1_END */
