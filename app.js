@@ -435,111 +435,170 @@ const AZ_DEFAULT_AVATAR_URI = makeSvgUri(
     '</svg>'
 );
 
-const AZ_CARTOON_AVATARS = [
+const AZ_CUSTOM_AVATARS = [
     {
-        id: 'striker',
-        label: 'Striker',
-        src: makeSvgUri(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
-            '<defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#06283d"/><stop offset="100%" stop-color="#00b4d8"/></linearGradient></defs>' +
-            '<rect width="120" height="120" fill="url(#bg1)"/>' +
-            '<circle cx="60" cy="64" r="34" fill="#ffe0bd"/>' +
-            '<path d="M26 56c0-22 15-36 34-36s34 14 34 36c-8-10-20-14-34-14s-26 4-34 14z" fill="#0f172a"/>' +
-            '<rect x="33" y="54" width="54" height="16" rx="8" fill="#00f3ff" stroke="#0f172a" stroke-width="3"/>' +
-            '<circle cx="48" cy="62" r="3.5" fill="#0f172a"/><circle cx="72" cy="62" r="3.5" fill="#0f172a"/>' +
-            '<path d="M48 80q12 9 24 0" fill="none" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>' +
-            '</svg>'
-        )
+        "id": "av1",
+        "label": "Avatar 1",
+        "src": "images/avatars/av1.webp"
     },
     {
-        id: 'ninja',
-        label: 'Ninja',
-        src: makeSvgUri(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
-            '<defs><linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#111827"/><stop offset="100%" stop-color="#312e81"/></linearGradient></defs>' +
-            '<rect width="120" height="120" fill="url(#bg2)"/>' +
-            '<circle cx="60" cy="62" r="36" fill="#0b1020"/>' +
-            '<rect x="28" y="47" width="64" height="22" rx="11" fill="#ffe0bd"/>' +
-            '<rect x="22" y="34" width="76" height="11" rx="5" fill="#ef4444"/>' +
-            '<polygon points="94,39 112,31 107,46" fill="#ef4444"/>' +
-            '<ellipse cx="47" cy="58" rx="6" ry="4" fill="#00f3ff"/><ellipse cx="73" cy="58" rx="6" ry="4" fill="#00f3ff"/>' +
-            '<circle cx="47" cy="58" r="2" fill="#0b1020"/><circle cx="73" cy="58" r="2" fill="#0b1020"/>' +
-            '</svg>'
-        )
+        "id": "av2",
+        "label": "Avatar 2",
+        "src": "images/avatars/av2.webp"
     },
     {
-        id: 'king',
-        label: 'King',
-        src: makeSvgUri(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
-            '<defs><linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#451a03"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>' +
-            '<rect width="120" height="120" fill="url(#bg3)"/>' +
-            '<circle cx="60" cy="68" r="32" fill="#fed7aa"/>' +
-            '<polygon points="30,44 38,18 52,32 60,14 68,32 82,18 90,44" fill="#fbbf24" stroke="#78350f" stroke-width="3" stroke-linejoin="round"/>' +
-            '<rect x="36" y="57" width="20" height="12" rx="4" fill="#0f172a"/><rect x="64" y="57" width="20" height="12" rx="4" fill="#0f172a"/>' +
-            '<line x1="56" y1="62" x2="64" y2="62" stroke="#0f172a" stroke-width="3"/>' +
-            '<path d="M46 82q14 10 28 0" fill="none" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>' +
-            '</svg>'
-        )
+        "id": "av3",
+        "label": "Avatar 3",
+        "src": "images/avatars/av3.webp"
     },
     {
-        id: 'bot',
-        label: 'Bot',
-        src: makeSvgUri(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
-            '<defs><linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#052e16"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>' +
-            '<rect width="120" height="120" fill="url(#bg4)"/>' +
-            '<line x1="60" y1="16" x2="60" y2="32" stroke="#6ee7b7" stroke-width="4"/>' +
-            '<circle cx="60" cy="14" r="6" fill="#00f3ff"/>' +
-            '<rect x="26" y="32" width="68" height="62" rx="18" fill="#1e293b" stroke="#6ee7b7" stroke-width="3"/>' +
-            '<rect x="36" y="48" width="48" height="20" rx="10" fill="#0b1020"/>' +
-            '<circle cx="49" cy="58" r="6" fill="#34d399"/><circle cx="71" cy="58" r="6" fill="#34d399"/>' +
-            '<rect x="46" y="76" width="28" height="6" rx="3" fill="#6ee7b7"/>' +
-            '</svg>'
-        )
+        "id": "av4",
+        "label": "Avatar 4",
+        "src": "images/avatars/av4.webp"
     },
     {
-        id: 'fox',
-        label: 'Fox',
-        src: makeSvgUri(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
-            '<defs><linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b0764"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs>' +
-            '<rect width="120" height="120" fill="url(#bg5)"/>' +
-            '<polygon points="24,24 50,42 28,62" fill="#f97316"/><polygon points="96,24 70,42 92,62" fill="#f97316"/>' +
-            '<polygon points="30,31 44,43 32,54" fill="#fed7aa"/><polygon points="90,31 76,43 88,54" fill="#fed7aa"/>' +
-            '<polygon points="24,56 60,34 96,56 84,92 60,102 36,92" fill="#f97316"/>' +
-            '<polygon points="36,74 60,102 84,74 60,82" fill="#fff7ed"/>' +
-            '<circle cx="46" cy="64" r="5" fill="#0f172a"/><circle cx="74" cy="64" r="5" fill="#0f172a"/>' +
-            '<circle cx="47" cy="62" r="1.8" fill="#ffffff"/><circle cx="75" cy="62" r="1.8" fill="#ffffff"/>' +
-            '<polygon points="55,80 65,80 60,87" fill="#0f172a"/>' +
-            '</svg>'
-        )
+        "id": "av5",
+        "label": "Avatar 5",
+        "src": "images/avatars/av5.webp"
     },
     {
-        id: 'gamer',
-        label: 'Gamer',
-        src: makeSvgUri(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
-            '<defs><linearGradient id="bg6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs>' +
-            '<rect width="120" height="120" fill="url(#bg6)"/>' +
-            '<path d="M24 62a36 36 0 0 1 72 0" fill="none" stroke="#00f3ff" stroke-width="8" stroke-linecap="round"/>' +
-            '<rect x="18" y="54" width="12" height="24" rx="6" fill="#00f3ff"/><rect x="90" y="54" width="12" height="24" rx="6" fill="#00f3ff"/>' +
-            '<circle cx="60" cy="66" r="30" fill="#fde68a"/>' +
-            '<path d="M32 54c8-16 48-16 56 0-12-6-44-6-56 0z" fill="#1e293b"/>' +
-            '<circle cx="49" cy="65" r="4" fill="#0f172a"/><circle cx="71" cy="65" r="4" fill="#0f172a"/>' +
-            '<path d="M49 78q11 8 22 0" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>' +
-            '</svg>'
-        )
+        "id": "av6",
+        "label": "Avatar 6",
+        "src": "images/avatars/av6.webp"
+    },
+    {
+        "id": "av7",
+        "label": "Avatar 7",
+        "src": "images/avatars/av7.webp"
+    },
+    {
+        "id": "av8",
+        "label": "Avatar 8",
+        "src": "images/avatars/av8.webp"
+    },
+    {
+        "id": "av9",
+        "label": "Avatar 9",
+        "src": "images/avatars/av9.webp"
+    },
+    {
+        "id": "av10",
+        "label": "Avatar 10",
+        "src": "images/avatars/av10.webp"
+    },
+    {
+        "id": "av11",
+        "label": "Avatar 11",
+        "src": "images/avatars/av11.webp"
     }
 ];
 
-const AZ_AVATAR_FRAMES = [
-    { id: 'default', label: 'Default', preview: 'linear-gradient(135deg, #38bdf8, #0284c7)' },
-    { id: 'neon',    label: 'Neon',    preview: 'linear-gradient(135deg, #00f3ff, #38bdf8)' },
-    { id: 'gold',    label: 'Gold',    preview: 'linear-gradient(135deg, #fde047, #d97706)' },
-    { id: 'crimson', label: 'Crimson', preview: 'linear-gradient(135deg, #ff3b6b, #be123c)' },
-    { id: 'emerald', label: 'Emerald', preview: 'linear-gradient(135deg, #34d399, #059669)' },
-    { id: 'royal',   label: 'Royal',   preview: 'linear-gradient(135deg, #c084fc, #7c3aed)' }
+const AZ_CUSTOM_FRAMES = [
+    {
+        "id": "fr1",
+        "label": "Frame 1",
+        "src": "images/frames/fr1.webp"
+    },
+    {
+        "id": "fr2",
+        "label": "Frame 2",
+        "src": "images/frames/fr2.webp"
+    },
+    {
+        "id": "fr3",
+        "label": "Frame 3",
+        "src": "images/frames/fr3.webp"
+    },
+    {
+        "id": "fr4",
+        "label": "Frame 4",
+        "src": "images/frames/fr4.webp"
+    },
+    {
+        "id": "fr5",
+        "label": "Frame 5",
+        "src": "images/frames/fr5.webp"
+    },
+    {
+        "id": "fr6",
+        "label": "Frame 6",
+        "src": "images/frames/fr6.webp"
+    },
+    {
+        "id": "fr7",
+        "label": "Frame 7",
+        "src": "images/frames/fr7.webp"
+    },
+    {
+        "id": "fr8",
+        "label": "Frame 8",
+        "src": "images/frames/fr8.webp"
+    },
+    {
+        "id": "fr9",
+        "label": "Frame 9",
+        "src": "images/frames/fr9.webp"
+    },
+    {
+        "id": "fr10",
+        "label": "Frame 10",
+        "src": "images/frames/fr10.webp"
+    },
+    {
+        "id": "fr11",
+        "label": "Frame 11",
+        "src": "images/frames/fr11.webp"
+    },
+    {
+        "id": "fr12",
+        "label": "Frame 12",
+        "src": "images/frames/fr12.webp"
+    },
+    {
+        "id": "fr13",
+        "label": "Frame 13",
+        "src": "images/frames/fr13.webp"
+    },
+    {
+        "id": "fr14",
+        "label": "Frame 14",
+        "src": "images/frames/fr14.webp"
+    },
+    {
+        "id": "fr15",
+        "label": "Frame 15",
+        "src": "images/frames/fr15.webp"
+    },
+    {
+        "id": "fr16",
+        "label": "Frame 16",
+        "src": "images/frames/fr16.webp"
+    },
+    {
+        "id": "fr17",
+        "label": "Frame 17",
+        "src": "images/frames/fr17.webp"
+    },
+    {
+        "id": "fr18",
+        "label": "Frame 18",
+        "src": "images/frames/fr18.webp"
+    },
+    {
+        "id": "fr19",
+        "label": "Frame 19",
+        "src": "images/frames/fr19.webp"
+    },
+    {
+        "id": "fr20",
+        "label": "Frame 20",
+        "src": "images/frames/fr20.webp"
+    },
+    {
+        "id": "fr21",
+        "label": "Frame 21",
+        "src": "images/frames/fr21.webp"
+    }
 ];
 
 function resolveUserAvatar(userObj) {
@@ -547,21 +606,46 @@ function resolveUserAvatar(userObj) {
     const aid = String(userObj.avatarId || '').trim();
     if (aid === 'default') return AZ_DEFAULT_AVATAR_URI;
     if (aid) {
-        const match = AZ_CARTOON_AVATARS.find(a => a.id === aid);
+        const match = AZ_CUSTOM_AVATARS.find(a => a.id === aid);
         if (match) return match.src;
     }
     return userObj.photoURL || AZ_DEFAULT_AVATAR_URI;
 }
 
-function getUserFrameClass(userObj, fallbackRank = 0) {
-    const fid = userObj && userObj.frameId ? String(userObj.frameId) : '';
-    if (fid && AZ_AVATAR_FRAMES.some(f => f.id === fid)) {
-        return 'az-frame-' + fid;
-    }
-    if (fallbackRank === 1) return 'az-frame-gold';
-    if (fallbackRank === 2) return 'az-frame-neon';
-    if (fallbackRank === 3) return 'az-frame-crimson';
-    return 'az-frame-default';
+function resolveUserFrameSrc(userObj) {
+    if (!userObj) return '';
+    const fid = String(userObj.frameId || '').trim();
+    if (!fid || fid === 'default' || fid === 'none') return '';
+    const match = AZ_CUSTOM_FRAMES.find(f => f.id === fid);
+    return match ? match.src : '';
+}
+
+function buildAvatarBoxHtml(avatarSrc, frameSrc, sizeClass = 'az-av-row') {
+    const hasFrame = Boolean(frameSrc);
+    return (
+        '<span class="az-av-box ' + sizeClass + (hasFrame ? ' has-frame' : '') + '">' +
+            '<img src="' + escapeHtml(avatarSrc || AZ_DEFAULT_AVATAR_URI) + '" class="az-av-photo" alt="" onerror="this.src=\'images/Logo.png\'">' +
+            (hasFrame ? '<img src="' + escapeHtml(frameSrc) + '" class="az-av-frame-img" alt="">' : '') +
+        '</span>'
+    );
+}
+
+function syncHeaderInstantCache(userObj, isLoggedIn) {
+    try {
+        if (!isLoggedIn || !userObj) {
+            localStorage.setItem('az_hdr_cache', JSON.stringify({
+                src: AZ_DEFAULT_AVATAR_URI,
+                frameSrc: '',
+                loggedIn: false
+            }));
+            return;
+        }
+        localStorage.setItem('az_hdr_cache', JSON.stringify({
+            src: resolveUserAvatar(userObj),
+            frameSrc: resolveUserFrameSrc(userObj),
+            loggedIn: true
+        }));
+    } catch (e) {}
 }
 
 function getMyLiveRank() {
@@ -596,7 +680,7 @@ function openUniversalLoginModal() {
             '<button type="button" id="azUniLoginClose" class="az-rankup-close-red" aria-label="Close">✕</button>' +
             '<div style="font-size:2.3rem; margin-bottom:8px;">🎮</div>' +
             '<h3 class="pprof-name" style="font-size:1.15rem; margin-bottom:6px;">Sign In</h3>' +
-            '<p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.5;">Sign in with Google to customize your profile, avatar, frame &amp; claim +10 Bonus Points.</p>' +
+            '<p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.5;">Sign in with Google to customize your avatar, Carrom frame &amp; claim +10 Bonus Points.</p>' +
             '<button type="button" id="azUniGoogleBtn" class="cyber-btn" style="background:#ffffff; color:#0f172a; font-weight:700;">' +
                 '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>' +
                 'Sign in with Google' +
@@ -633,39 +717,51 @@ function openProfileEditorModal() {
 
     let draftName = String(currentUserProfile.name || 'AZ Player');
     let draftAvatarId = String(currentUserProfile.avatarId || '');
-    let draftFrameId = String(currentUserProfile.frameId || 'default');
+    let draftFrameId = String(currentUserProfile.frameId || 'none');
+    if (!AZ_CUSTOM_FRAMES.some(f => f.id === draftFrameId)) draftFrameId = 'none';
     const googlePhoto = (auth.currentUser && auth.currentUser.photoURL) || currentUserProfile.photoURL || AZ_DEFAULT_AVATAR_URI;
 
     const getPreviewAvatarSrc = () => {
         if (draftAvatarId === 'default') return AZ_DEFAULT_AVATAR_URI;
         if (draftAvatarId) {
-            const found = AZ_CARTOON_AVATARS.find(a => a.id === draftAvatarId);
+            const found = AZ_CUSTOM_AVATARS.find(a => a.id === draftAvatarId);
             if (found) return found.src;
         }
         return googlePhoto;
     };
 
-    const avatarGridHtml = AZ_CARTOON_AVATARS.map(av =>
+    const getPreviewFrameSrc = () => {
+        if (!draftFrameId || draftFrameId === 'none' || draftFrameId === 'default') return '';
+        const found = AZ_CUSTOM_FRAMES.find(f => f.id === draftFrameId);
+        return found ? found.src : '';
+    };
+
+    const avatarGridHtml = AZ_CUSTOM_AVATARS.map(av =>
         '<button type="button" class="pe-avatar-item' + (draftAvatarId === av.id ? ' selected' : '') + '" data-avatar-id="' + av.id + '">' +
-            '<img src="' + av.src + '" alt="' + av.label + '">' +
-            '<span>' + av.label + '</span>' +
+            '<img src="' + av.src + '" alt="' + av.label + '" loading="lazy">' +
         '</button>'
     ).join('');
 
-    const frameRowHtml = AZ_AVATAR_FRAMES.map(fr =>
-        '<button type="button" class="pe-frame-item' + (draftFrameId === fr.id ? ' selected' : '') + '" data-frame-id="' + fr.id + '">' +
-            '<span class="pe-frame-dot" style="background:' + fr.preview + ';"></span>' +
-            '<span>' + fr.label + '</span>' +
-        '</button>'
-    ).join('');
+    const frameGridHtml =
+        '<button type="button" class="pe-frame-tile' + (draftFrameId === 'none' ? ' selected' : '') + '" data-frame-id="none">' +
+            '<span class="pe-no-frame-badge">None</span>' +
+        '</button>' +
+        AZ_CUSTOM_FRAMES.map(fr =>
+            '<button type="button" class="pe-frame-tile' + (draftFrameId === fr.id ? ' selected' : '') + '" data-frame-id="' + fr.id + '">' +
+                '<img src="' + fr.src + '" alt="' + fr.label + '" loading="lazy">' +
+            '</button>'
+        ).join('');
+
+    const initialFrameSrc = getPreviewFrameSrc();
 
     overlay.innerHTML =
         '<div class="az-pprof-card az-pe-card">' +
             '<button type="button" id="azPeCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
             '<h3 class="pe-heading">Edit Profile</h3>' +
             '<div class="pe-preview-box">' +
-                '<div id="pePreviewFrame" class="pe-preview-ring az-frame-' + escapeHtml(draftFrameId) + '">' +
-                    '<img id="pePreviewImg" src="' + getPreviewAvatarSrc() + '" alt="Preview">' +
+                '<div id="pePreviewBox" class="az-av-box az-av-editor' + (initialFrameSrc ? ' has-frame' : '') + '">' +
+                    '<img id="pePreviewImg" src="' + getPreviewAvatarSrc() + '" class="az-av-photo" alt="Preview">' +
+                    '<img id="pePreviewFrameImg" src="' + initialFrameSrc + '" class="az-av-frame-img' + (initialFrameSrc ? '' : ' hidden') + '" alt="">' +
                 '</div>' +
                 '<div id="pePreviewName" class="pe-preview-name">' + escapeHtml(draftName) + '</div>' +
                 '<div class="pe-preview-user">' + escapeHtml(currentUserProfile.username || '@player') + '</div>' +
@@ -676,17 +772,17 @@ function openProfileEditorModal() {
             '</div>' +
             '<div class="pe-field">' +
                 '<div class="pe-label-row">' +
-                    '<span class="pe-label">Avatar</span>' +
+                    '<span class="pe-label">Avatars (' + AZ_CUSTOM_AVATARS.length + ')</span>' +
                     '<div class="pe-reset-pills">' +
                         '<button type="button" id="peUseGoogleBtn" class="pe-mini-pill' + (draftAvatarId === '' ? ' selected' : '') + '">Google</button>' +
                         '<button type="button" id="peUseDefaultBtn" class="pe-mini-pill' + (draftAvatarId === 'default' ? ' selected' : '') + '">Default</button>' +
                     '</div>' +
                 '</div>' +
-                '<div class="pe-avatar-grid">' + avatarGridHtml + '</div>' +
+                '<div class="pe-avatar-grid-4">' + avatarGridHtml + '</div>' +
             '</div>' +
             '<div class="pe-field">' +
-                '<span class="pe-label">Avatar Frame</span>' +
-                '<div class="pe-frame-slider">' + frameRowHtml + '</div>' +
+                '<span class="pe-label">Frames (' + AZ_CUSTOM_FRAMES.length + ')</span>' +
+                '<div class="pe-frame-grid-4">' + frameGridHtml + '</div>' +
             '</div>' +
             '<div class="pe-footer-actions">' +
                 '<button type="button" id="azPeCancelBtn" class="cyber-btn fsp-sheet-cancel">Cancel</button>' +
@@ -694,8 +790,9 @@ function openProfileEditorModal() {
             '</div>' +
         '</div>';
 
+    const previewBox = document.getElementById('pePreviewBox');
     const previewImg = document.getElementById('pePreviewImg');
-    const previewFrame = document.getElementById('pePreviewFrame');
+    const previewFrameImg = document.getElementById('pePreviewFrameImg');
     const previewName = document.getElementById('pePreviewName');
     const nameInput = document.getElementById('peNameInput');
     const btnGoogle = document.getElementById('peUseGoogleBtn');
@@ -711,8 +808,18 @@ function openProfileEditorModal() {
     };
 
     const syncFrameSelectionUI = () => {
-        if (previewFrame) previewFrame.className = 'pe-preview-ring az-frame-' + draftFrameId;
-        overlay.querySelectorAll('.pe-frame-item').forEach(btn => {
+        const fSrc = getPreviewFrameSrc();
+        if (previewBox) previewBox.classList.toggle('has-frame', Boolean(fSrc));
+        if (previewFrameImg) {
+            if (fSrc) {
+                previewFrameImg.src = fSrc;
+                previewFrameImg.classList.remove('hidden');
+            } else {
+                previewFrameImg.src = '';
+                previewFrameImg.classList.add('hidden');
+            }
+        }
+        overlay.querySelectorAll('.pe-frame-tile').forEach(btn => {
             btn.classList.toggle('selected', btn.dataset.frameId === draftFrameId);
         });
     };
@@ -739,9 +846,9 @@ function openProfileEditorModal() {
         syncAvatarSelectionUI();
     });
 
-    overlay.querySelectorAll('.pe-frame-item').forEach(btn => {
+    overlay.querySelectorAll('.pe-frame-tile').forEach(btn => {
         btn.addEventListener('click', () => {
-            draftFrameId = btn.dataset.frameId || 'default';
+            draftFrameId = btn.dataset.frameId || 'none';
             syncFrameSelectionUI();
         });
     });
@@ -771,6 +878,7 @@ function openProfileEditorModal() {
                 frameId: draftFrameId
             };
             saveCache('az_cache_user_profile', currentUserProfile);
+            syncHeaderInstantCache(currentUserProfile, true);
             updateAllUserUI();
             closeEditor();
         } catch (err) {
@@ -815,38 +923,73 @@ function updateAllUserUI() {
     const adminDashboard = document.getElementById('adminDashboard');
     const toggleAdminBtn = document.getElementById('btnToggleAdminConsole');
 
-    // Sync Top-Right Header Profile Icon across ALL pages
-    const headerBtn = document.getElementById('headerProfileBtn');
+    const isSignedIn = Boolean(auth.currentUser && currentUserProfile);
+    const activeProfile = isSignedIn ? currentUserProfile : (currentUserProfile || null);
+
+    // Sync Top-Right Header Avatar & Transparent Frame (plus instant localStorage cache)
+    const headerBox = document.getElementById('headerAvatarBox');
     const headerImg = document.getElementById('headerProfileImg');
+    const headerFrame = document.getElementById('headerProfileFrame');
     const headerDot = document.getElementById('headerProfileDot');
-    if (headerBtn && headerImg) {
-        if (auth.currentUser && currentUserProfile) {
-            headerImg.src = resolveUserAvatar(currentUserProfile);
-            headerBtn.className = 'header-profile-btn ' + getUserFrameClass(currentUserProfile, 0);
-            if (headerDot) headerDot.classList.remove('hidden');
+
+    if (headerBox && headerImg) {
+        if (activeProfile) {
+            const avSrc = resolveUserAvatar(activeProfile);
+            const frSrc = resolveUserFrameSrc(activeProfile);
+            if (headerImg.getAttribute('src') !== avSrc) headerImg.src = avSrc;
+            if (headerFrame) {
+                if (frSrc) {
+                    if (headerFrame.getAttribute('src') !== frSrc) headerFrame.src = frSrc;
+                    headerFrame.classList.remove('hidden');
+                    headerBox.classList.add('has-frame');
+                } else {
+                    headerFrame.src = '';
+                    headerFrame.classList.add('hidden');
+                    headerBox.classList.remove('has-frame');
+                }
+            }
+            if (headerDot) headerDot.classList.toggle('hidden', !isSignedIn);
+            if (isSignedIn) syncHeaderInstantCache(activeProfile, true);
         } else {
             headerImg.src = AZ_DEFAULT_AVATAR_URI;
-            headerBtn.className = 'header-profile-btn az-frame-default guest';
+            if (headerFrame) {
+                headerFrame.src = '';
+                headerFrame.classList.add('hidden');
+            }
+            headerBox.classList.remove('has-frame');
             if (headerDot) headerDot.classList.add('hidden');
+            syncHeaderInstantCache(null, false);
         }
     }
 
-    if (auth.currentUser && currentUserProfile) {
+    if (isSignedIn) {
         if (loginCard) loginCard.classList.add('hidden');
         if (profileCard) {
             profileCard.classList.remove('hidden');
             const avatarEl = document.getElementById('profileAvatar');
-            const avatarWrap = profileCard.querySelector('.sps-avatar-wrap');
+            const frameEl = document.getElementById('profileFrameImg');
+            const boxEl = document.getElementById('settingsAvatarBox');
             const nameEl = document.getElementById('profileName');
             const userEl = document.getElementById('profileUsername');
 
-            if (avatarEl) avatarEl.src = resolveUserAvatar(currentUserProfile);
-            if (avatarWrap) avatarWrap.className = 'sps-avatar-wrap ' + getUserFrameClass(currentUserProfile, 0);
+            const avSrc = resolveUserAvatar(currentUserProfile);
+            const frSrc = resolveUserFrameSrc(currentUserProfile);
+            if (avatarEl) avatarEl.src = avSrc;
+            if (frameEl && boxEl) {
+                if (frSrc) {
+                    frameEl.src = frSrc;
+                    frameEl.classList.remove('hidden');
+                    boxEl.classList.add('has-frame');
+                } else {
+                    frameEl.src = '';
+                    frameEl.classList.add('hidden');
+                    boxEl.classList.remove('has-frame');
+                }
+            }
             if (nameEl) nameEl.textContent = currentUserProfile.name || 'AZ Player';
             if (userEl) userEl.textContent = currentUserProfile.username || '@player';
         }
 
-        // Show Owner-Only Admin Panel Button ONLY in Settings (Never auto-open Dashboard)
         if (ownerAdminCard) {
             if (isSuperAdmin(auth.currentUser)) {
                 ownerAdminCard.classList.remove('hidden');
@@ -866,7 +1009,6 @@ function updateAllUserUI() {
         if (toggleAdminBtn) toggleAdminBtn.textContent = 'Open';
     }
 
-    // Update Earn Page Header & Rewards Grid (earn.html)
     const earnUserBadge = document.getElementById('earnUsernameBadge');
     const earnPointsCount = document.getElementById('earnPointsCount');
     if (earnUserBadge) {
@@ -2686,7 +2828,7 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
 }
 
 /* AZ_PLAYER_PROFILE_POPUP_V12_3_2_START */
-function openAvatarLightbox(imgSrc, playerName, frameCls = 'az-frame-default') {
+function openAvatarLightbox(imgSrc, playerName, frameSrc = '') {
     let lbOverlay = document.getElementById('azAvatarLightbox');
     if (!lbOverlay) {
         lbOverlay = document.createElement('div');
@@ -2698,8 +2840,9 @@ function openAvatarLightbox(imgSrc, playerName, frameCls = 'az-frame-default') {
     lbOverlay.innerHTML =
         '<div class="az-lightbox-inner">' +
             '<button type="button" id="azLightboxCloseBtn" class="az-rankup-close-red az-lb-close" aria-label="Close">✕</button>' +
-            '<div class="az-lightbox-frame ' + escapeHtml(frameCls) + '">' +
-                '<img id="azLightboxImg" class="az-lightbox-img" alt="">' +
+            '<div class="az-av-box az-av-lightbox' + (frameSrc ? ' has-frame' : '') + '">' +
+                '<img id="azLightboxImg" class="az-av-photo" alt="">' +
+                (frameSrc ? '<img src="' + escapeHtml(frameSrc) + '" class="az-av-frame-img" alt="">' : '') +
             '</div>' +
             '<div class="az-lightbox-caption">' + escapeHtml(playerName || 'Player') + '</div>' +
         '</div>';
@@ -2707,9 +2850,7 @@ function openAvatarLightbox(imgSrc, playerName, frameCls = 'az-frame-default') {
     const imgEl = document.getElementById('azLightboxImg');
     if (imgEl) {
         imgEl.src = imgSrc || AZ_DEFAULT_AVATAR_URI;
-        imgEl.onerror = () => {
-            imgEl.src = AZ_DEFAULT_AVATAR_URI;
-        };
+        imgEl.onerror = () => { imgEl.src = AZ_DEFAULT_AVATAR_URI; };
     }
 
     const closeLightbox = () => lbOverlay.classList.add('hidden');
@@ -2748,9 +2889,9 @@ function openPlayerProfilePopup(userObj, rank) {
     const ads = Number(userObj.adsWatched) || 0;
     const refs = Number(userObj.referralsCount) || 0;
     const photoUrl = resolveUserAvatar(userObj);
+    const frameSrc = resolveUserFrameSrc(userObj);
     const claimedIds = Array.isArray(userObj.claimedRewards) ? userObj.claimedRewards : [];
     const tier = getPlayerTierInfo(rank, pts);
-    const customFrameClass = getUserFrameClass(userObj, rank);
     const rankChipClass = rank === 1 ? 'frame-gold' : rank === 2 ? 'frame-silver' : rank === 3 ? 'frame-bronze' : 'frame-neon';
 
     const sortedRewards = [...rewards].sort((a, b) => {
@@ -2799,8 +2940,8 @@ function openPlayerProfilePopup(userObj, rank) {
         '<div class="az-pprof-card">' +
             '<button type="button" id="azPprofCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
             '<div class="pprof-header">' +
-                '<button type="button" id="azPprofAvatarTrigger" class="pprof-avatar-btn ' + customFrameClass + '" aria-label="Zoom Photo">' +
-                    '<img id="azPprofAvatarImg" class="pprof-avatar-img" alt="">' +
+                '<button type="button" id="azPprofAvatarTrigger" class="pprof-avatar-trigger" aria-label="Zoom Photo">' +
+                    buildAvatarBoxHtml(photoUrl, frameSrc, 'az-av-popup') +
                     '<span class="pprof-rank-chip ' + rankChipClass + '">#' + rank + '</span>' +
                     '<span class="pprof-zoom-dot" aria-hidden="true">🔍</span>' +
                 '</button>' +
@@ -2840,17 +2981,8 @@ function openPlayerProfilePopup(userObj, rank) {
             ownEditBtnHtml +
         '</div>';
 
-    const avatarImg = document.getElementById('azPprofAvatarImg');
-    if (avatarImg) {
-        avatarImg.src = photoUrl;
-        avatarImg.onerror = () => {
-            avatarImg.src = AZ_DEFAULT_AVATAR_URI;
-        };
-    }
-
     document.getElementById('azPprofAvatarTrigger')?.addEventListener('click', () => {
-        const liveSrc = (avatarImg && (avatarImg.currentSrc || avatarImg.src)) || photoUrl;
-        openAvatarLightbox(liveSrc, name, customFrameClass);
+        openAvatarLightbox(photoUrl, name, frameSrc);
     });
 
     const copyBtn = document.getElementById('azPprofCopyUser');
@@ -2957,7 +3089,8 @@ function renderLeaderboard(checkRankUp = false) {
                 : '';
             const isMe = myUid && uid === myUid;
             const avatarSrc = resolveUserAvatar(u);
-            const frameCls = getUserFrameClass(u, rank);
+            const frameSrc = resolveUserFrameSrc(u);
+            const podSize = rank === 1 ? 'az-av-podium-1' : 'az-av-podium';
 
             const card = document.createElement('div');
             card.className = 'lb-podium-card lb-clickable podium-rank-' + rank + (isMe ? ' is-me' : '') + (move ? ' rank-moved-' + move.dir : '');
@@ -2966,8 +3099,8 @@ function renderLeaderboard(checkRankUp = false) {
             card.innerHTML =
                 (rank === 1 ? '<div class="podium-crown">👑</div>' : '') +
                 moveHtml +
-                '<div class="podium-avatar-ring">' +
-                    '<img src="' + avatarSrc + '" class="podium-avatar ' + frameCls + '" alt="" onerror="this.src=\'images/Logo.png\'">' +
+                '<div class="podium-av-wrap">' +
+                    buildAvatarBoxHtml(avatarSrc, frameSrc, podSize) +
                     '<span class="podium-num">#' + rank + '</span>' +
                 '</div>' +
                 '<div class="podium-name">' + escapeHtml(u.name || 'Player') + '</div>' +
@@ -3002,7 +3135,7 @@ function renderLeaderboard(checkRankUp = false) {
             ? '<span class="lb-move-inline ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + '</span>'
             : '';
         const avatarSrc = resolveUserAvatar(u);
-        const frameCls = getUserFrameClass(u, 0);
+        const frameSrc = resolveUserFrameSrc(u);
 
         const row = document.createElement('div');
         row.className = 'lb-live-row lb-clickable' + (isMe ? ' leader-row-me' : '') + (move ? ' rank-moved-' + move.dir : '');
@@ -3011,7 +3144,7 @@ function renderLeaderboard(checkRankUp = false) {
         row.innerHTML =
             '<div class="lb-row-left">' +
                 '<div class="lb-row-rank">#' + rank + '</div>' +
-                '<img src="' + avatarSrc + '" class="lb-row-avatar ' + frameCls + '" alt="" onerror="this.src=\'images/Logo.png\'">' +
+                buildAvatarBoxHtml(avatarSrc, frameSrc, 'az-av-row') +
                 '<div class="lb-row-meta">' +
                     '<div class="lb-row-name-line">' +
                         '<span class="lb-row-name">' + escapeHtml(u.name || 'Player') + '</span>' +

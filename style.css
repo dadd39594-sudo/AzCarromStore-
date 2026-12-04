@@ -5041,3 +5041,183 @@ html.light-mode[data-accent="orange"] body { --accent-cyan: #ea580c; --title-acc
     font-weight: 800 !important;
 }
 /* AZ_HEADER_PROFILE_EDITOR_V12_5_END */
+
+/* AZ_CUSTOM_FRAMES_V12_6_START */
+/* Universal Dead-Center Avatar + Transparent Carrom Frame Container */
+.az-av-box {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding: 0 !important;
+    margin: 0;
+    line-height: 0;
+    overflow: visible;
+}
+.az-av-photo {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+    position: relative;
+    z-index: 1;
+    border: 2px solid var(--accent-cyan);
+    box-shadow: 0 0 10px var(--accent-shadow);
+    background: var(--bg-main);
+}
+.az-av-box.has-frame .az-av-photo {
+    width: 72%;
+    height: 72%;
+    border: none !important;
+    box-shadow: none !important;
+}
+.az-av-frame-img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    pointer-events: none;
+    z-index: 2;
+    display: block;
+}
+
+/* Exact Responsive Sizes */
+.az-av-header   { width: 44px; height: 44px; }
+.az-av-settings { width: 56px; height: 56px; }
+.az-av-row      { width: 42px; height: 42px; }
+.az-av-podium   { width: 62px; height: 62px; }
+.az-av-podium-1 { width: 72px; height: 72px; }
+.az-av-popup    { width: 84px; height: 84px; }
+.az-av-editor   { width: 92px; height: 92px; margin-bottom: 8px; }
+.az-av-lightbox { width: min(76vw, 300px); height: min(76vw, 300px); }
+
+/* Clean Frameless Wrapper Buttons (Zero Offset Shift!) */
+.header-profile-btn {
+    position: relative;
+    width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    line-height: 0;
+}
+.header-profile-btn:active {
+    transform: scale(0.93);
+    box-shadow: none !important;
+}
+.header-profile-dot {
+    z-index: 3;
+    bottom: 1px;
+    right: 1px;
+}
+
+.podium-av-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 6px;
+}
+.podium-num {
+    z-index: 4;
+    bottom: -6px;
+}
+
+.pprof-avatar-trigger {
+    position: relative;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    line-height: 0;
+}
+.pprof-avatar-trigger:active {
+    transform: scale(0.95);
+}
+.pprof-avatar-trigger .pprof-rank-chip {
+    z-index: 4;
+    bottom: -6px;
+}
+.pprof-avatar-trigger .pprof-zoom-dot {
+    z-index: 4;
+    top: 0;
+    right: 0;
+}
+
+/* 4-Column Scrollable Avatar & Frame Picker Grids */
+.pe-avatar-grid-4,
+.pe-frame-grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    max-height: 170px;
+    overflow-y: auto;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+}
+.pe-avatar-grid-4 .pe-avatar-item {
+    padding: 6px;
+    aspect-ratio: 1 / 1;
+    justify-content: center;
+    border-radius: 14px;
+    background: var(--bg-surface);
+}
+.pe-avatar-grid-4 .pe-avatar-item img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center;
+}
+
+.pe-frame-tile {
+    padding: 5px;
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    background: var(--bg-surface);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.2s ease;
+}
+.pe-frame-tile:active {
+    transform: scale(0.94);
+}
+.pe-frame-tile.selected {
+    border-color: var(--accent-cyan);
+    box-shadow: var(--neu-shadow-in), 0 0 12px var(--accent-shadow);
+}
+.pe-frame-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+.pe-no-frame-badge {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+}
+/* AZ_CUSTOM_FRAMES_V12_6_END */

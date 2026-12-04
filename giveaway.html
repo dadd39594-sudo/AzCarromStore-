@@ -11,7 +11,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.5">
+    <link rel="stylesheet" href="style.css?v=12.6">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="index, follow">
@@ -55,12 +55,18 @@
                     <p class="notif-empty">No recent updates yet.</p>
                 </div>
             </div>
-                    <button type="button" id="headerProfileBtn" class="header-profile-btn az-frame-default" aria-label="Profile" title="Profile">
-                <img id="headerProfileImg" src="images/Logo.png" alt="Profile" class="header-profile-img" onerror="this.src='https://placehold.co/80x80/0d1428/00f3ff?text=AZ'">
+                    <button type="button" id="headerProfileBtn" class="header-profile-btn" aria-label="Profile" title="Profile">
+                <span id="headerAvatarBox" class="az-av-box az-av-header">
+                    <img id="headerProfileImg" src="images/Logo.png" alt="Profile" class="az-av-photo">
+                    <img id="headerProfileFrame" src="" alt="" class="az-av-frame-img hidden">
+                </span>
                 <span id="headerProfileDot" class="header-profile-dot hidden"></span>
             </button>
         </div>
     </header>
+    <!-- AZ_HDR_INSTANT_V12_6_START -->
+    <script>(function(){try{var c=JSON.parse(localStorage.getItem('az_hdr_cache')||'null');if(!c)return;var i=document.getElementById('headerProfileImg'),f=document.getElementById('headerProfileFrame'),b=document.getElementById('headerAvatarBox'),d=document.getElementById('headerProfileDot');if(i&&c.src)i.src=c.src;if(f&&b&&c.frameSrc){f.src=c.frameSrc;f.classList.remove('hidden');b.classList.add('has-frame');}if(d&&c.loggedIn)d.classList.remove('hidden');}catch(e){}})();</script>
+    <!-- AZ_HDR_INSTANT_V12_6_END -->
 
     <main class="main-content">
         <h2 class="section-heading neon-text-green">Active Giveaways</h2>
@@ -136,6 +142,6 @@
         </a>
     </nav>
 
-    <script type="module" src="app.js?v=12.5"></script>
+    <script type="module" src="app.js?v=12.6"></script>
 </body>
 </html>
