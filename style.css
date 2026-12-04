@@ -6704,3 +6704,17 @@ body {
     box-shadow: 0 0 12px rgba(239, 68, 68, 0.45) !important;
 }
 /* AZ_NATIVE_APP_FINAL_V13_3_END */
+
+/* AZ_TURBO_SPA_V13_4_START */
+.main-content {
+    animation: none !important;
+}
+#azSpaHost {
+    width: 100%;
+    min-height: calc(100dvh - 140px);
+}
+.az-spa-view {
+    width: 100%;
+    will-change: contents;
+}
+/* AZ_TURBO_SPA_V13_4_END */

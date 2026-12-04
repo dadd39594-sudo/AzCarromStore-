@@ -8,7 +8,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=13.3">
+    <link rel="stylesheet" href="style.css?v=13.4">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -215,6 +215,10 @@
             </div>
             <button type="button" id="btnToggleAdminConsole" class="cyber-btn oae-open-btn">Open</button>
         </div>
+
+        <!-- AZ_AUTH_INSTANT_V13_4_START -->
+        <script>(function(){try{var c=JSON.parse(localStorage.getItem('az_hdr_cache')||'null');if(!c||!c.loggedIn)return;var l=document.getElementById('adminLogin'),p=document.getElementById('userProfileCard'),o=document.getElementById('ownerAdminEntryCard'),a=document.getElementById('profileAvatar'),f=document.getElementById('profileFrameImg'),b=document.getElementById('settingsAvatarBox'),n=document.getElementById('profileName'),u=document.getElementById('profileUsername');if(l)l.classList.add('hidden');if(p)p.classList.remove('hidden');if(o&&c.isAdmin)o.classList.remove('hidden');if(a&&c.src)a.src=c.src;if(f&&b&&c.frameSrc){f.src=c.frameSrc;f.classList.remove('hidden');b.classList.add('has-frame');}if(n&&c.name)n.textContent=c.name;if(u&&c.username)u.textContent=c.username;}catch(e){}})();</script>
+        <!-- AZ_AUTH_INSTANT_V13_4_END -->
 
         <!-- ================= 4. FULL-SCREEN SWIPEABLE ADMIN PANEL (OWNER ONLY: v12.7) ================= -->
         <div id="adminDashboard" class="modal fullscreen-admin-view hidden">
@@ -803,6 +807,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=13.3"></script>
+    <script type="module" src="app.js?v=13.4"></script>
 </body>
 </html>
