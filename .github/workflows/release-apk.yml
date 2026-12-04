@@ -1,0 +1,278 @@
+name: Build & Release Direct APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/release-apk.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Read app version
+        id: ver
+        run: |
+          APP_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).v)}catch(e){console.log('13.7')}")
+          VER_CODE=$(echo "$APP_VER" | tr -cd '0-9')
+          if [ -z "$VER_CODE" ]; then VER_CODE="137"; fi
+          echo "version=$APP_VER" >> "$GITHUB_OUTPUT"
+          echo "code=$VER_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Generate Android Native TWA Project
+        run: |
+          mkdir -p android-build/app/src/main/res/values \
+                   android-build/app/src/main/res/xml \
+                   android-build/app/src/main/res/drawable \
+                   android-build/app/src/main/res/mipmap-xxhdpi \
+                   android-build/app/src/main/res/mipmap-xxxhdpi
+
+          cp favicon-512.png android-build/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cp favicon-192.png android-build/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          cp favicon-512.png android-build/app/src/main/res/drawable/splash.png
+
+          cat << 'EOF' > android-build/settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "AZCarromStore"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > android-build/build.gradle
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          cat << 'EOF' > android-build/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
+          android.enableJetifier=false
+          EOF
+
+          cat << EOF > android-build/app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.azcarromstore.app'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId 'com.azcarromstore.app'
+                  minSdk 23
+                  targetSdk 34
+                  versionCode ${{ steps.ver.outputs.code }}
+                  versionName '${{ steps.ver.outputs.version }}'
+              }
+
+              signingConfigs {
+                  release {
+                      storeFile file('release.keystore')
+                      storePassword 'azcarromstorekey'
+                      keyAlias 'azcarrom'
+                      keyPassword 'azcarromstorekey'
+                  }
+              }
+
+              buildTypes {
+                  release {
+                      minifyEnabled false
+                      signingConfig signingConfigs.release
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+          }
+          EOF
+
+          cat << 'EOF' > android-build/app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">AZ Carrom Store</string>
+              <string name="launch_url">https://azcarromstore.onrender.com/</string>
+              <string name="host_name">azcarromstore.onrender.com</string>
+              <string name="asset_statements">[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"https://azcarromstore.onrender.com"}}]</string>
+              <string name="provider_authority">com.azcarromstore.app.fileprovider</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > android-build/app/src/main/res/values/colors.xml
+          <resources>
+              <color name="colorPrimary">#0b1020</color>
+              <color name="colorPrimaryDark">#0b1020</color>
+              <color name="navigationColor">#0b1020</color>
+              <color name="backgroundColor">#0b1020</color>
+          </resources>
+          EOF
+
+          cat << 'EOF' > android-build/app/src/main/res/xml/filepaths.xml
+          <paths>
+              <files-path path="twa_splash/" name="twa_splash" />
+          </paths>
+          EOF
+
+          cat << 'EOF' > android-build/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@android:style/Theme.Translucent.NoTitleBar">
+
+                  <meta-data
+                      android:name="asset_statements"
+                      android:resource="@string/asset_statements" />
+
+                  <activity
+                      android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+                      android:exported="true"
+                      android:alwaysRetainTaskState="true"
+                      android:label="@string/app_name">
+
+                      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="@string/launch_url" />
+                      <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/colorPrimary" />
+                      <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/colorPrimaryDark" />
+                      <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/navigationColor" />
+                      <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR_DARK" android:resource="@color/navigationColor" />
+                      <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
+                      <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/backgroundColor" />
+                      <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="300" />
+                      <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="@string/provider_authority" />
+                      <meta-data android:name="android.support.customtabs.trusted.SCREEN_ORIENTATION" android:value="portrait" />
+
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+
+                      <intent-filter android:autoVerify="true">
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="https" android:host="@string/host_name" />
+                      </intent-filter>
+                  </activity>
+
+                  <activity
+                      android:name="com.google.androidbrowserhelper.trusted.FocusActivity"
+                      android:exported="false" />
+
+                  <provider
+                      android:name="androidx.core.content.FileProvider"
+                      android:authorities="@string/provider_authority"
+                      android:exported="false"
+                      android:grantUriPermissions="true">
+                      <meta-data
+                          android:name="android.support.FILE_PROVIDER_PATHS"
+                          android:resource="@xml/filepaths" />
+                  </provider>
+
+                  <service
+                      android:name="com.google.androidbrowserhelper.trusted.DelegationService"
+                      android:enabled="true"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+      - name: Generate Signing Key & Sync assetlinks.json
+        run: |
+          keytool -genkeypair -v \
+            -keystore android-build/app/release.keystore \
+            -alias azcarrom \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass azcarromstorekey -keypass azcarromstorekey \
+            -dname "CN=AZ Carrom Store, OU=Mobile, O=AZCarromStore, L=Kolkata, ST=WB, C=IN"
+
+          SHA256=$(keytool -list -v -keystore android-build/app/release.keystore -alias azcarrom -storepass azcarromstorekey | grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' | head -n 1)
+          echo "APK SHA256: $SHA256"
+
+          mkdir -p .well-known
+          cat << JSON_EOF > .well-known/assetlinks.json
+          [
+            {
+              "relation": ["delegate_permission/common.handle_all_urls"],
+              "target": {
+                "namespace": "android_app",
+                "package_name": "com.azcarromstore.app",
+                "sha256_cert_fingerprints": ["${SHA256}"]
+              }
+            }
+          ]
+          JSON_EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f .well-known/assetlinks.json
+          git diff --cached --quiet || (git commit -m "Sync Android TWA assetlinks.json for fullscreen APK" && git push origin HEAD:main)
+
+      - name: Build Signed Release APK
+        working-directory: android-build
+        run: gradle assembleRelease --no-daemon
+
+      - name: Publish Direct APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${{ steps.ver.outputs.version }}"
+          cp android-build/app/build/outputs/apk/release/app-release.apk AZ-Carrom-Store.apk
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" AZ-Carrom-Store.apk --clobber
+          else
+            gh release create "$TAG" AZ-Carrom-Store.apk \
+              --target main \
+              --title "AZ Carrom Store ${TAG}" \
+              --notes "Direct Android APK download (No ZIP). Tap **AZ-Carrom-Store.apk** under Assets below to download and install." \
+              --latest
+          fi
