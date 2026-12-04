@@ -16,7 +16,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { 
     getAuth, 
-    GoogleAuthProvider, 
+    GoogleAuthProvider, signInWithCredential, 
     signInWithPopup, 
     onAuthStateChanged, 
     signOut 
@@ -182,6 +182,16 @@ function getTodayDateStr() {
 }
 
 async function fetchRealServerTimeMs() {
+    if (isNativeAndroidApp() && typeof window.AZAndroidBridge.getServerTimeMs === 'function') {
+        try {
+            const nativeMs = Number(window.AZAndroidBridge.getServerTimeMs());
+            if (nativeMs > 1700000000000) {
+                __azServerTimeOffsetMs = nativeMs - Date.now();
+                __azServerTimeSynced = true;
+                return nativeMs;
+            }
+        } catch (err) {}
+    }
     const bust = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const timeProbeUrl = isNativeAndroidApp() ? ('https://www.google.com/generate_204?_t=' + bust) : (window.location.origin + '/robots.txt?_t=' + bust);
     const res = await fetch(timeProbeUrl, {
@@ -742,7 +752,7 @@ function openUniversalLoginModal() {
     overlay.onclick = (e) => { if (e.target === overlay) closeModal(); };
     document.getElementById('azUniGoogleBtn')?.addEventListener('click', async () => {
         try {
-            await signInWithPopup(auth, new GoogleAuthProvider());
+            await signInWithGoogleSmart(new GoogleAuthProvider());
             closeModal();
         } catch (err) {
             console.error('Google Sign-In error:', err);
@@ -1280,6 +1290,46 @@ function showInAppNotifToast(title, body, iconSrc, href) {
         toast.classList.remove('show');
         setTimeout(() => toast.classList.add('hidden'), 260);
     }, 5000);
+}
+
+
+let __azNativeGoogleResolve = null;
+let __azNativeGoogleReject = null;
+
+window.__azOnNativeGoogleToken = async function(idToken, errMsg) {
+    const res = __azNativeGoogleResolve;
+    const rej = __azNativeGoogleReject;
+    __azNativeGoogleResolve = null;
+    __azNativeGoogleReject = null;
+
+    if (!idToken) {
+        if (rej) rej(new Error(errMsg || 'Google Sign-In cancelled'));
+        return;
+    }
+    try {
+        const cred = GoogleAuthProvider.credential(idToken);
+        const userCred = await signInWithCredential(auth, cred);
+        if (res) res(userCred);
+    } catch (e) {
+        if (rej) rej(e);
+    }
+};
+
+function signInWithGoogleSmart(provider) {
+    if (isNativeAndroidApp() && typeof window.AZAndroidBridge.startGoogleSignIn === 'function') {
+        return new Promise((resolve, reject) => {
+            __azNativeGoogleResolve = resolve;
+            __azNativeGoogleReject = reject;
+            try {
+                window.AZAndroidBridge.startGoogleSignIn();
+            } catch (err) {
+                __azNativeGoogleResolve = null;
+                __azNativeGoogleReject = null;
+                reject(err);
+            }
+        });
+    }
+    return signInWithGoogleSmart(provider);
 }
 
 function isNativeAndroidApp() {
@@ -2311,7 +2361,7 @@ function initEarnPage() {
     if (gateGoogleBtn) {
         gateGoogleBtn.addEventListener('click', async () => {
             try {
-                await signInWithPopup(auth, new GoogleAuthProvider());
+                await signInWithGoogleSmart(new GoogleAuthProvider());
             } catch (err) {
                 console.error("Google sign-in error:", err);
             }
@@ -5285,7 +5335,7 @@ function initSettingsAndAdminPage() {
         googleSignInBtn.addEventListener('click', async () => {
             if (loginError) loginError.classList.add('hidden');
             try {
-                await signInWithPopup(auth, new GoogleAuthProvider());
+                await signInWithGoogleSmart(new GoogleAuthProvider());
             } catch (error) {
                 console.error("Google Sign-In Error:", error);
                 if (loginError) {

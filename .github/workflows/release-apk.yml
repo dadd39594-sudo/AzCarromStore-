@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -31,22 +33,48 @@ jobs:
       - name: Read app version
         id: ver
         run: |
-          APP_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).v)}catch(e){console.log('13.8')}")
+          APP_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).v)}catch(e){console.log('13.9')}")
           VER_CODE=$(echo "$APP_VER" | tr -cd '0-9')
-          if [ -z "$VER_CODE" ]; then VER_CODE="138"; fi
+          if [ -z "$VER_CODE" ]; then VER_CODE="139"; fi
           echo "version=$APP_VER" >> "$GITHUB_OUTPUT"
           echo "code=$VER_CODE" >> "$GITHUB_OUTPUT"
 
+      - name: Ensure Permanent Release Keystore & Read SHA-1
+        id: sign
+        run: |
+          mkdir -p android-keys
+          if [ ! -f android-keys/release.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore android-keys/release.keystore \
+              -alias azcarrom \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass azcarromstorekey -keypass azcarromstorekey \
+              -dname "CN=AZ Carrom Store, OU=Mobile, O=AZCarromStore, L=Kolkata, ST=WB, C=IN"
+
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add -f android-keys/release.keystore
+            git diff --cached --quiet || (git commit -m "Save permanent Android release keystore" && git push origin HEAD:main)
+          fi
+
+          SHA1=$(keytool -list -v -keystore android-keys/release.keystore -alias azcarrom -storepass azcarromstorekey | grep -E 'SHA1:' | awk '{print $2}' | head -n 1)
+          echo "sha1=$SHA1" >> "$GITHUB_OUTPUT"
+          echo "Permanent SHA-1: $SHA1"
+
       - name: Generate Standalone Native Android Project
         run: |
-          mkdir -p android-build/app/src/main/java/com/azcarromstore/app                    android-build/app/src/main/res/values                    android-build/app/src/main/res/drawable                    android-build/app/src/main/res/mipmap-xxhdpi                    android-build/app/src/main/res/mipmap-xxxhdpi                    android-build/app/src/main/assets
+          mkdir -p android-build/app/src/main/java/com/azcarromstore/app \
+                   android-build/app/src/main/res/values \
+                   android-build/app/src/main/res/drawable \
+                   android-build/app/src/main/res/mipmap-xxhdpi \
+                   android-build/app/src/main/res/mipmap-xxxhdpi \
+                   android-build/app/src/main/assets
 
-          # Copy app icons & centered splash logo
+          cp android-keys/release.keystore android-build/app/release.keystore
           cp favicon-512.png android-build/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cp favicon-192.png android-build/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
           cp favicon-512.png android-build/app/src/main/res/drawable/splash_logo.png
 
-          # Bundle all website files directly inside APK assets (100% disconnected from Chrome & Render host)
           cp index.html giveaway.html earn.html admin.html privacy.html terms.html refund.html style.css app.js manifest.json robots.txt android-build/app/src/main/assets/
           cp -r images android-build/app/src/main/assets/
 
@@ -121,6 +149,7 @@ jobs:
 
           dependencies {
               implementation 'androidx.webkit:webkit:1.11.0'
+              implementation 'com.google.android.gms:play-services-auth:21.2.0'
           }
           EOF
 
@@ -136,7 +165,6 @@ jobs:
           </resources>
           EOF
 
-          # Properly sized 168dp centered splash logo (never cropped on sides!)
           cat << 'EOF' > android-build/app/src/main/res/drawable/splash_screen.xml
           <?xml version="1.0" encoding="utf-8"?>
           <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
@@ -228,13 +256,26 @@ jobs:
           import android.widget.FrameLayout;
           import android.widget.ImageView;
           import androidx.webkit.WebViewAssetLoader;
+          import com.google.android.gms.auth.api.signin.GoogleSignIn;
+          import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+          import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+          import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+          import com.google.android.gms.common.api.ApiException;
+          import com.google.android.gms.tasks.Task;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import org.json.JSONObject;
 
           public class MainActivity extends Activity {
               private static final String CHANNEL_ID = "az_carrom_native_alerts";
               private static final String VIRTUAL_HOST = "azcarromstore.onrender.com";
+              private static final String WEB_CLIENT_ID = "329574371848-rtjk8o9geqe3d9uupa8c99cbi7htlr7p.apps.googleusercontent.com";
+              private static final int RC_GOOGLE_SIGN_IN = 9001;
+
               private WebView webView;
               private ImageView splashOverlay;
               private ValueCallback<Uri[]> fileUploadCallback;
+              private GoogleSignInClient googleSignInClient;
 
               @SuppressLint("SetJavaScriptEnabled")
               @Override
@@ -248,6 +289,12 @@ jobs:
                   createNotificationChannel();
                   requestNativeNotifPermission();
 
+                  GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+                      .requestIdToken(WEB_CLIENT_ID)
+                      .requestEmail()
+                      .build();
+                  googleSignInClient = GoogleSignIn.getClient(this, gso);
+
                   FrameLayout root = new FrameLayout(this);
                   root.setBackgroundColor(Color.parseColor("#0b1020"));
 
@@ -259,7 +306,6 @@ jobs:
                       ViewGroup.LayoutParams.MATCH_PARENT
                   ));
 
-                  // Centered 168dp Splash Overlay (Zero clipping on any screen size)
                   splashOverlay = new ImageView(this);
                   splashOverlay.setImageResource(R.drawable.splash_logo);
                   splashOverlay.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -280,7 +326,6 @@ jobs:
                   ws.setMediaPlaybackRequiresUserGesture(false);
                   ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
-                  // Clean mobile browser UA without "; wv" so Google Sign-In works inside standalone WebView
                   String cleanUa = ws.getUserAgentString().replace("; wv", "").replace("Version/4.0 ", "");
                   ws.setUserAgentString(cleanUa);
 
@@ -381,6 +426,15 @@ jobs:
                   webView.loadUrl("https://" + VIRTUAL_HOST + "/" + startRoute);
               }
 
+              private void deliverGoogleResultToJs(String idToken, String errMsg) {
+                  runOnUiThread(() -> {
+                      if (webView == null) return;
+                      String tokArg = idToken != null ? JSONObject.quote(idToken) : "null";
+                      String errArg = errMsg != null ? JSONObject.quote(errMsg) : "null";
+                      webView.evaluateJavascript("window.__azOnNativeGoogleToken(" + tokArg + "," + errArg + ");", null);
+                  });
+              }
+
               private String getRouteFromIntent(Intent intent) {
                   if (intent != null && intent.hasExtra("open_route")) {
                       String r = intent.getStringExtra("open_route");
@@ -421,6 +475,20 @@ jobs:
               @Override
               protected void onActivityResult(int requestCode, int resultCode, Intent data) {
                   super.onActivityResult(requestCode, resultCode, data);
+                  if (requestCode == RC_GOOGLE_SIGN_IN) {
+                      try {
+                          Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
+                          GoogleSignInAccount account = task.getResult(ApiException.class);
+                          if (account != null && account.getIdToken() != null) {
+                              deliverGoogleResultToJs(account.getIdToken(), null);
+                          } else {
+                              deliverGoogleResultToJs(null, "No ID token returned");
+                          }
+                      } catch (ApiException e) {
+                          deliverGoogleResultToJs(null, "Sign-In failed (code " + e.getStatusCode() + ")");
+                      }
+                      return;
+                  }
                   if (requestCode == 202 && fileUploadCallback != null) {
                       Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
                       fileUploadCallback.onReceiveValue(results);
@@ -459,6 +527,39 @@ jobs:
               }
 
               public class AndroidBridge {
+                  @JavascriptInterface
+                  public long getServerTimeMs() {
+                      HttpURLConnection conn = null;
+                      try {
+                          URL url = new URL("https://www.google.com/generate_204");
+                          conn = (HttpURLConnection) url.openConnection();
+                          conn.setRequestMethod("HEAD");
+                          conn.setConnectTimeout(4000);
+                          conn.setReadTimeout(4000);
+                          conn.connect();
+                          long dateMs = conn.getDate();
+                          if (dateMs > 1700000000000L) return dateMs;
+                      } catch (Exception ignored) {
+                      } finally {
+                          if (conn != null) conn.disconnect();
+                      }
+                      return 0L;
+                  }
+
+                  @JavascriptInterface
+                  public void startGoogleSignIn() {
+                      runOnUiThread(() -> {
+                          if (googleSignInClient == null) {
+                              deliverGoogleResultToJs(null, "Google Sign-In unavailable");
+                              return;
+                          }
+                          googleSignInClient.signOut().addOnCompleteListener(task -> {
+                              Intent signInIntent = googleSignInClient.getSignInIntent();
+                              startActivityForResult(signInIntent, RC_GOOGLE_SIGN_IN);
+                          });
+                      });
+                  }
+
                   @JavascriptInterface
                   public boolean hasPermission() {
                       if (Build.VERSION.SDK_INT >= 33) {
@@ -509,10 +610,6 @@ jobs:
           }
           JAVA_EOF
 
-      - name: Generate Release Keystore
-        run: |
-          keytool -genkeypair -v             -keystore android-build/app/release.keystore             -alias azcarrom             -keyalg RSA -keysize 2048 -validity 10000             -storepass azcarromstorekey -keypass azcarromstorekey             -dname "CN=AZ Carrom Store, OU=Mobile, O=AZCarromStore, L=Kolkata, ST=WB, C=IN"
-
       - name: Build Signed Standalone APK
         working-directory: android-build
         run: gradle assembleRelease --no-daemon
@@ -524,8 +621,18 @@ jobs:
           TAG="v${{ steps.ver.outputs.version }}"
           cp android-build/app/build/outputs/apk/release/app-release.apk AZ-Carrom-Store.apk
 
+          NOTES="100% Standalone Android APK (1-Tap Native Google Sign-In + Native Server Time Fix).
+
+**SHA-1 Fingerprint (Add once in Firebase Console -> Project Settings -> Android App com.azcarromstore.app):**
+\`${{ steps.sign.outputs.sha1 }}\`"
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" AZ-Carrom-Store.apk --clobber
+            gh release edit "$TAG" --notes "$NOTES"
           else
-            gh release create "$TAG" AZ-Carrom-Store.apk               --target main               --title "AZ Carrom Store ${TAG} (Standalone App)"               --notes "100% Standalone Android APK (Disconnected from Chrome & website host). Tap **AZ-Carrom-Store.apk** below to download, then tap **Open** on the download banner to install directly."               --latest
+            gh release create "$TAG" AZ-Carrom-Store.apk \
+              --target main \
+              --title "AZ Carrom Store ${TAG} (Standalone App)" \
+              --notes "$NOTES" \
+              --latest
           fi
