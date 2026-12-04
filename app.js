@@ -2265,28 +2265,7 @@ function renderLeaderboard(checkRankUp = false) {
 
     const listContainer = document.getElementById('leaderboardList');
     const podiumContainer = document.getElementById('lbPodiumContainer');
-    const mySummaryBar = document.getElementById('lbMySummaryBar');
     if (!listContainer) return;
-
-    // 1. Current User Summary Bar inside Full-Screen Leaderboard
-    if (mySummaryBar) {
-        if (myRank > 0) {
-            const me = sortedAll[myRankIndex];
-            mySummaryBar.classList.remove('hidden');
-            mySummaryBar.innerHTML =
-                '<div class="lb-my-left">' +
-                    '<span class="lb-my-rank">#' + myRank + '</span>' +
-                    '<img src="' + escapeHtml(me.photoURL || 'images/Logo.png') + '" class="lb-my-avatar" alt="" onerror="this.src=\'https://placehold.co/60x60/0d1428/00f3ff?text=AZ\'">' +
-                    '<div style="min-width:0;">' +
-                        '<div class="lb-my-name">' + escapeHtml(me.name || 'You') + '</div>' +
-                        '<div class="lb-my-sub">Your Live Rank</div>' +
-                    '</div>' +
-                '</div>' +
-                '<div class="lb-my-pts">💎 ' + (Number(me.points) || 0) + '</div>';
-        } else {
-            mySummaryBar.classList.add('hidden');
-        }
-    }
 
     if (sortedAll.length === 0) {
         if (podiumContainer) podiumContainer.innerHTML = '';
