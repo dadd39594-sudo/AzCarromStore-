@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script>if(localStorage.getItem('az_theme_mode')==='light') document.documentElement.classList.add('light-mode');</script>
+    <script>(function(){if(localStorage.getItem('az_theme_mode')==='light')document.documentElement.classList.add('light-mode');var a=localStorage.getItem('az_color_theme');if(a)document.documentElement.setAttribute('data-accent',a);})();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     
@@ -16,7 +16,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.3.2">
+    <link rel="stylesheet" href="style.css?v=12.4">
     <!-- ========================================================= -->
     <meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
     <!-- AZ_SEO_V11_4_START -->
@@ -51,7 +51,6 @@
 
         <!-- Right-Side Notification Bell & Dropdown -->
         <div class="header-right">
-            <a href="admin.html" id="headerAdminBtn" class="header-admin-pill hidden">Admin</a>
             <button id="notifBellBtn" class="notif-bell-btn" aria-label="Notifications">
                 <span class="bell-icon">🔔</span>
                 <span id="notifBadge" class="notif-badge hidden">0</span>
@@ -249,6 +248,6 @@
     </nav>
 
     <script>window.setTimeout(function () { var list = document.getElementById("productList"); if (list && list.querySelector(".skeleton-card")) { var error = document.createElement("div"); error.className = "glass-panel"; error.setAttribute("role", "alert"); error.textContent = "Store scripts did not start. Reload the page and check the browser console."; list.replaceChildren(error); } }, 15000);</script>
-    <script type="module" src="app.js?v=12.3.2"></script>
+    <script type="module" src="app.js?v=12.4"></script>
 </body>
 </html>

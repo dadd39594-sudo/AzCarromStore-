@@ -244,8 +244,35 @@ function initSecurityShield() {
 // =========================================================================
 // 1. THEME MANAGEMENT & REFERRAL URL TRACKER
 // =========================================================================
+const AZ_COLOR_THEMES = {
+    blue:   { label: 'Blue Navy',    dot: '#00f3ff' },
+    red:    { label: 'Crimson Red',  dot: '#ff3b6b' },
+    yellow: { label: 'Cyber Gold',   dot: '#fbbf24' },
+    green:  { label: 'Emerald Neon', dot: '#10b981' },
+    purple: { label: 'Royal Purple', dot: '#c084fc' },
+    orange: { label: 'Sunset Fire',  dot: '#fb923c' }
+};
+
+function applyColorTheme(accentKey, save = false) {
+    const key = AZ_COLOR_THEMES[accentKey] ? accentKey : 'blue';
+    document.documentElement.setAttribute('data-accent', key);
+    if (save) {
+        try { localStorage.setItem('az_color_theme', key); } catch (e) {}
+    }
+
+    const meta = AZ_COLOR_THEMES[key];
+    const dotEl = document.getElementById('activePaletteDot');
+    const labelEl = document.getElementById('activePaletteLabel');
+    if (dotEl) dotEl.style.background = meta.dot;
+    if (labelEl) labelEl.textContent = meta.label;
+
+    document.querySelectorAll('.theme-swatch-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.accent === key);
+    });
+}
+
 function initThemeAndReferralCapture() {
-    // 1. Apply saved Light/Dark theme
+    // 1. Apply saved Light/Dark theme & Color Palette (Stored 100% locally on user device)
     const savedTheme = localStorage.getItem('az_theme_mode');
     if (savedTheme === 'light') {
         document.body.classList.add('light-mode');
@@ -254,16 +281,16 @@ function initThemeAndReferralCapture() {
         document.body.classList.remove('light-mode');
         document.documentElement.classList.remove('light-mode');
     }
+    applyColorTheme(localStorage.getItem('az_color_theme') || 'blue', false);
 
     // 2. Capture ?ref=USERNAME from URL parameters
     const params = new URLSearchParams(window.location.search);
     const refParam = params.get('ref');
     if (refParam && refParam.trim() !== '') {
-        const cleanRef = refParam.trim().startsWith('@') ? refParam.trim().toLowerCase() : `@${refParam.trim().toLowerCase()}`;
+        const cleanRef = refParam.trim().startsWith('@') ? refParam.trim().toLowerCase() : '@' + refParam.trim().toLowerCase();
         localStorage.setItem('az_referred_by', cleanRef);
     }
 }
-
 
 // =========================================================================
 // 1B. STRICT ONLINE APP GUARD (NON-DISMISSIBLE OFFLINE LOCK)
@@ -395,18 +422,11 @@ function getReferralUrlForCurrentUser() {
 }
 
 function updateAllUserUI() {
-    const headerAdminBtn = document.getElementById('headerAdminBtn');
-    if (headerAdminBtn) {
-        if (isSuperAdmin(auth.currentUser)) {
-            headerAdminBtn.classList.remove('hidden');
-        } else {
-            headerAdminBtn.classList.add('hidden');
-        }
-    }
-    // 1. Update Settings & Profile Page (admin.html)
     const loginCard = document.getElementById('adminLogin');
     const profileCard = document.getElementById('userProfileCard');
+    const ownerAdminCard = document.getElementById('ownerAdminEntryCard');
     const adminDashboard = document.getElementById('adminDashboard');
+    const toggleAdminBtn = document.getElementById('btnToggleAdminConsole');
 
     if (auth.currentUser && currentUserProfile) {
         if (loginCard) loginCard.classList.add('hidden');
@@ -415,42 +435,37 @@ function updateAllUserUI() {
             const avatarEl = document.getElementById('profileAvatar');
             const nameEl = document.getElementById('profileName');
             const userEl = document.getElementById('profileUsername');
-            const emailEl = document.getElementById('profileEmail');
-            const ptsEl = document.getElementById('profilePoints');
-            const adsEl = document.getElementById('profileAdsWatched');
-            const refCountEl = document.getElementById('profileReferrals');
-            const refInputEl = document.getElementById('profileRefInput');
 
             if (avatarEl) avatarEl.src = currentUserProfile.photoURL || 'images/Logo.png';
             if (nameEl) nameEl.textContent = currentUserProfile.name || 'AZ Player';
             if (userEl) userEl.textContent = currentUserProfile.username || '@player';
-            if (emailEl) emailEl.textContent = currentUserProfile.email || '';
-            if (ptsEl) ptsEl.textContent = String(currentUserProfile.points || 0);
-            if (adsEl) adsEl.textContent = String(currentUserProfile.adsWatched || 0);
-            if (refCountEl) refCountEl.textContent = String(currentUserProfile.referralsCount || 0);
-            if (refInputEl) refInputEl.value = getReferralUrlForCurrentUser();
         }
 
-        // Show Super Admin Console ONLY if email === dadd39594@gmail.com
-        if (adminDashboard) {
+        // Show Owner-Only Admin Panel Button ONLY in Settings (Never auto-open Dashboard)
+        if (ownerAdminCard) {
             if (isSuperAdmin(auth.currentUser)) {
-                adminDashboard.classList.remove('hidden');
-                renderAdminData();
+                ownerAdminCard.classList.remove('hidden');
+                if (adminDashboard && !adminDashboard.classList.contains('hidden')) {
+                    renderAdminData();
+                }
             } else {
-                adminDashboard.classList.add('hidden');
+                ownerAdminCard.classList.add('hidden');
+                if (adminDashboard) adminDashboard.classList.add('hidden');
             }
         }
     } else {
         if (loginCard) loginCard.classList.remove('hidden');
         if (profileCard) profileCard.classList.add('hidden');
+        if (ownerAdminCard) ownerAdminCard.classList.add('hidden');
         if (adminDashboard) adminDashboard.classList.add('hidden');
+        if (toggleAdminBtn) toggleAdminBtn.textContent = 'Open';
     }
 
-    // 2. Update Earn Page Header & Rewards Grid (earn.html)
+    // Update Earn Page Header & Rewards Grid (earn.html)
     const earnUserBadge = document.getElementById('earnUsernameBadge');
     const earnPointsCount = document.getElementById('earnPointsCount');
     if (earnUserBadge) {
-        earnUserBadge.textContent = currentUserProfile ? currentUserProfile.username : '@guest_user (Sign in for +10 Pts)';
+        earnUserBadge.textContent = currentUserProfile ? currentUserProfile.username : '@guest';
     }
     if (earnPointsCount) {
         earnPointsCount.textContent = currentUserProfile ? String(currentUserProfile.points || 0) : '0';
@@ -460,7 +475,7 @@ function updateAllUserUI() {
         const dailyLimit = Math.max(1, Number(storeSettings.adDailyLimit) || 25);
         const today = getTodayDateStr();
         const usedToday = (currentUserProfile && currentUserProfile.dailyAdDate === today) ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
-        earnDailyBadge.textContent = `Today: ${usedToday} / ${dailyLimit} Ads`;
+        earnDailyBadge.textContent = usedToday + ' / ' + dailyLimit + ' Ads';
     }
     if (document.getElementById('earnRewardsList') && isRewardsLoaded) {
         renderEarnRewards();
@@ -968,13 +983,71 @@ function setupAppPreferencesToggles() {
         themeSwitch.addEventListener('change', () => {
             if (themeSwitch.checked) {
                 document.body.classList.add('light-mode');
-        document.documentElement.classList.add('light-mode');
+                document.documentElement.classList.add('light-mode');
                 localStorage.setItem('az_theme_mode', 'light');
             } else {
                 document.body.classList.remove('light-mode');
-        document.documentElement.classList.remove('light-mode');
+                document.documentElement.classList.remove('light-mode');
                 localStorage.setItem('az_theme_mode', 'dark');
             }
+        });
+    }
+
+    // Color Theme Drawer Toggle & Horizontal Swatches
+    const drawerTrigger = document.getElementById('btnTogglePaletteDrawer');
+    const drawerBody = document.getElementById('colorPaletteDrawer');
+    if (drawerTrigger && drawerBody) {
+        drawerTrigger.addEventListener('click', () => {
+            const isOpen = drawerBody.classList.toggle('open');
+            drawerTrigger.setAttribute('aria-expanded', String(isOpen));
+        });
+    }
+
+    document.querySelectorAll('.theme-swatch-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            applyColorTheme(btn.dataset.accent || 'blue', true);
+        });
+    });
+    applyColorTheme(localStorage.getItem('az_color_theme') || 'blue', false);
+
+    // Owner-Only Admin Panel Open/Close Button inside Settings
+    const toggleAdminBtn = document.getElementById('btnToggleAdminConsole');
+    const closeAdminBtn = document.getElementById('btnCloseAdminConsole');
+    const adminDashboard = document.getElementById('adminDashboard');
+
+    if (toggleAdminBtn && adminDashboard) {
+        toggleAdminBtn.addEventListener('click', () => {
+            if (!isSuperAdmin(auth.currentUser)) return;
+            const willOpen = adminDashboard.classList.contains('hidden');
+            if (willOpen) {
+                adminDashboard.classList.remove('hidden');
+                toggleAdminBtn.textContent = 'Close';
+                renderAdminData();
+                adminDashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+                adminDashboard.classList.add('hidden');
+                toggleAdminBtn.textContent = 'Open';
+            }
+        });
+    }
+
+    if (closeAdminBtn && adminDashboard) {
+        closeAdminBtn.addEventListener('click', () => {
+            adminDashboard.classList.add('hidden');
+            if (toggleAdminBtn) toggleAdminBtn.textContent = 'Open';
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    }
+
+    // Tap Settings Profile Strip -> View own Carrom-Style Profile Popup
+    const profileTap = document.getElementById('settingsProfileTap');
+    if (profileTap) {
+        profileTap.addEventListener('click', () => {
+            if (!currentUserProfile) return;
+            const sortedAll = [...allUsers].sort((a, b) => (Number(b.points) || 0) - (Number(a.points) || 0));
+            const myUid = auth.currentUser ? auth.currentUser.uid : null;
+            const rankIdx = myUid ? sortedAll.findIndex(u => (u.uid || u.id) === myUid) : -1;
+            openPlayerProfilePopup(currentUserProfile, rankIdx !== -1 ? (rankIdx + 1) : 1);
         });
     }
 

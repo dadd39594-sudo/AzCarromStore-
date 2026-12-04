@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script>if(localStorage.getItem('az_theme_mode')==='light') document.documentElement.classList.add('light-mode');</script>
+    <script>(function(){if(localStorage.getItem('az_theme_mode')==='light')document.documentElement.classList.add('light-mode');var a=localStorage.getItem('az_color_theme');if(a)document.documentElement.setAttribute('data-accent',a);})();</script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.3.2">
+    <link rel="stylesheet" href="style.css?v=12.4">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -70,60 +70,43 @@
             </form>
         </div>
 
-        <!-- ================= 2. USER PROFILE CARD (VISIBLE WHEN LOGGED IN) ================= -->
-        <div id="userProfileCard" class="add-box glass-panel profile-card-premium hidden" style="margin-top: 0;">
-            <div class="profile-header-row">
-                <div class="profile-identity-left">
-                    <img id="profileAvatar" src="images/Logo.png" alt="Avatar" class="profile-avatar-lg" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
-                    <div class="profile-meta">
-                        <div class="profile-name-row">
-                            <h2 id="profileName" class="distinct-title profile-fullname">Player Name</h2>
-                            <span id="profileUsername" class="username-pill">@player_000</span>
-                        </div>
-                        <p id="profileEmail" class="profile-email-text">user@gmail.com</p>
-                    </div>
+        <!-- ================= 2. SLIM USER PROFILE STRIP (VISIBLE WHEN LOGGED IN) ================= -->
+        <div id="userProfileCard" class="settings-profile-strip hidden">
+            <div id="settingsProfileTap" class="sps-left" role="button" tabindex="0">
+                <div class="sps-avatar-wrap">
+                    <img id="profileAvatar" src="images/Logo.png" alt="Avatar" class="sps-avatar" onerror="this.src='https://placehold.co/80x80/0d1428/00f3ff?text=AZ'">
                 </div>
-                <button type="button" id="userLogoutBtn" class="cyber-btn small-btn logout-btn">Sign Out</button>
-            </div>
-
-            <!-- 3 Compact Side-by-Side Stats Boxes (Always 3 Columns on Mobile & Desktop) -->
-            <div class="profile-stats-grid">
-                <div class="profile-stat-box stat-box-highlight">
-                    <span class="stat-label">Total Points</span>
-                    <span class="stat-val stat-points-glow">💎 <span id="profilePoints">0</span></span>
-                </div>
-                <div class="profile-stat-box">
-                    <span class="stat-label">Ads Watched</span>
-                    <span id="profileAdsWatched" class="stat-val neon-text-green">0</span>
-                </div>
-                <div class="profile-stat-box">
-                    <span class="stat-label">Referrals (+20)</span>
-                    <span id="profileReferrals" class="stat-val">0</span>
+                <div class="sps-meta">
+                    <div id="profileName" class="sps-name">Player</div>
+                    <div id="profileUsername" class="sps-username">@player</div>
                 </div>
             </div>
-
-            <!-- Compact Referral Link Bar -->
-            <div class="ref-box-wrapper">
-                <div class="ref-box-header">
-                    <span class="form-label" style="margin-bottom: 0;">Referral Link (+20 Pts / Friend)</span>
-                </div>
-                <div class="ref-input-row">
-                    <input type="text" id="profileRefInput" class="cyber-input ref-url-input" readonly value="https://azcarromstore.onrender.com/?ref=user">
-                    <button type="button" id="btnCopyProfileRef" class="cyber-btn compact-copy-btn">📋 Copy</button>
-                </div>
-                <p id="refCopyToast" class="hidden" style="margin-top: 6px; font-size: 0.76rem; color: var(--accent-emerald); font-weight: 600;">✅ Referral link copied to clipboard!</p>
+            <div class="sps-actions">
+                <button type="button" id="btnOpenProfileEditor" class="sps-icon-btn sps-edit-btn" aria-label="Edit Profile" title="Edit Profile">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                    </svg>
+                </button>
+                <button type="button" id="userLogoutBtn" class="sps-icon-btn sps-logout-btn" aria-label="Sign Out" title="Sign Out">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </button>
             </div>
         </div>
 
-        <!-- ================= 3. APP SETTINGS CARD (VISIBLE TO EVERYONE) ================= -->
-        <div class="add-box glass-panel">
-            <h3>App Preferences</h3>
+        <!-- ================= 3. APP SETTINGS & COLOR THEME DRAWER ================= -->
+        <div class="add-box glass-panel settings-compact-box">
+            <h3 class="settings-box-heading">Appearance &amp; Alerts</h3>
             <div class="settings-toggle-list">
-                <!-- Dark / Light Mode iOS Toggle Switch -->
+                <!-- Dark / Light Mode Toggle -->
                 <div class="setting-row-item">
                     <div class="setting-text-col">
                         <div class="setting-item-title">Light Mode</div>
-                        <div class="setting-item-sub">Switch between Dark Frosted Glass and Pearl Light Mode</div>
+                        <div class="setting-item-sub">Switch Dark / Light theme</div>
                     </div>
                     <label class="switch" aria-label="Toggle Light Mode">
                         <input type="checkbox" id="toggleThemeSwitch">
@@ -131,11 +114,56 @@
                     </label>
                 </div>
 
-                <!-- Browser Push Alerts iOS Toggle Switch -->
+                <!-- Collapsible Color Theme Palette Drawer (Right below Dark/Light) -->
+                <div class="palette-drawer-wrap">
+                    <button type="button" id="btnTogglePaletteDrawer" class="palette-drawer-trigger" aria-expanded="true">
+                        <div class="palette-trigger-left">
+                            <span id="activePaletteDot" class="palette-live-dot"></span>
+                            <div class="setting-text-col" style="text-align: left;">
+                                <div class="setting-item-title">Color Theme</div>
+                                <div id="activePaletteLabel" class="setting-item-sub">Blue Navy</div>
+                            </div>
+                        </div>
+                        <svg class="palette-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+
+                    <div id="colorPaletteDrawer" class="palette-drawer-body open">
+                        <div class="palette-slider-track" role="radiogroup" aria-label="Color Themes">
+                            <button type="button" class="theme-swatch-btn active" data-accent="blue" data-label="Blue Navy">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                <span class="swatch-name">Navy</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="red" data-label="Crimson Red">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                <span class="swatch-name">Red</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="yellow" data-label="Cyber Gold">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #fbbf24, #d97706);"></span>
+                                <span class="swatch-name">Yellow</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="green" data-label="Emerald Neon">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #10b981, #059669);"></span>
+                                <span class="swatch-name">Green</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="purple" data-label="Royal Purple">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #c084fc, #7c3aed);"></span>
+                                <span class="swatch-name">Purple</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="orange" data-label="Sunset Fire">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                <span class="swatch-name">Orange</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Browser Push Alerts Toggle -->
                 <div class="setting-row-item">
                     <div class="setting-text-col">
-                        <div class="setting-item-title">Browser Push Alerts</div>
-                        <div class="setting-item-sub">Receive instant system notifications when new VIP drops go live</div>
+                        <div class="setting-item-title">Push Alerts</div>
+                        <div class="setting-item-sub">Instant VIP drop alerts</div>
                     </div>
                     <label class="switch" aria-label="Toggle Browser Push Alerts">
                         <input type="checkbox" id="togglePushSwitch">
@@ -143,6 +171,18 @@
                     </label>
                 </div>
             </div>
+        </div>
+
+        <!-- ================= 3B. OWNER-ONLY ADMIN PANEL BUTTON (HIDDEN FOR NORMAL USERS) ================= -->
+        <div id="ownerAdminEntryCard" class="owner-admin-entry hidden">
+            <div class="oae-left">
+                <div class="oae-icon">🛡️</div>
+                <div>
+                    <div class="oae-title">Admin Panel</div>
+                    <div class="oae-sub">Owner access only</div>
+                </div>
+            </div>
+            <button type="button" id="btnToggleAdminConsole" class="cyber-btn oae-open-btn">Open</button>
         </div>
 
         <!-- ================= 4. SUPER ADMIN CONSOLE SECTION (OWNER ONLY: dadd39594@gmail.com) ================= -->
@@ -157,7 +197,7 @@
                     </div>
                     <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Manage products, drops, 15s ads, rewards, email webhooks, and backups.</p>
                 </div>
-                <button id="logoutBtn" class="cyber-btn small-btn logout-btn">Log Out</button>
+                <div style="display:flex;gap:8px;flex-shrink:0;"><button type="button" id="btnCloseAdminConsole" class="cyber-btn small-btn">Close</button><button id="logoutBtn" class="cyber-btn small-btn logout-btn">Log Out</button></div>
             </div>
 
             <!-- TOGGLE TABS (5 TABS INCLUDING REWARDS & ADS) -->
@@ -480,6 +520,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=12.3.2"></script>
+    <script type="module" src="app.js?v=12.4"></script>
 </body>
 </html>
