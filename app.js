@@ -71,6 +71,11 @@ let storeSettings = {
 let products = [];
 let giveaways = [];
 let rewards = [];
+let tasks = [];
+let myTaskSubs = [];
+let adminTaskSubs = [];
+let myTaskSubsUnsub = null;
+let adminTaskSubsUnsub = null;
 let socialLinks = [];
 let allUsers = [];
 let orders = [];
@@ -124,6 +129,7 @@ function hydrateCachedState() {
     const cachedProducts = loadCache('az_cache_products');
     const cachedGiveaways = loadCache('az_cache_giveaways');
     const cachedRewards = loadCache('az_cache_rewards');
+    const cachedTasks = loadCache('az_cache_tasks');
     const cachedUsers = loadCache('az_cache_users');
     const cachedSocials = loadCache('az_cache_socials');
     const cachedSettings = loadCache('az_cache_settings');
@@ -133,12 +139,14 @@ function hydrateCachedState() {
     if (Array.isArray(cachedProducts)) { products = cachedProducts; isProductsLoaded = true; }
     if (Array.isArray(cachedGiveaways)) { giveaways = cachedGiveaways; isGiveawaysLoaded = true; }
     if (Array.isArray(cachedRewards)) { rewards = cachedRewards; isRewardsLoaded = true; }
+    if (Array.isArray(cachedTasks)) { tasks = cachedTasks; }
     if (Array.isArray(cachedUsers)) allUsers = cachedUsers;
     if (Array.isArray(cachedSocials)) socialLinks = cachedSocials;
     if (cachedSettings && typeof cachedSettings === 'object') storeSettings = { ...storeSettings, ...cachedSettings };
     if (cachedProfile && typeof cachedProfile === 'object') currentUserProfile = cachedProfile;
     renderProductsHome();
     renderGiveawaysUser();
+    renderEarnTasks();
     renderEarnRewards();
     renderLeaderboard();
     renderFloatingSocials();
@@ -1371,6 +1379,15 @@ function evaluateNotificationsAndFeed() {
             createdAt: g.createdAt || 0,
             href: 'giveaway.html'
         })),
+        ...tasks.map(t => ({
+            id: `task_${t.id}`,
+            rawId: t.id,
+            type: 'Task',
+            title: (t.title || 'New Task') + (t.reward ? (' (' + t.reward + ')') : ''),
+            img: t.img || 'images/Logo.png',
+            createdAt: t.createdAt || 0,
+            href: 'earn.html'
+        })),
         ...rewards.map(r => ({
             id: `rew_${r.id}`,
             rawId: r.id,
@@ -1405,7 +1422,7 @@ function evaluateNotificationsAndFeed() {
                     ? '🛒 New Product Added!'
                     : item.type === 'Giveaway'
                         ? '🎁 New Giveaway Drop!'
-                        : '💎 New VIP Reward!';
+                        : item.type === 'Task' ? '💰 New Task Available!' : '💎 New VIP Reward!';
                 dispatchStoreNotification(heading, item.title, item.img, item.href, item.id);
             }
         });
@@ -1593,6 +1610,17 @@ function loadDataFromFirestore() {
         }
     });
 
+    // 4B. Listen to Tasks Collection
+    onSnapshot(collection(db, "tasks"), (snapshot) => {
+        const loaded = [];
+        snapshot.forEach(d => loaded.push({ id: d.id, ...d.data() }));
+        tasks = loaded.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        saveCache('az_cache_tasks', tasks);
+        if (document.getElementById('earnTasksList')) renderEarnTasks();
+        if (document.getElementById('adminTaskList')) renderAdminTasks();
+        evaluateNotificationsAndFeed();
+    }, (error) => console.warn("Tasks snapshot skipped:", error.code || error.message));
+
     // 5. Listen to Users Collection (For Live Leaderboard, Rank-Up Alerts & Email Broadcasts)
     onSnapshot(collection(db, "users"), (snapshot) => {
         const loaded = [];
@@ -1723,6 +1751,8 @@ function initRouteOnce(route) {
         renderGiveawaysUser();
     } else if (route === 'earn.html') {
         initEarnPage();
+        setupEarnSubTabs();
+        renderEarnTasks();
         renderEarnRewards();
         renderLeaderboard(false);
         updateAllUserUI();
@@ -1766,7 +1796,7 @@ async function ensureRouteMounted(route) {
             host.appendChild(view);
 
             // Adopt static route modals onto document.body so they work above any view
-            const modalIds = ['productModal', 'leaderboardModal', 'refShareSheet', 'loginGateModal', 'adWatchModal', 'rewardClaimModal'];
+            const modalIds = ['productModal', 'leaderboardModal', 'refShareSheet', 'loginGateModal', 'adWatchModal', 'rewardClaimModal', 'taskDetailModal'];
             modalIds.forEach((mid) => {
                 if (document.getElementById(mid)) return;
                 const mEl = docParsed.getElementById(mid);
@@ -1855,7 +1885,7 @@ async function switchSpaRoute(route, pushHistory = true) {
     // Instant in-memory UI refresh (0ms network wait)
     if (route === 'index.html') renderProductsHome();
     else if (route === 'giveaway.html') { renderGiveawaysUser(); injectSocialBarIfAllowed(); }
-    else if (route === 'earn.html') { renderEarnRewards(); renderLeaderboard(false); injectSocialBarIfAllowed(); }
+    else if (route === 'earn.html') { renderEarnTasks(); renderEarnRewards(); renderLeaderboard(false); injectSocialBarIfAllowed(); }
     else if (route === 'admin.html') {
         updateAllUserUI();
         syncPaymentGatewayInputs();
@@ -3713,6 +3743,10 @@ function stopUserAndAdminKeyListeners() {
     if (myOrdersUnsubscribe) { myOrdersUnsubscribe(); myOrdersUnsubscribe = null; }
     if (keyStockUnsubscribe) { keyStockUnsubscribe(); keyStockUnsubscribe = null; }
     if (ordersUnsubscribe) { ordersUnsubscribe(); ordersUnsubscribe = null; }
+    if (myTaskSubsUnsub) { myTaskSubsUnsub(); myTaskSubsUnsub = null; }
+    if (adminTaskSubsUnsub) { adminTaskSubsUnsub(); adminTaskSubsUnsub = null; }
+    myTaskSubs = [];
+    adminTaskSubs = [];
     myOrders = [];
     keyStock = [];
     orders = [];
@@ -3735,6 +3769,17 @@ function startUserAndAdminKeyListeners(user) {
         }, (err) => console.warn('My orders listener skipped:', err.code || err.message));
     } catch (e) {}
 
+    // 1B. Real-time listener for current user's own task submissions
+    try {
+        const tq = query(collection(db, "taskSubmissions"), where("uid", "==", user.uid));
+        myTaskSubsUnsub = onSnapshot(tq, (snap) => {
+            const list = [];
+            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+            myTaskSubs = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            if (document.getElementById('earnTasksList')) renderEarnTasks();
+        }, (err) => console.warn('My task submissions skipped:', err.code || err.message));
+    } catch (e) {}
+
     // 2. Owner-only listeners for private Key Stock & all incoming Orders
     if (isSuperAdmin(user)) {
         keyStockUnsubscribe = onSnapshot(collection(db, "keyStock"), (snap) => {
@@ -3752,6 +3797,13 @@ function startUserAndAdminKeyListeners(user) {
             orders = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
             if (document.getElementById('adminOrdersList')) renderAdminOrders();
         }, (err) => console.warn('Admin orders listener warning:', err.code || err.message));
+
+        adminTaskSubsUnsub = onSnapshot(collection(db, "taskSubmissions"), (snap) => {
+            const list = [];
+            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+            adminTaskSubs = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            if (document.getElementById('adminTaskSubList')) renderAdminTaskSubs();
+        }, (err) => console.warn('Admin task submissions warning:', err.code || err.message));
     }
 }
 
@@ -5098,6 +5150,7 @@ function initSettingsAndAdminPage() {
 
     setupProductForm();
     setupGiveawayForm();
+    setupTaskForm();
     setupRewardsAndAdForm();
     setupKeyStockForm();
     setupPaymentGatewayForm();
@@ -5734,6 +5787,7 @@ function editReward(id) {
     updateAdRotationCountUI();
     document.getElementById('rewCancelBtn').classList.remove('hidden');
     goToAdminSwipePage(2);
+    switchAdminEarnSubTab('rewards');
     scrollAdminPageToTop('adminPageRewards');
 }
 
@@ -6306,6 +6360,517 @@ function resetGiveawayForm() {
     document.getElementById('giveCancelBtn').classList.add('hidden');
 }
 
+/* AZ_TASKS_ENGINE_V13_5_START */
+function getStartedTaskIdsSet() {
+    const arr = loadCache('az_started_tasks');
+    return new Set(Array.isArray(arr) ? arr.map(String) : []);
+}
+
+function markTaskStartedLocal(taskId) {
+    const set = getStartedTaskIdsSet();
+    set.add(String(taskId));
+    saveCache('az_started_tasks', Array.from(set).slice(-100));
+}
+
+function getLocalTaskSubsMap() {
+    const obj = loadCache('az_my_task_subs');
+    return (obj && typeof obj === 'object') ? obj : {};
+}
+
+function saveLocalTaskSub(taskId, subObj) {
+    const map = getLocalTaskSubsMap();
+    map[String(taskId)] = subObj;
+    saveCache('az_my_task_subs', map);
+}
+
+function getUserSubForTask(taskId) {
+    const live = myTaskSubs.find(s => s.taskId === taskId);
+    if (live) return live;
+    const localMap = getLocalTaskSubsMap();
+    return localMap[String(taskId)] || null;
+}
+
+function setupEarnSubTabs() {
+    const tabTasks = document.getElementById('earnTabTasks');
+    const tabRewards = document.getElementById('earnTabRewards');
+    const panelTasks = document.getElementById('earnTasksPanel');
+    const panelRewards = document.getElementById('earnRewardsPanel');
+    if (!tabTasks || !tabRewards || !panelTasks || !panelRewards) return;
+
+    const activate = (mode) => {
+        const isTasks = (mode === 'tasks');
+        tabTasks.classList.toggle('active', isTasks);
+        tabRewards.classList.toggle('active', !isTasks);
+        panelTasks.classList.toggle('hidden', !isTasks);
+        panelRewards.classList.toggle('hidden', isTasks);
+    };
+
+    tabTasks.onclick = () => activate('tasks');
+    tabRewards.onclick = () => activate('rewards');
+}
+
+function renderEarnTasks() {
+    const list = document.getElementById('earnTasksList');
+    const countBadge = document.getElementById('earnTasksCountBadge');
+    if (countBadge) {
+        if (tasks.length > 0) {
+            countBadge.textContent = String(tasks.length);
+            countBadge.classList.remove('hidden');
+        } else {
+            countBadge.classList.add('hidden');
+        }
+    }
+    if (!list) return;
+    list.innerHTML = '';
+
+    if (tasks.length === 0) {
+        list.innerHTML =
+            '<div class="glass-panel" style="padding: 28px 18px; text-align: center; border-radius: 18px;">' +
+                '<p style="color: var(--title-accent); font-weight: 700; font-size: 0.94rem;">No Tasks Yet</p>' +
+                '<p style="color: var(--text-muted); font-size: 0.78rem; margin-top: 4px;">Check back soon for new tasks.</p>' +
+            '</div>';
+        return;
+    }
+
+    const startedSet = getStartedTaskIdsSet();
+
+    tasks.forEach((task) => {
+        const sub = getUserSubForTask(task.id);
+        const st = sub ? (sub.status || 'pending') : (startedSet.has(task.id) ? 'started' : 'new');
+        const safeCol = getSafeNameColor(task.titleColor);
+        const newTag = isItemNew(task.createdAt) ? '<span class="ecc-new-tag">NEW</span>' : '';
+        const ptsText = Number(task.points) > 0 ? (' + ' + Number(task.points) + ' Pts') : '';
+
+        let btnLabel = 'Start →';
+        let btnCls = 'watch-ad';
+        if (st === 'started') { btnLabel = '📩 Submit'; btnCls = 'claim-ready'; }
+        else if (st === 'pending') { btnLabel = '⏳ Pending'; btnCls = 'task-pending'; }
+        else if (st === 'approved') { btnLabel = '✅ Done'; btnCls = 'claim-ready'; }
+        else if (st === 'rejected') { btnLabel = '↻ Retry'; btnCls = 'task-retry'; }
+
+        const card = document.createElement('div');
+        card.className = 'earn-compact-card task-compact-card' + (st === 'approved' ? ' unlocked' : '');
+        card.innerHTML =
+            '<div class="ecc-top-row">' +
+                '<img src="' + escapeHtml(task.img || 'images/Logo.png') + '" class="ecc-thumb" alt="' + escapeHtml(task.title) + '" onerror="this.src=\'https://placehold.co/96x96/0d1428/00f3ff?text=TASK\'">' +
+                '<div class="ecc-info">' +
+                    '<div class="ecc-title-row">' +
+                        '<h3 class="ecc-title' + (safeCol ? ' has-custom-color' : '') + '"' + (safeCol ? ' style="--prod-name-color:' + safeCol + ';"' : '') + '>' + escapeHtml(task.title || 'Task') + '</h3>' +
+                        newTag +
+                    '</div>' +
+                    '<div class="tcc-desc-preview">' + escapeHtml((task.desc || '').slice(0, 68)) + '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="ecc-bottom-row">' +
+                '<span class="tcc-reward-pill">💵 ' + escapeHtml(task.reward || '₹0') + ptsText + '</span>' +
+                '<button type="button" class="cyber-btn ecc-action-btn ' + btnCls + '">' + btnLabel + '</button>' +
+            '</div>';
+
+        card.addEventListener('click', () => openTaskDetailModal(task));
+        list.appendChild(card);
+    });
+}
+
+function openTaskDetailModal(task) {
+    if (!auth.currentUser || !currentUserProfile) {
+        openUniversalLoginModal();
+        return;
+    }
+
+    const modal = document.getElementById('taskDetailModal');
+    if (!modal) return;
+
+    const mainWrap = document.getElementById('tdMainWrap');
+    const successWrap = document.getElementById('tdSuccessWrap');
+    const imgEl = document.getElementById('tdImg');
+    const titleEl = document.getElementById('tdTitle');
+    const rewardEl = document.getElementById('tdRewardPill');
+    const descEl = document.getElementById('tdDesc');
+    const startWrap = document.getElementById('tdStartWrap');
+    const submitWrap = document.getElementById('tdSubmitWrap');
+    const startBtn = document.getElementById('tdStartBtn');
+    const reopenBtn = document.getElementById('tdReopenBtn');
+    const noteInput = document.getElementById('tdNoteInput');
+    const submitBtn = document.getElementById('tdSubmitBtn');
+    const successSub = document.getElementById('tdSuccessSub');
+    const waBtn = document.getElementById('tdWaBtn');
+    const tgBtn = document.getElementById('tdTgBtn');
+    const doneBtn = document.getElementById('tdDoneBtn');
+    const closeBtn = document.getElementById('tdCloseBtn');
+
+    const closeModal = () => modal.classList.add('hidden');
+    if (closeBtn) closeBtn.onclick = closeModal;
+    if (doneBtn) doneBtn.onclick = closeModal;
+    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
+
+    const bindContactButtons = (noteStr) => {
+        const uName = currentUserProfile.name || 'Player';
+        const uHandle = currentUserProfile.username || '@player';
+        const uEmail = currentUserProfile.email || (auth.currentUser && auth.currentUser.email) || '';
+        const msg = 'Hello AZ Carrom Store! I completed a task ✅\nTask: *' + (task.title || 'Task') + '* (' + (task.reward || '') + ')\nUsername: *' + uHandle + '* (' + uName + ')\nEmail: ' + uEmail + (noteStr ? ('\nNote: ' + noteStr) : '');
+        const encoded = encodeURIComponent(msg);
+
+        if (waBtn) {
+            waBtn.onclick = () => {
+                const cleanPhone = (storeSettings.whatsapp || '').toString().trim().replace(/[^0-9]/g, '');
+                window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encoded, '_blank');
+            };
+        }
+        if (tgBtn) {
+            tgBtn.onclick = () => {
+                const tgUser = extractTelegramUsername(storeSettings.telegram);
+                window.open('https://t.me/' + tgUser + '?text=' + encoded, '_blank');
+            };
+        }
+    };
+
+    const existingSub = getUserSubForTask(task.id);
+    if (existingSub && (existingSub.status === 'pending' || existingSub.status === 'approved')) {
+        if (mainWrap) mainWrap.classList.add('hidden');
+        if (successWrap) successWrap.classList.remove('hidden');
+        if (successSub) {
+            successSub.textContent = existingSub.status === 'approved'
+                ? 'Verified ✓ This task has been approved by Admin.'
+                : 'Your details were sent to Admin automatically. Message Admin for fast verification.';
+        }
+        bindContactButtons(existingSub.note || '');
+        modal.classList.remove('hidden');
+        return;
+    }
+
+    if (mainWrap) mainWrap.classList.remove('hidden');
+    if (successWrap) successWrap.classList.add('hidden');
+
+    if (imgEl) {
+        if (task.img && task.img.trim()) {
+            imgEl.src = task.img;
+            imgEl.classList.remove('hidden');
+        } else {
+            imgEl.src = '';
+            imgEl.classList.add('hidden');
+        }
+    }
+    if (titleEl) {
+        titleEl.textContent = task.title || 'Task';
+        const c = getSafeNameColor(task.titleColor);
+        if (c) {
+            titleEl.style.setProperty('--prod-name-color', c);
+            titleEl.classList.add('has-custom-color');
+        } else {
+            titleEl.style.removeProperty('--prod-name-color');
+            titleEl.classList.remove('has-custom-color');
+        }
+    }
+    if (rewardEl) {
+        const ptsTxt = Number(task.points) > 0 ? (' + ' + Number(task.points) + ' Pts') : '';
+        rewardEl.textContent = (task.reward || '₹0') + ptsTxt;
+    }
+    if (descEl) descEl.textContent = task.desc || 'Complete the task and tap Submit.';
+    if (noteInput) noteInput.value = '';
+
+    const startedAlready = getStartedTaskIdsSet().has(task.id);
+    if (startWrap) startWrap.classList.toggle('hidden', startedAlready);
+    if (submitWrap) submitWrap.classList.toggle('hidden', !startedAlready);
+
+    const launchTaskUrl = () => {
+        markTaskStartedLocal(task.id);
+        if (startWrap) startWrap.classList.add('hidden');
+        if (submitWrap) submitWrap.classList.remove('hidden');
+        renderEarnTasks();
+        if (task.link) window.open(task.link, '_blank', 'noopener,noreferrer');
+    };
+
+    if (startBtn) startBtn.onclick = launchTaskUrl;
+    if (reopenBtn) reopenBtn.onclick = () => { if (task.link) window.open(task.link, '_blank', 'noopener,noreferrer'); };
+
+    if (submitBtn) {
+        submitBtn.onclick = async () => {
+            const noteStr = (noteInput ? noteInput.value : '').trim().slice(0, 300);
+            const uName = currentUserProfile.name || 'Player';
+            const uHandle = currentUserProfile.username || '@player';
+            const uEmail = currentUserProfile.email || (auth.currentUser && auth.currentUser.email) || '';
+
+            const subPayload = {
+                taskId: task.id,
+                taskTitle: task.title || 'Task',
+                taskReward: task.reward || '',
+                taskPoints: Number(task.points) || 0,
+                taskLink: task.link || '',
+                uid: auth.currentUser.uid,
+                userName: uName,
+                username: uHandle,
+                userEmail: uEmail,
+                note: noteStr,
+                status: 'pending',
+                createdAt: Date.now()
+            };
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ Sending...';
+
+            try {
+                await addDoc(collection(db, "taskSubmissions"), subPayload);
+            } catch (err) {
+                console.warn('Firestore taskSubmissions write warning:', err.code || err.message);
+            }
+
+            saveLocalTaskSub(task.id, subPayload);
+
+            // Auto-send details to Admin Email via configured Email Webhook
+            triggerEmailWebhook({
+                type: 'TASK_SUBMITTED',
+                taskId: task.id,
+                taskTitle: subPayload.taskTitle,
+                taskReward: subPayload.taskReward,
+                taskLink: subPayload.taskLink,
+                userName: uName,
+                username: uHandle,
+                userEmail: uEmail,
+                note: noteStr,
+                subject: '✅ Task Completed: ' + subPayload.taskTitle + ' by ' + uHandle,
+                message: 'Task: ' + subPayload.taskTitle + ' (' + subPayload.taskReward + ')\nTask Link: ' + subPayload.taskLink + '\nUser: ' + uName + ' (' + uHandle + ')\nEmail: ' + uEmail + (noteStr ? ('\nUser Note: ' + noteStr) : '')
+            });
+
+            submitBtn.disabled = false;
+            submitBtn.textContent = '📩 Submit Task';
+
+            if (mainWrap) mainWrap.classList.add('hidden');
+            if (successWrap) successWrap.classList.remove('hidden');
+            if (successSub) {
+                successSub.textContent = 'Your details were sent to Admin automatically. Message Admin for fast verification.';
+            }
+            bindContactButtons(noteStr);
+            renderEarnTasks();
+        };
+    }
+
+    modal.classList.remove('hidden');
+}
+
+// ================= ADMIN: TASKS & SUBMISSIONS MANAGER =================
+function switchAdminEarnSubTab(tabKey) {
+    const map = {
+        tasks:   { btn: 'admSubTabTasks',   panel: 'admSubPanelTasks' },
+        subs:    { btn: 'admSubTabSubs',    panel: 'admSubPanelSubs' },
+        rewards: { btn: 'admSubTabRewards', panel: 'admSubPanelRewards' }
+    };
+    Object.entries(map).forEach(([k, ids]) => {
+        document.getElementById(ids.btn)?.classList.toggle('active', k === tabKey);
+        document.getElementById(ids.panel)?.classList.toggle('hidden', k !== tabKey);
+    });
+}
+
+function setupTaskForm() {
+    bindColorSlider('task', 'taskTitleColor', 'taskTitle');
+
+    const subTabsWrap = document.getElementById('admEarnSubTabs');
+    if (subTabsWrap) {
+        subTabsWrap.querySelectorAll('.adm-sub-tab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => switchAdminEarnSubTab(btn.dataset.subtab || 'tasks'));
+        });
+    }
+
+    const form = document.getElementById('taskForm');
+    if (form) {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await saveTaskData();
+        });
+    }
+
+    const cancelBtn = document.getElementById('taskCancelBtn');
+    if (cancelBtn) cancelBtn.addEventListener('click', resetTaskForm);
+}
+
+async function saveTaskData() {
+    if (!isSuperAdmin()) return;
+
+    const editId = document.getElementById('taskEditId')?.value || '';
+    const taskData = {
+        title: (document.getElementById('taskTitle')?.value || '').trim(),
+        titleColor: getSafeNameColor(document.getElementById('taskTitleColor')?.value || ''),
+        reward: (document.getElementById('taskReward')?.value || '').trim(),
+        points: Math.max(0, Number(document.getElementById('taskPoints')?.value) || 0),
+        img: (document.getElementById('taskImageUrl')?.value || '').trim(),
+        link: (document.getElementById('taskLink')?.value || '').trim(),
+        desc: (document.getElementById('taskDesc')?.value || '').trim()
+    };
+
+    try {
+        if (editId) {
+            const existing = tasks.find(t => t.id === editId);
+            taskData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
+            await updateDoc(doc(db, "tasks", editId), taskData);
+        } else {
+            taskData.createdAt = Date.now();
+            await addDoc(collection(db, "tasks"), taskData);
+            dispatchNewPostEmailAlert("Task (" + taskData.reward + ")", taskData.title, taskData.desc);
+        }
+        const okEl = document.getElementById('taskSaveSuccess');
+        if (okEl) {
+            okEl.classList.remove('hidden');
+            setTimeout(() => okEl.classList.add('hidden'), 2600);
+        }
+        resetTaskForm();
+    } catch (err) {
+        console.error('Error saving task:', err);
+        showCustomAlert('Could not save task. Verify Firebase Rules for tasks collection.');
+    }
+}
+
+function renderAdminTasks() {
+    const list = document.getElementById('adminTaskList');
+    const countEl = document.getElementById('admTaskCount');
+    if (countEl) countEl.textContent = String(tasks.length);
+    if (!list) return;
+    list.innerHTML = '';
+
+    if (tasks.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No tasks</div>';
+        return;
+    }
+
+    tasks.forEach((t) => {
+        const col = getSafeNameColor(t.titleColor);
+        const ptsTxt = Number(t.points) > 0 ? (' • +' + Number(t.points) + ' Pts') : '';
+        const div = document.createElement('div');
+        div.className = 'adm-item-card';
+        div.innerHTML =
+            '<img src="' + escapeHtml(t.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=TASK\'">' +
+            '<div class="adm-item-info">' +
+                '<div class="adm-item-title"' + (col ? ' style="color:' + col + ';"' : '') + '>' + escapeHtml(t.title || 'Task') + '</div>' +
+                '<div class="adm-item-sub">💵 ' + escapeHtml(t.reward || '₹0') + ptsTxt + '</div>' +
+            '</div>' +
+            '<div class="adm-item-btns">' +
+                '<button type="button" onclick="editTask(\'' + t.id + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteTask(\'' + t.id + '\')" class="adm-mini-btn del">Del</button>' +
+            '</div>';
+        list.appendChild(div);
+    });
+}
+
+function editTask(id) {
+    const t = tasks.find(x => x.id === id);
+    if (!t) return;
+
+    document.getElementById('taskEditId').value = t.id;
+    document.getElementById('taskTitle').value = t.title || '';
+    selectAdminTitleColor('task', 'taskTitleColor', 'taskTitle', t.titleColor || '');
+    document.getElementById('taskReward').value = t.reward || '';
+    document.getElementById('taskPoints').value = Number(t.points) || 0;
+    document.getElementById('taskImageUrl').value = t.img || '';
+    document.getElementById('taskLink').value = t.link || '';
+    document.getElementById('taskDesc').value = t.desc || '';
+
+    document.getElementById('taskFormTitle').textContent = 'Edit Task';
+    document.getElementById('taskSubmitBtn').textContent = 'Update Task';
+    document.getElementById('taskCancelBtn').classList.remove('hidden');
+    goToAdminSwipePage(2);
+    switchAdminEarnSubTab('tasks');
+    scrollAdminPageToTop('adminPageRewards');
+}
+
+async function deleteTask(id) {
+    if (!isSuperAdmin()) return;
+    if (await showCustomConfirm({ icon: '🗑️', title: 'Delete Task', message: 'Delete this task?', confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
+        try {
+            await deleteDoc(doc(db, "tasks", id));
+        } catch (err) {
+            console.error('Error deleting task:', err);
+        }
+    }
+}
+
+function resetTaskForm() {
+    const f = document.getElementById('taskForm');
+    if (f) f.reset();
+    document.getElementById('taskEditId').value = '';
+    selectAdminTitleColor('task', 'taskTitleColor', 'taskTitle', '');
+    document.getElementById('taskPoints').value = '0';
+    document.getElementById('taskFormTitle').textContent = 'Add Task';
+    document.getElementById('taskSubmitBtn').textContent = 'Publish Task';
+    document.getElementById('taskCancelBtn').classList.add('hidden');
+}
+
+function renderAdminTaskSubs() {
+    const list = document.getElementById('adminTaskSubList');
+    const countEl = document.getElementById('admTaskSubCount');
+    const pendingDot = document.getElementById('admSubBadgePending');
+    const pendingCount = adminTaskSubs.filter(s => (s.status || 'pending') === 'pending').length;
+
+    if (countEl) countEl.textContent = String(adminTaskSubs.length);
+    if (pendingDot) {
+        if (pendingCount > 0) {
+            pendingDot.textContent = String(pendingCount);
+            pendingDot.classList.remove('hidden');
+        } else {
+            pendingDot.classList.add('hidden');
+        }
+    }
+    if (!list) return;
+
+    if (adminTaskSubs.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No submissions yet</div>';
+        return;
+    }
+
+    list.innerHTML = '';
+    adminTaskSubs.slice(0, 40).forEach((s) => {
+        const st = s.status || 'pending';
+        const div = document.createElement('div');
+        div.className = 'adm-order-card';
+        div.innerHTML =
+            '<div class="adm-order-top">' +
+                '<span class="adm-order-id">' + escapeHtml(s.username || '@user') + ' • ' + escapeHtml(s.taskReward || '') + '</span>' +
+                '<span class="adm-order-status ' + escapeHtml(st) + '">' + escapeHtml(st) + '</span>' +
+            '</div>' +
+            '<div class="adm-item-title">' + escapeHtml(s.taskTitle || 'Task') + '</div>' +
+            '<div class="adm-item-sub">' + escapeHtml(s.userName || 'Player') + (s.userEmail ? (' • ' + escapeHtml(s.userEmail)) : '') + '</div>' +
+            (s.note ? ('<div class="adm-item-sub" style="color:var(--accent-cyan);">Note: ' + escapeHtml(s.note) + '</div>') : '') +
+            '<div class="adm-order-actions">' +
+                (st === 'pending'
+                    ? '<button type="button" onclick="updateAdminTaskSubStatus(\'' + s.id + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
+                      '<button type="button" onclick="updateAdminTaskSubStatus(\'' + s.id + '\', \'rejected\')" class="adm-mini-btn del">Reject</button>'
+                    : '') +
+                '<button type="button" onclick="deleteAdminTaskSub(\'' + s.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Del</button>' +
+            '</div>';
+        list.appendChild(div);
+    });
+}
+
+async function updateAdminTaskSubStatus(subId, newStatus) {
+    if (!isSuperAdmin()) return;
+    const sub = adminTaskSubs.find(x => x.id === subId);
+    if (!sub) return;
+
+    try {
+        await updateDoc(doc(db, "taskSubmissions", subId), {
+            status: newStatus,
+            reviewedAt: Date.now()
+        });
+        if (newStatus === 'approved' && Number(sub.taskPoints) > 0 && sub.uid) {
+            await updateDoc(doc(db, "users", sub.uid), {
+                points: increment(Number(sub.taskPoints))
+            }).catch(() => {});
+        }
+    } catch (err) {
+        console.error('Error updating task submission:', err);
+        showCustomAlert('Could not update submission.');
+    }
+}
+
+async function deleteAdminTaskSub(subId) {
+    if (!isSuperAdmin()) return;
+    const ok = await showCustomConfirm({ icon: '🗑️', title: 'Delete Submission', message: 'Delete this task submission?', confirmText: 'Delete', cancelText: 'Cancel', danger: true });
+    if (!ok) return;
+    try {
+        await deleteDoc(doc(db, "taskSubmissions", subId));
+    } catch (err) {
+        console.error('Error deleting task submission:', err);
+    }
+}
+/* AZ_TASKS_ENGINE_V13_5_END */
+
 // =========================================================================
 // MODULE COMPATIBILITY LAYER
 // =========================================================================
@@ -6320,3 +6885,7 @@ window.deleteReward = deleteReward;
 window.updateAdminOrderStatus = updateAdminOrderStatus;
 window.deleteKeyStockItem = deleteKeyStockItem;
 window.deleteAdminOrder = deleteAdminOrder;
+window.editTask = editTask;
+window.deleteTask = deleteTask;
+window.updateAdminTaskSubStatus = updateAdminTaskSubStatus;
+window.deleteAdminTaskSub = deleteAdminTaskSub;

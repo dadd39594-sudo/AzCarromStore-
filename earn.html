@@ -11,7 +11,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=13.4">
+    <link rel="stylesheet" href="style.css?v=13.5">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="index, follow">
@@ -113,29 +113,34 @@
             <p id="earnStatusToast" class="earn-mini-toast hidden"></p>
         </div>
 
-        <!-- SECTION B: COMPACT REWARD CARDS -->
-        <div class="home-top-bar" style="margin-top: 18px;">
-            <h2 class="home-heading" style="font-size: 1.05rem;">Rewards</h2>
-            <span class="home-live-pill"><span class="live-dot"></span>Active</span>
+        <!-- SECTION B: TASKS & REWARDS SWITCHER (v13.5) -->
+        <div class="earn-mode-tabs" role="tablist" aria-label="Earn Sections">
+            <button type="button" id="earnTabTasks" class="earn-mode-btn active" data-earn-tab="tasks">
+                <span>💰 Tasks</span>
+                <span id="earnTasksCountBadge" class="earn-tab-count hidden">0</span>
+            </button>
+            <button type="button" id="earnTabRewards" class="earn-mode-btn" data-earn-tab="rewards">
+                <span>💎 Rewards</span>
+            </button>
         </div>
-        <div id="earnRewardsList" class="earn-compact-list">
-            <div class="earn-compact-card skeleton-card">
-                <div class="skeleton ecc-skel-thumb"></div>
-                <div class="ecc-skel-lines">
-                    <div class="skeleton ecc-skel-t"></div>
-                    <div class="skeleton ecc-skel-b"></div>
-                </div>
-            </div>
-            <div class="earn-compact-card skeleton-card">
-                <div class="skeleton ecc-skel-thumb"></div>
-                <div class="ecc-skel-lines">
-                    <div class="skeleton ecc-skel-t"></div>
-                    <div class="skeleton ecc-skel-b"></div>
+
+        <div id="earnTasksPanel">
+            <div id="earnTasksList" class="earn-compact-list"></div>
+        </div>
+
+        <div id="earnRewardsPanel" class="hidden">
+            <div id="earnRewardsList" class="earn-compact-list">
+                <div class="earn-compact-card skeleton-card">
+                    <div class="skeleton ecc-skel-thumb"></div>
+                    <div class="ecc-skel-lines">
+                        <div class="skeleton ecc-skel-t"></div>
+                        <div class="skeleton ecc-skel-b"></div>
+                    </div>
                 </div>
             </div>
         </div>
 
-            </main>
+    </main>
 
     <!-- ================= FULL-SCREEN LIVE LEADERBOARD (v12.3) ================= -->
     <div id="leaderboardModal" class="modal fullscreen-product-view hidden">
@@ -231,6 +236,49 @@
         </div>
     </div>
 
+    <!-- ================= TASK DETAILS & AUTO-SUBMIT SHEET (v13.5) ================= -->
+    <div id="taskDetailModal" class="fsp-buy-sheet hidden">
+        <div class="fsp-buy-sheet-card td-sheet-card">
+            <div class="fsp-sheet-handle"></div>
+            <button type="button" id="tdCloseBtn" class="az-rankup-close-red td-close-btn" aria-label="Close">✕</button>
+
+            <!-- View 1: Task Details + Start -> Auto Submit -->
+            <div id="tdMainWrap">
+                <img id="tdImg" src="" alt="Task" class="td-banner-img hidden">
+                <div class="td-head-row">
+                    <h3 id="tdTitle" class="td-title">Task</h3>
+                    <span id="tdRewardPill" class="td-reward-pill">₹0</span>
+                </div>
+                <div id="tdDesc" class="td-desc-box"></div>
+
+                <div id="tdStartWrap">
+                    <button type="button" id="tdStartBtn" class="cyber-btn adm-save-btn">🚀 Start Task</button>
+                </div>
+
+                <div id="tdSubmitWrap" class="td-submit-box hidden">
+                    <div class="td-submit-head">
+                        <span>✅ Ready to Submit</span>
+                        <button type="button" id="tdReopenBtn" class="td-reopen-link">↗ Open Link</button>
+                    </div>
+                    <textarea id="tdNoteInput" class="cyber-input adm-input" rows="2" placeholder="Optional note (e.g. username, ID, message)..."></textarea>
+                    <button type="button" id="tdSubmitBtn" class="cyber-btn buy-upi-btn" style="margin-top:8px;">📩 Submit Task</button>
+                </div>
+            </div>
+
+            <!-- View 2: Submitted Confirmation + WhatsApp / Telegram Ping -->
+            <div id="tdSuccessWrap" class="td-success-wrap hidden">
+                <div style="font-size:2.3rem; margin-bottom:6px;">✅</div>
+                <div class="upi-success-title">Task Submitted!</div>
+                <p id="tdSuccessSub" class="upi-success-sub">Your details were sent to Admin automatically. Message Admin for fast verification.</p>
+                <div class="fsp-sheet-actions" style="margin-bottom:8px;">
+                    <button type="button" id="tdWaBtn" class="cyber-btn fsp-pay-btn btn-whatsapp">WhatsApp</button>
+                    <button type="button" id="tdTgBtn" class="cyber-btn fsp-pay-btn btn-telegram">Telegram</button>
+                </div>
+                <button type="button" id="tdDoneBtn" class="cyber-btn fsp-sheet-cancel">Done</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ================= REWARD UNLOCKED / CLAIM MODAL ================= -->
     <div id="rewardClaimModal" class="modal hidden">
         <div class="modal-content glass-panel">
@@ -301,6 +349,6 @@
         </a>
     </nav>
 
-    <script type="module" src="app.js?v=13.4"></script>
+    <script type="module" src="app.js?v=13.5"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-const ASSET_CACHE = 'az-carrom-assets-v13-4';
+const ASSET_CACHE = 'az-carrom-assets-v13-5';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
