@@ -77,6 +77,9 @@ let productsLoadError = null;
 let productLoadTimeoutId = null;
 let isGiveawaysLoaded = false;
 let isRewardsLoaded = false;
+let isLiveUsersLoaded = false;
+const __azPrevSessionRanks = new Map();
+let __azRankUpShowing = false;
 
 // Synchronous local cache keeps page-to-page navigation populated while Firestore connects.
 function saveCache(key, data) {
@@ -462,6 +465,7 @@ function updateAllUserUI() {
     if (document.getElementById('earnRewardsList') && isRewardsLoaded) {
         renderEarnRewards();
     }
+    if (isLiveUsersLoaded) renderLeaderboard(true);
 }
 
 // =========================================================================
@@ -557,9 +561,13 @@ function closeProductModal(isFromPopState = false) {
 }
 
 window.addEventListener('popstate', () => {
-    const modal = document.getElementById('productModal');
-    if (modal && !modal.classList.contains('hidden')) {
+    const prodModal = document.getElementById('productModal');
+    if (prodModal && !prodModal.classList.contains('hidden')) {
         closeProductModal(true);
+    }
+    const lbModal = document.getElementById('leaderboardModal');
+    if (lbModal && !lbModal.classList.contains('hidden')) {
+        closeLeaderboardModal(true);
     }
 });
 
@@ -837,18 +845,16 @@ function loadDataFromFirestore() {
         }
     });
 
-    // 5. Listen to Users Collection (For Top 10 Leaderboard & Email Broadcasts)
+    // 5. Listen to Users Collection (For Live Leaderboard, Rank-Up Alerts & Email Broadcasts)
     onSnapshot(collection(db, "users"), (snapshot) => {
         const loaded = [];
         snapshot.forEach(document => {
             loaded.push({ id: document.id, ...document.data() });
         });
         allUsers = loaded;
+        isLiveUsersLoaded = true;
         saveCache('az_cache_users', allUsers);
-
-        if (document.getElementById('leaderboardList')) {
-            renderLeaderboard();
-        }
+        renderLeaderboard(true);
     }, (error) => console.error("Error fetching users leaderboard:", error));
 
     // 6. Listen to Social Links
@@ -1093,9 +1099,17 @@ function initEarnPage() {
 
     if (btnOpenLeaderboard) {
         btnOpenLeaderboard.addEventListener('click', () => {
-            const lbSec = document.getElementById('leaderboardSection');
-            if (lbSec) lbSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            openLeaderboardModal();
         });
+    }
+
+    const closeLbBtn = document.getElementById('closeLeaderboardModal');
+    if (closeLbBtn) {
+        closeLbBtn.addEventListener('click', () => closeLeaderboardModal(false));
+    }
+
+    if (window.location.hash === '#leaderboard_open') {
+        openLeaderboardModal(true);
     }
 
     if (btnWatchAd) {
@@ -2091,59 +2105,263 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
     modal.classList.remove('hidden');
 }
 
-function renderLeaderboard() {
-    const container = document.getElementById('leaderboardList');
+function openLeaderboardModal(skipPush = false) {
+    const modal = document.getElementById('leaderboardModal');
+    if (!modal) {
+        window.location.href = 'earn.html#leaderboard_open';
+        return;
+    }
+    renderLeaderboard(false);
+    document.body.classList.add('modal-open-lock');
+    modal.classList.remove('hidden');
+    const bodyScroll = modal.querySelector('.fsp-body');
+    if (bodyScroll) bodyScroll.scrollTop = 0;
+
+    if (!skipPush && window.location.hash !== '#leaderboard_open') {
+        history.pushState({ leaderboardOpen: true }, null, '#leaderboard_open');
+    }
+}
+
+function closeLeaderboardModal(isFromPopState = false) {
+    const modal = document.getElementById('leaderboardModal');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    modal.classList.add('hidden');
+    document.body.classList.remove('modal-open-lock');
+
+    if (!isFromPopState && window.location.hash === '#leaderboard_open') {
+        history.back();
+    }
+}
+
+function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
+    if (__azRankUpShowing) return;
+    const adModal = document.getElementById('adWatchModal');
+    if (adModal && !adModal.classList.contains('hidden')) return;
+
+    __azRankUpShowing = true;
+    let overlay = document.getElementById('azRankUpOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azRankUpOverlay';
+        overlay.className = 'az-rankup-overlay hidden';
+        document.body.appendChild(overlay);
+    }
+
+    const jumpCount = Math.max(1, oldRank - newRank);
+    const myName = escapeHtml((meUser && meUser.name) || 'You');
+    const myPts = Number((meUser && meUser.points) || 0);
+    const myImg = escapeHtml((meUser && meUser.photoURL) || 'images/Logo.png');
+
+    const oppName = escapeHtml((overtakenUser && overtakenUser.name) || 'Player #' + newRank);
+    const oppPts = Number((overtakenUser && overtakenUser.points) || Math.max(0, myPts - 10));
+    const oppImg = escapeHtml((overtakenUser && overtakenUser.photoURL) || 'images/Logo.png');
+
+    overlay.innerHTML =
+        '<div class="az-rankup-card">' +
+            '<button type="button" id="azRankUpCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
+            '<div class="az-rankup-crown">🏆</div>' +
+            '<h3 class="az-rankup-title">Rank Up!</h3>' +
+            '<div class="az-rankup-pill">' +
+                '<span class="ru-old">#' + oldRank + '</span>' +
+                '<span class="ru-arrow">→</span>' +
+                '<span class="ru-new">#' + newRank + '</span>' +
+                '<span class="ru-delta">▲ +' + jumpCount + '</span>' +
+            '</div>' +
+            '<div class="az-rankup-stage">' +
+                '<div class="ru-row ru-row-down">' +
+                    '<div class="ru-row-left">' +
+                        '<span class="ru-pos down">#' + (newRank + 1) + ' ▼</span>' +
+                        '<img src="' + oppImg + '" class="ru-avatar" alt="" onerror="this.src=\'https://placehold.co/60x60/0d1428/94a3b8?text=P\'">' +
+                        '<span class="ru-name">' + oppName + '</span>' +
+                    '</div>' +
+                    '<span class="ru-pts">💎 ' + oppPts + '</span>' +
+                '</div>' +
+                '<div class="ru-row ru-row-up">' +
+                    '<div class="ru-row-left">' +
+                        '<span class="ru-pos up">#' + newRank + ' ▲</span>' +
+                        '<img src="' + myImg + '" class="ru-avatar" alt="" onerror="this.src=\'https://placehold.co/60x60/0d1428/00f3ff?text=AZ\'">' +
+                        '<span class="ru-name">' + myName + '</span>' +
+                    '</div>' +
+                    '<span class="ru-pts up">💎 ' + myPts + '</span>' +
+                '</div>' +
+            '</div>' +
+            '<button type="button" id="azRankUpViewLbBtn" class="cyber-btn az-rankup-lb-btn">🏆 View Leaderboard</button>' +
+        '</div>';
+
+    overlay.classList.remove('hidden');
+
+    const closePopup = () => {
+        overlay.classList.add('hidden');
+        __azRankUpShowing = false;
+    };
+
+    document.getElementById('azRankUpCloseBtn')?.addEventListener('click', closePopup);
+    document.getElementById('azRankUpViewLbBtn')?.addEventListener('click', () => {
+        closePopup();
+        openLeaderboardModal();
+    });
+    overlay.onclick = (e) => {
+        if (e.target === overlay) closePopup();
+    };
+}
+
+function renderLeaderboard(checkRankUp = false) {
     const sortedAll = [...allUsers].sort((a, b) => {
         const diff = (Number(b.points) || 0) - (Number(a.points) || 0);
         if (diff !== 0) return diff;
-        return (Number(b.adsWatched) || 0) - (Number(a.adsWatched) || 0);
+        const adsDiff = (Number(b.adsWatched) || 0) - (Number(a.adsWatched) || 0);
+        if (adsDiff !== 0) return adsDiff;
+        return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
     });
 
     const myUid = auth.currentUser ? auth.currentUser.uid : null;
     const myRankIndex = myUid ? sortedAll.findIndex(u => (u.uid || u.id) === myUid) : -1;
+    const myRank = myRankIndex !== -1 ? (myRankIndex + 1) : 0;
+
+    // Update #Rank tag inside Earn page Leaderboard button
     const myRankBadge = document.getElementById('earnMyRankBadge');
     if (myRankBadge) {
-        if (myRankIndex !== -1) {
-            myRankBadge.textContent = '#' + (myRankIndex + 1);
+        if (myRank > 0) {
+            myRankBadge.textContent = '#' + myRank;
             myRankBadge.classList.remove('hidden');
         } else {
             myRankBadge.classList.add('hidden');
         }
     }
 
-    if (!container) return;
+    // Track per-user live movement (up/down) within session
+    const movementMap = new Map();
+    sortedAll.forEach((u, idx) => {
+        const uid = u.uid || u.id;
+        const currRank = idx + 1;
+        if (__azPrevSessionRanks.has(uid)) {
+            const prevRank = __azPrevSessionRanks.get(uid);
+            if (currRank < prevRank) movementMap.set(uid, { dir: 'up', diff: prevRank - currRank });
+            else if (currRank > prevRank) movementMap.set(uid, { dir: 'down', diff: currRank - prevRank });
+        }
+        if (isLiveUsersLoaded) {
+            __azPrevSessionRanks.set(uid, currRank);
+        }
+    });
+
+    // Check Rank-Up Overtake Popup across sessions & after watching ads
+    if (checkRankUp && isLiveUsersLoaded && myUid && myRank > 0 && sortedAll.length > 1) {
+        const storageKey = 'az_last_rank_' + myUid;
+        const savedRank = Number(localStorage.getItem(storageKey) || '0');
+        if (savedRank === 0) {
+            localStorage.setItem(storageKey, String(myRank));
+        } else if (myRank < savedRank) {
+            localStorage.setItem(storageKey, String(myRank));
+            const meUser = sortedAll[myRankIndex];
+            const overtakenUser = sortedAll[myRankIndex + 1] || null;
+            setTimeout(() => {
+                showRankUpPopup(savedRank, myRank, meUser, overtakenUser);
+            }, 350);
+        } else if (myRank > savedRank) {
+            localStorage.setItem(storageKey, String(myRank));
+        }
+    }
+
+    const listContainer = document.getElementById('leaderboardList');
+    const podiumContainer = document.getElementById('lbPodiumContainer');
+    const mySummaryBar = document.getElementById('lbMySummaryBar');
+    if (!listContainer) return;
+
+    // 1. Current User Summary Bar inside Full-Screen Leaderboard
+    if (mySummaryBar) {
+        if (myRank > 0) {
+            const me = sortedAll[myRankIndex];
+            mySummaryBar.classList.remove('hidden');
+            mySummaryBar.innerHTML =
+                '<div class="lb-my-left">' +
+                    '<span class="lb-my-rank">#' + myRank + '</span>' +
+                    '<img src="' + escapeHtml(me.photoURL || 'images/Logo.png') + '" class="lb-my-avatar" alt="" onerror="this.src=\'https://placehold.co/60x60/0d1428/00f3ff?text=AZ\'">' +
+                    '<div style="min-width:0;">' +
+                        '<div class="lb-my-name">' + escapeHtml(me.name || 'You') + '</div>' +
+                        '<div class="lb-my-sub">Your Live Rank</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="lb-my-pts">💎 ' + (Number(me.points) || 0) + '</div>';
+        } else {
+            mySummaryBar.classList.add('hidden');
+        }
+    }
 
     if (sortedAll.length === 0) {
-        container.innerHTML = '<p style="text-align: center; color: var(--text-muted); font-size: 0.82rem; padding: 16px;">No players yet</p>';
+        if (podiumContainer) podiumContainer.innerHTML = '';
+        listContainer.innerHTML = '<p style="text-align: center; color: var(--text-muted); font-size: 0.84rem; padding: 24px;">No players yet</p>';
         return;
     }
 
-    // Keep top 25 visible (including 0-point claimed users) + always show current user
-    const visibleList = sortedAll.slice(0, 25);
-    if (myRankIndex >= 25) {
-        visibleList.push(sortedAll[myRankIndex]);
+    // 2. Top 3 Animated Podium (#2 Left, #1 Center, #3 Right)
+    if (podiumContainer) {
+        const top3 = sortedAll.slice(0, 3);
+        const order = top3.length === 3 ? [1, 0, 2] : top3.map((_, i) => i);
+        podiumContainer.innerHTML = '';
+
+        order.forEach((idx) => {
+            const u = top3[idx];
+            if (!u) return;
+            const rank = idx + 1;
+            const uid = u.uid || u.id;
+            const move = movementMap.get(uid);
+            const moveHtml = move
+                ? '<span class="lb-move-chip ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + move.diff + '</span>'
+                : '';
+            const isMe = myUid && uid === myUid;
+
+            const card = document.createElement('div');
+            card.className = 'lb-podium-card podium-rank-' + rank + (isMe ? ' is-me' : '') + (move ? ' rank-moved-' + move.dir : '');
+            card.innerHTML =
+                (rank === 1 ? '<div class="podium-crown">👑</div>' : '') +
+                moveHtml +
+                '<div class="podium-avatar-ring">' +
+                    '<img src="' + escapeHtml(u.photoURL || 'images/Logo.png') + '" class="podium-avatar" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=AZ\'">' +
+                    '<span class="podium-num">#' + rank + '</span>' +
+                '</div>' +
+                '<div class="podium-name">' + escapeHtml(u.name || 'Player') + '</div>' +
+                '<div class="podium-pts">💎 ' + (Number(u.points) || 0) + '</div>';
+            podiumContainer.appendChild(card);
+        });
     }
 
-    container.innerHTML = '';
-    visibleList.forEach((u) => {
-        const rank = sortedAll.findIndex(x => (x.uid || x.id) === (u.uid || u.id)) + 1;
-        const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
-        const isMe = myUid && (u.uid || u.id) === myUid;
+    // 3. Remaining Ranks List (#4 to #50 + Always include Current User)
+    const restList = sortedAll.slice(3, 50);
+    if (myRankIndex >= 50) {
+        restList.push(sortedAll[myRankIndex]);
+    }
+
+    listContainer.innerHTML = '';
+    if (restList.length === 0) return;
+
+    restList.forEach((u) => {
+        const uid = u.uid || u.id;
+        const rank = sortedAll.findIndex(x => (x.uid || x.id) === uid) + 1;
+        const isMe = myUid && uid === myUid;
         const hasClaimed = (Array.isArray(u.claimedRewards) && u.claimedRewards.length > 0) || Number(u.totalClaims || 0) > 0;
+        const move = movementMap.get(uid);
+        const moveTag = move
+            ? '<span class="lb-move-inline ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + '</span>'
+            : '';
 
         const row = document.createElement('div');
-        row.className = 'leader-row' + (isMe ? ' leader-row-me' : '');
+        row.className = 'lb-live-row' + (isMe ? ' leader-row-me' : '') + (move ? ' rank-moved-' + move.dir : '');
         row.innerHTML =
-            '<div class="leader-left">' +
-                '<div class="rank-badge ' + rankClass + '">#' + rank + '</div>' +
-                '<div style="min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">' +
-                    '<span style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHtml(u.name || 'Player') + '</span>' +
-                    '<span class="username-pill" style="padding: 2px 7px; font-size: 0.66rem;">' + escapeHtml(u.username || '@player') + '</span>' +
-                    (hasClaimed ? '<span class="lb-claimed-tag">Claimed</span>' : '') +
+            '<div class="lb-row-left">' +
+                '<div class="lb-row-rank">#' + rank + '</div>' +
+                '<img src="' + escapeHtml(u.photoURL || 'images/Logo.png') + '" class="lb-row-avatar" alt="" onerror="this.src=\'https://placehold.co/60x60/0d1428/00f3ff?text=AZ\'">' +
+                '<div class="lb-row-meta">' +
+                    '<div class="lb-row-name-line">' +
+                        '<span class="lb-row-name">' + escapeHtml(u.name || 'Player') + '</span>' +
+                        moveTag +
+                        (hasClaimed ? '<span class="lb-claimed-tag">Claimed</span>' : '') +
+                    '</div>' +
+                    '<span class="lb-row-user">' + escapeHtml(u.username || '@player') + '</span>' +
                 '</div>' +
             '</div>' +
-            '<div style="font-size: 0.86rem; font-weight: 800; color: var(--accent-cyan); flex-shrink: 0;">💎 ' + (Number(u.points) || 0) + '</div>';
-        container.appendChild(row);
+            '<div class="lb-row-pts">💎 ' + (Number(u.points) || 0) + '</div>';
+        listContainer.appendChild(row);
     });
 }
 
