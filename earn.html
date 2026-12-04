@@ -11,7 +11,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.1">
+    <link rel="stylesheet" href="style.css?v=12.2">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="index, follow">
@@ -60,79 +60,94 @@
     </header>
 
     <!-- ================= MAIN CONTENT ================= -->
-    <main class="main-content" id="earnPageMain">
+    <main class="main-content earn-minimal-main" id="earnPageMain">
         
-        <!-- SECTION A: CLEAN TOP SUMMARY CARD & COMPACT REFERRAL BAR -->
-        <div class="earn-hero-card glass-panel">
-            <div class="earn-hero-top">
-                <div class="earn-user-badge-wrap">
-                    <div class="earn-badge-row">
-                        <span id="earnUsernameBadge" class="username-pill">@guest_user</span>
-                        <span id="earnDailyAdBadge" class="daily-ad-pill">Today: 0 / 25 Ads</span>
-                    </div>
-                    <h2 class="distinct-title" style="font-size: 1.2rem; margin-top: 6px;">VIP Reward Drops</h2>
-                    <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 2px;">Watch 15s ads on any reward drop below to unlock it for free.</p>
+        <!-- SECTION A: SLIM COMPACT POINTS STRIP + SHARE & LEADERBOARD ACTIONS -->
+        <div class="earn-slim-card">
+            <div class="earn-slim-top">
+                <div class="earn-slim-identity">
+                    <span id="earnUsernameBadge" class="username-pill earn-mini-pill">@guest</span>
+                    <span id="earnDailyAdBadge" class="daily-ad-pill earn-mini-pill">0 / 25 Ads</span>
                 </div>
-
-                <!-- Sleek Glowing Balance Badge -->
-                <div class="points-balance-box">
-                    <span class="points-label">YOUR BALANCE</span>
-                    <div class="points-value">
-                        <span class="points-gem">💎</span>
-                        <span id="earnPointsCount">0</span>
-                        <small>PTS</small>
-                    </div>
+                <div class="earn-slim-balance">
+                    <span class="earn-bal-gem">💎</span>
+                    <span id="earnPointsCount" class="earn-bal-num">0</span>
                 </div>
             </div>
 
-            <!-- Compact Frosted-Glass Referral Bar -->
-            <div class="earn-referral-bar">
-                <div class="earn-ref-bar-left">
-                    <span class="earn-ref-icon">🎁</span>
-                    <span class="earn-ref-text">Invite Friends &amp; Earn <strong>+20 Pts</strong></span>
-                </div>
-                <button type="button" id="btnCopyRefEarn" class="cyber-btn compact-copy-btn">
-                    🔗 Copy Link
+            <div class="earn-slim-actions">
+                <button type="button" id="btnCopyRefEarn" class="cyber-btn earn-slim-btn earn-share-btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="18" cy="5" r="3"></circle>
+                        <circle cx="6" cy="12" r="3"></circle>
+                        <circle cx="18" cy="19" r="3"></circle>
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                    <span>Share +20</span>
+                </button>
+                <button type="button" id="btnOpenLeaderboard" class="cyber-btn earn-slim-btn earn-lb-btn">
+                    <span>🏆</span>
+                    <span>Leaderboard</span>
+                    <span id="earnMyRankBadge" class="earn-rank-tag hidden">#-</span>
                 </button>
             </div>
-            <p id="earnStatusToast" class="hidden" style="margin-top: 10px; text-align: center; font-size: 0.8rem; color: var(--accent-emerald); font-weight: 600;"></p>
+            <p id="earnStatusToast" class="earn-mini-toast hidden"></p>
         </div>
 
-        <!-- SECTION B: GIVEAWAY-STYLE UNLOCKABLE REWARD POSTS -->
-        <div class="section-heading" style="margin-top: 24px;">
-            <span>Unlockable VIP Rewards</span>
-            <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 400;">Watch 15s Ads to Unlock</span>
+        <!-- SECTION B: COMPACT REWARD CARDS -->
+        <div class="home-top-bar" style="margin-top: 18px;">
+            <h2 class="home-heading" style="font-size: 1.05rem;">Rewards</h2>
+            <span class="home-live-pill"><span class="live-dot"></span>Active</span>
         </div>
-        <div id="earnRewardsList" class="giveaway-list">
-            <!-- Skeletons shown until Firestore rewards load -->
-            <div class="tg-post glass-panel skeleton-card">
-                <div class="skeleton skeleton-tg-img"></div>
-                <div class="tg-content">
-                    <div class="skeleton skeleton-tg-title"></div>
-                    <div class="skeleton skeleton-tg-desc"></div>
-                    <div class="skeleton skeleton-tg-btn"></div>
+        <div id="earnRewardsList" class="earn-compact-list">
+            <div class="earn-compact-card skeleton-card">
+                <div class="skeleton ecc-skel-thumb"></div>
+                <div class="ecc-skel-lines">
+                    <div class="skeleton ecc-skel-t"></div>
+                    <div class="skeleton ecc-skel-b"></div>
                 </div>
             </div>
-            <div class="tg-post glass-panel skeleton-card">
-                <div class="skeleton skeleton-tg-img"></div>
-                <div class="tg-content">
-                    <div class="skeleton skeleton-tg-title"></div>
-                    <div class="skeleton skeleton-tg-desc"></div>
-                    <div class="skeleton skeleton-tg-btn"></div>
+            <div class="earn-compact-card skeleton-card">
+                <div class="skeleton ecc-skel-thumb"></div>
+                <div class="ecc-skel-lines">
+                    <div class="skeleton ecc-skel-t"></div>
+                    <div class="skeleton ecc-skel-b"></div>
                 </div>
             </div>
         </div>
 
-        <!-- SECTION D: LIVE TOP EARNERS LEADERBOARD -->
-        <div class="section-heading" style="margin-top: 30px;">
-            <span>🏆 Top 10 Earners Leaderboard</span>
-            <span style="font-size: 0.78rem; color: var(--accent-emerald); font-weight: 500;">Live Rankings</span>
+        <!-- SECTION C: LEADERBOARD (Upgraded to Full-Screen Animated View in Patch 2) -->
+        <div id="leaderboardSection" class="home-top-bar" style="margin-top: 24px;">
+            <h2 class="home-heading" style="font-size: 1.05rem;">🏆 Leaderboard</h2>
+            <span class="home-live-pill"><span class="live-dot"></span>Live</span>
         </div>
         <div id="leaderboardList" class="leaderboard-container glass-panel">
-            <p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 20px;">Loading top earners...</p>
+            <p style="text-align: center; color: var(--text-muted); font-size: 0.82rem; padding: 16px;">Loading...</p>
         </div>
 
     </main>
+
+    <!-- ================= REFERRAL SHARE SLIDE-UP SHEET (WhatsApp / Telegram / Copy) ================= -->
+    <div id="refShareSheet" class="fsp-buy-sheet hidden">
+        <div class="fsp-buy-sheet-card">
+            <div class="fsp-sheet-handle"></div>
+            <div class="fsp-sheet-head">
+                <div>
+                    <div class="fsp-sheet-title">Share &amp; Earn</div>
+                    <div class="fsp-sheet-plan">Invite friends to get bonus points</div>
+                </div>
+                <div class="fsp-sheet-price">+20 Pts</div>
+            </div>
+            <div id="refSharePreview" class="ref-share-preview"></div>
+            <div class="fsp-sheet-actions">
+                <button type="button" id="btnShareWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp">WhatsApp</button>
+                <button type="button" id="btnShareTelegram" class="cyber-btn fsp-pay-btn btn-telegram">Telegram</button>
+            </div>
+            <button type="button" id="btnShareCopyLink" class="cyber-btn ref-copy-sheet-btn">📋 Copy Link</button>
+            <button type="button" id="btnCloseRefShare" class="cyber-btn fsp-sheet-cancel">Cancel</button>
+        </div>
+    </div>
 
     <!-- ================= LOGIN GATE POPUP MODAL (FOR GUEST USERS) ================= -->
     <div id="loginGateModal" class="modal hidden">
@@ -254,6 +269,6 @@
         </a>
     </nav>
 
-    <script type="module" src="app.js?v=12.1"></script>
+    <script type="module" src="app.js?v=12.2"></script>
 </body>
 </html>

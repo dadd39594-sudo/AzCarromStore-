@@ -127,13 +127,75 @@ let activeAdToken = null;
 let activeAdMessageHandler = null;
 let adCooldownUntil = Number(localStorage.getItem('az_ad_cooldown_until') || '0');
 
-function getTodayDateStr() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
+let __azServerOffsetMs = 0;
+let __azServerTimeSynced = false;
+let activeAdStartedServerMs = 0;
+
+function getISTDateStrFromMs(ms) {
+    const istMs = ms + (330 * 60 * 1000);
+    const d = new Date(istMs);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
 }
+
+function getTodayDateStr() {
+    const baseMs = __azServerTimeSynced ? (Date.now() + __azServerOffsetMs) : Date.now();
+    return getISTDateStrFromMs(baseMs);
+}
+
+async function fetchRealServerTimeMs() {
+    const bust = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+    const res = await fetch(window.location.origin + '/robots.txt?_t=' + bust, {
+        method: 'GET',
+        cache: 'no-store'
+    });
+    const dateHeader = res.headers.get('date');
+    if (!dateHeader) throw new Error('Missing server Date header');
+    const serverMs = Date.parse(dateHeader);
+    if (!Number.isFinite(serverMs)) throw new Error('Invalid server Date');
+    __azServerOffsetMs = serverMs - Date.now();
+    __azServerTimeSynced = true;
+    return serverMs;
+}
+
+async function verifyServerTimeGuard() {
+    try {
+        const serverMs = await fetchRealServerTimeMs();
+        const driftMs = Math.abs(Date.now() - serverMs);
+        const isTampered = driftMs > 120000; // > 2 min difference = Time Jump
+        return { ok: !isTampered, serverMs, driftMs, offline: false };
+    } catch (err) {
+        return { ok: false, serverMs: null, driftMs: 0, offline: true };
+    }
+}
+
+function recordTimeJumpWarning(reasonText) {
+    if (auth.currentUser) {
+        updateDoc(doc(db, "users", auth.currentUser.uid), {
+            timeJumpWarnings: increment(1),
+            suspiciousClicks: increment(1),
+            lastTimeJumpAt: Date.now()
+        }).catch(() => {});
+    }
+    const overlay = ensureCustomDialogModal();
+    const box = document.getElementById('azCustomDialogBox');
+    closeCustomDialogModal();
+    box.innerHTML =
+        '<div class="az-dialog-icon az-warn-icon">⚠️</div>' +
+        '<h3 class="az-dialog-title az-warn-title">Warning: Time Jump!</h3>' +
+        '<p class="az-dialog-msg">' + escapeHtml(reasonText || 'ফোনের তারিখ বা সময় পরিবর্তন ধরা পড়েছে। Automatic Date & Time চালু না করলে অ্যাড দেখলেও কোনো পয়েন্ট পাবেন না।') + '</p>' +
+        '<div class="az-dialog-actions">' +
+            '<button type="button" id="azDialogOkBtn" class="cyber-btn az-dialog-danger-btn">ঠিক আছে</button>' +
+        '</div>';
+    overlay.classList.remove('hidden');
+    document.getElementById('azDialogOkBtn')?.addEventListener('click', closeCustomDialogModal);
+    overlay.onclick = (e) => {
+        if (e.target === overlay) closeCustomDialogModal();
+    };
+}
+
 let activeAdRewardItem = null;
 
 // Track notified item IDs in current session so we don't spam system notifications
@@ -811,6 +873,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initSecurityShield();
     initThemeAndReferralCapture();
     initOnlineGuard();
+    fetchRealServerTimeMs().then(() => updateAllUserUI()).catch(() => {});
     hydrateCachedState();
 
     if (window.location.hash === '#modal_open') {
@@ -931,11 +994,19 @@ function setupAppPreferencesToggles() {
 function initEarnPage() {
     const btnWatchAd = document.getElementById('btnWatchAd');
     const btnCopyRefEarn = document.getElementById('btnCopyRefEarn');
+    const btnOpenLeaderboard = document.getElementById('btnOpenLeaderboard');
     const earnToast = document.getElementById('earnStatusToast');
     const loginGateModal = document.getElementById('loginGateModal');
     const closeLoginGate = document.getElementById('closeLoginGate');
     const gateGoogleBtn = document.getElementById('gateGoogleSignInBtn');
     const closeRewardClaimModal = document.getElementById('closeRewardClaimModal');
+
+    const refShareSheet = document.getElementById('refShareSheet');
+    const refSharePreview = document.getElementById('refSharePreview');
+    const btnShareWhatsApp = document.getElementById('btnShareWhatsApp');
+    const btnShareTelegram = document.getElementById('btnShareTelegram');
+    const btnShareCopyLink = document.getElementById('btnShareCopyLink');
+    const btnCloseRefShare = document.getElementById('btnCloseRefShare');
 
     if (closeLoginGate && loginGateModal) {
         closeLoginGate.addEventListener('click', () => loginGateModal.classList.add('hidden'));
@@ -956,6 +1027,18 @@ function initEarnPage() {
         });
     }
 
+    const buildShareMessage = (url) => {
+        const name = (currentUserProfile && currentUserProfile.name) ? currentUserProfile.name : 'Your friend';
+        return '🔥 ' + name + ' invited you to AZ Carrom Store!\n\n🎁 Join now & get +10 FREE Bonus Points to unlock VIP Carrom tools, Auto Play keys & giveaways!\n\n👉 ' + url;
+    };
+
+    const showEarnToast = (msg) => {
+        if (!earnToast) return;
+        earnToast.textContent = msg;
+        earnToast.classList.remove('hidden');
+        setTimeout(() => earnToast.classList.add('hidden'), 3500);
+    };
+
     if (btnCopyRefEarn) {
         btnCopyRefEarn.addEventListener('click', () => {
             if (!auth.currentUser || !currentUserProfile) {
@@ -963,12 +1046,55 @@ function initEarnPage() {
                 return;
             }
             const url = getReferralUrlForCurrentUser();
-            navigator.clipboard.writeText(url).catch(() => {});
-            if (earnToast) {
-                earnToast.textContent = `✅ Referral link copied! Share ${url} to earn +20 Pts per friend.`;
-                earnToast.classList.remove('hidden');
-                setTimeout(() => earnToast.classList.add('hidden'), 4000);
+            if (refShareSheet) {
+                if (refSharePreview) refSharePreview.textContent = buildShareMessage(url);
+                refShareSheet.classList.remove('hidden');
+            } else {
+                navigator.clipboard.writeText(url).catch(() => {});
+                showEarnToast('✅ Referral link copied!');
             }
+        });
+    }
+
+    if (btnCloseRefShare && refShareSheet) {
+        btnCloseRefShare.addEventListener('click', () => refShareSheet.classList.add('hidden'));
+        refShareSheet.addEventListener('click', (e) => {
+            if (e.target === refShareSheet) refShareSheet.classList.add('hidden');
+        });
+    }
+
+    if (btnShareWhatsApp) {
+        btnShareWhatsApp.addEventListener('click', () => {
+            const url = getReferralUrlForCurrentUser();
+            const text = buildShareMessage(url);
+            window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(text), '_blank');
+            if (refShareSheet) refShareSheet.classList.add('hidden');
+        });
+    }
+
+    if (btnShareTelegram) {
+        btnShareTelegram.addEventListener('click', () => {
+            const url = getReferralUrlForCurrentUser();
+            const shortText = '🔥 Join AZ Carrom Store & get +10 FREE Bonus Points to unlock VIP Carrom tools & giveaways!';
+            window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(shortText), '_blank');
+            if (refShareSheet) refShareSheet.classList.add('hidden');
+        });
+    }
+
+    if (btnShareCopyLink) {
+        btnShareCopyLink.addEventListener('click', () => {
+            const url = getReferralUrlForCurrentUser();
+            const text = buildShareMessage(url);
+            navigator.clipboard.writeText(text).catch(() => navigator.clipboard.writeText(url).catch(() => {}));
+            if (refShareSheet) refShareSheet.classList.add('hidden');
+            showEarnToast('✅ Invite message & link copied!');
+        });
+    }
+
+    if (btnOpenLeaderboard) {
+        btnOpenLeaderboard.addEventListener('click', () => {
+            const lbSec = document.getElementById('leaderboardSection');
+            if (lbSec) lbSec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });
     }
 
@@ -981,7 +1107,6 @@ function initEarnPage() {
     setupAdAntiAutoClickerListeners();
 }
 
-// =========================================================================
 // =========================================================================
 // DYNAMIC SOCIAL BAR INJECTOR (EARN & DROPS ONLY) & ROTATION COUNTER
 // =========================================================================
@@ -1375,35 +1500,52 @@ function buildAdsterraSrcdoc(normalizedScript, token, originUrl, width, height) 
     ].join('\n');
 }
 
-function triggerWatchAdFlow(rewardItem = null) {
+async function triggerWatchAdFlow(rewardItem = null) {
     const loginGateModal = document.getElementById('loginGateModal');
     if (!auth.currentUser || !currentUserProfile) {
         if (loginGateModal) loginGateModal.classList.remove('hidden');
         return;
     }
 
-    // 1. Check persisted Cooldown with Matching Live Cooldown Popup
-    const persistedCooldown = Number(localStorage.getItem('az_ad_cooldown_until') || '0');
-    adCooldownUntil = Math.max(adCooldownUntil, persistedCooldown);
-    if (Date.now() < adCooldownUntil) {
-        showCooldownModal(adCooldownUntil, rewardItem);
+    // 1. Verify Real Server Time (Anti Time-Jump Protection)
+    const timeCheck = await verifyServerTimeGuard();
+    if (timeCheck.offline) {
+        showCustomAlert({
+            icon: '📡',
+            title: 'Connection Error',
+            message: 'সার্ভারের সাথে সময় যাচাই করা যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।'
+        });
+        return;
+    }
+    if (!timeCheck.ok) {
+        recordTimeJumpWarning('আপনার ফোনের তারিখ বা সময় পরিবর্তন ধরা পড়েছে। ফোনের Settings থেকে Automatic Date & Time চালু না করলে কোনো পয়েন্ট পাবেন না।');
         return;
     }
 
-    // 2. Check Daily Ad Limit
+    const serverNow = timeCheck.serverMs;
+    const serverToday = getISTDateStrFromMs(serverNow);
+
+    // 2. Check Server-Locked Cooldown (Immune to phone clock changes & cache clear)
+    const serverCooldownUntil = Number(currentUserProfile.adCooldownUntilServer || 0);
+    if (serverNow < serverCooldownUntil) {
+        const remainMs = serverCooldownUntil - serverNow;
+        showCooldownModal(Date.now() + remainMs, rewardItem);
+        return;
+    }
+
+    // 3. Check Server-Locked Daily Ad Limit
     const dailyLimit = Math.max(1, Number(storeSettings.adDailyLimit) || 25);
-    const today = getTodayDateStr();
-    const usedToday = (currentUserProfile.dailyAdDate === today) ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
+    const usedToday = (currentUserProfile.dailyAdDate === serverToday) ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
     if (usedToday >= dailyLimit) {
         showCustomAlert({
             icon: '🎯',
             title: 'Daily Limit Reached',
-            message: `You have completed ${usedToday}/${dailyLimit} ads today. Come back tomorrow to earn more points!`,
-            btnText: 'Got It'
+            message: 'আজকের লিমিট (' + usedToday + '/' + dailyLimit + ' Ads) পূর্ণ হয়ে গেছে। আগামীকাল আবার চেষ্টা করুন!'
         });
         return;
     }
 
+    activeAdStartedServerMs = serverNow;
     activeAdRewardItem = rewardItem || null;
     start15SecondAdPopup(activeAdRewardItem);
 }
@@ -1754,10 +1896,39 @@ function setupAdAntiAutoClickerListeners() {
 
         const ptsReward = Number((activeAdRewardItem && activeAdRewardItem.adPoints) || storeSettings.adPoints) || 10;
         const cooldownSec = Math.max(5, Number(storeSettings.adCooldownSec) || 25);
-        const today = getTodayDateStr();
-        const isSameDay = Boolean(currentUserProfile && currentUserProfile.dailyAdDate === today);
+        const dailyLimit = Math.max(1, Number(storeSettings.adDailyLimit) || 25);
+        const startedAtServer = activeAdStartedServerMs;
 
         closeAndCleanupAdModal();
+
+        // Re-verify real server time right before crediting points (Anti Time-Jump)
+        const verifyEnd = await verifyServerTimeGuard();
+        if (verifyEnd.offline) {
+            showCustomAlert({
+                icon: '📡',
+                title: 'Verification Failed',
+                message: 'ইন্টারনেট সমস্যার কারণে পয়েন্ট যোগ করা যায়নি।'
+            });
+            return;
+        }
+
+        const realElapsedMs = startedAtServer > 0 ? (verifyEnd.serverMs - startedAtServer) : 15000;
+        if (!verifyEnd.ok || realElapsedMs < 12000) {
+            recordTimeJumpWarning('Time Jump ধরা পড়েছে! অ্যাড দেখলেও কোনো পয়েন্ট দেওয়া হলো না। ফোনের সময় ঠিক করুন।');
+            return;
+        }
+
+        const serverNow = verifyEnd.serverMs;
+        const serverToday = getISTDateStrFromMs(serverNow);
+        const isSameDay = Boolean(currentUserProfile && currentUserProfile.dailyAdDate === serverToday);
+        const usedToday = isSameDay ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
+
+        if (usedToday >= dailyLimit || serverNow < Number((currentUserProfile && currentUserProfile.adCooldownUntilServer) || 0)) {
+            recordTimeJumpWarning('ডেইলি লিমিট বা কুলডাউন বাইপাস করার চেষ্টা ধরা পড়েছে। কোনো পয়েন্ট যোগ হয়নি।');
+            return;
+        }
+
+        const nextServerCooldown = serverNow + (cooldownSec * 1000);
         adCooldownUntil = Date.now() + (cooldownSec * 1000);
         localStorage.setItem('az_ad_cooldown_until', String(adCooldownUntil));
 
@@ -1766,13 +1937,14 @@ function setupAdAntiAutoClickerListeners() {
                 await updateDoc(doc(db, "users", auth.currentUser.uid), {
                     points: increment(ptsReward),
                     adsWatched: increment(1),
-                    dailyAdDate: today,
-                    dailyAdsWatched: isSameDay ? increment(1) : 1
+                    dailyAdDate: serverToday,
+                    dailyAdsWatched: isSameDay ? increment(1) : 1,
+                    adCooldownUntilServer: nextServerCooldown
                 });
                 if (earnToast) {
-                    earnToast.textContent = `🎉 +${ptsReward} Points credited!`;
+                    earnToast.textContent = '🎉 +' + ptsReward + ' Points added!';
                     earnToast.classList.remove('hidden');
-                    setTimeout(() => earnToast.classList.add('hidden'), 3500);
+                    setTimeout(() => earnToast.classList.add('hidden'), 3200);
                 }
             } catch (err) {
                 console.error("Error crediting ad points:", err);
@@ -1786,14 +1958,11 @@ function renderEarnRewards() {
     if (!list) return;
     list.innerHTML = '';
 
-    // No hardcoded fake rewards: show clean empty state if rewards collection is empty
     if (rewards.length === 0) {
-        list.innerHTML = `
-            <div class="tg-post glass-panel" style="padding: 36px 20px; text-align: center;">
-                <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Active Reward Drops Yet</p>
-                <p style="color: var(--text-muted); font-size: 0.85rem;">Add rewards in Admin Console to publish unlockable VIP drops here.</p>
-            </div>
-        `;
+        list.innerHTML =
+            '<div class="glass-panel" style="padding: 28px 18px; text-align: center; border-radius: 18px;">' +
+                '<p style="color: var(--title-accent); font-weight: 700; font-size: 0.94rem;">No Rewards</p>' +
+            '</div>';
         return;
     }
 
@@ -1806,40 +1975,33 @@ function renderEarnRewards() {
         const isAlreadyClaimed = claimedList.includes(rew.id);
         const canUnlock = isAlreadyClaimed || (userPoints >= cost);
         const progressPct = isAlreadyClaimed ? 100 : Math.min(100, Math.floor((userPoints / cost) * 100));
-        const newBadgeMarkup = isItemNew(rew.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
+        const newTag = isItemNew(rew.createdAt) ? '<span class="ecc-new-tag">NEW</span>' : '';
 
         const card = document.createElement('div');
-        card.className = `tg-post reward-post glass-panel ${canUnlock ? 'unlocked-card' : ''}`;
-        card.innerHTML = `
-            ${rew.img ? `<img src="${escapeHtml(rew.img)}" class="tg-img reward-banner-img" alt="${escapeHtml(rew.title)}" onerror="this.src='https://placehold.co/600x240/0f1526/00f3ff?text=VIP+Reward'">` : ''}
-            <div class="tg-content">
-                <div class="reward-top-meta">
-                    <span class="reward-cost-pill">💎 ${cost} Points Target</span>
-                    <span class="reward-status-tag ${canUnlock ? 'ready' : ''}">
-                        ${isAlreadyClaimed ? '✅ Claimed' : canUnlock ? '🔓 Target Completed' : `${Math.max(0, cost - userPoints)} Pts Remaining`}
-                    </span>
-                </div>
+        card.className = 'earn-compact-card' + (canUnlock ? ' unlocked' : '');
+        card.innerHTML =
+            '<div class="ecc-top-row">' +
+                '<img src="' + escapeHtml(rew.img || 'images/Logo.png') + '" class="ecc-thumb" alt="' + escapeHtml(rew.title) + '" onerror="this.src=\'https://placehold.co/96x96/0d1428/00f3ff?text=VIP\'">' +
+                '<div class="ecc-info">' +
+                    '<div class="ecc-title-row">' +
+                        '<h3 class="ecc-title">' + escapeHtml(rew.title) + '</h3>' +
+                        newTag +
+                    '</div>' +
+                    '<div class="ecc-meta-row">' +
+                        '<span class="ecc-cost">💎 ' + cost + '</span>' +
+                        '<span class="ecc-pct ' + (canUnlock ? 'ready' : '') + '">' + (isAlreadyClaimed ? 'Claimed ✓' : progressPct + '%') + '</span>' +
+                    '</div>' +
+                    '<div class="ecc-bar-track"><div class="ecc-bar-fill" style="width:' + progressPct + '%;"></div></div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="ecc-bottom-row">' +
+                '<span class="ecc-sub-count">' + (isAlreadyClaimed ? 'Unlocked' : (userPoints + ' / ' + cost + ' Pts')) + '</span>' +
+                '<button type="button" class="cyber-btn ecc-action-btn ' + (canUnlock ? 'claim-ready' : 'watch-ad') + '">' +
+                    (canUnlock ? '🔓 Claim' : '▶ Watch +' + perAdPts) +
+                '</button>' +
+            '</div>';
 
-                <h3 class="tg-title">${escapeHtml(rew.title)}${newBadgeMarkup}</h3>
-                <div class="tg-desc">${escapeHtml(rew.desc)}</div>
-                
-                <div class="reward-progress-box">
-                    <div class="reward-progress-track">
-                        <div class="reward-progress-fill" style="width: ${progressPct}%;"></div>
-                    </div>
-                    <div class="reward-progress-text">
-                        <span>${isAlreadyClaimed ? '✅ Unlocked in Your Account' : `${userPoints} / ${cost} Points`}</span>
-                        <strong style="color: ${canUnlock ? 'var(--accent-emerald)' : 'var(--accent-cyan)'};">${progressPct}% Completed</strong>
-                    </div>
-                </div>
-
-                <button type="button" class="cyber-btn reward-action-btn ${canUnlock ? 'reward-claim-ready-btn' : 'reward-watch-btn'}">
-                    ${canUnlock ? '🔓 Claim Reward Now' : `🎬 Watch 15s Ad (+${perAdPts} Points)`}
-                </button>
-            </div>
-        `;
-
-        const btn = card.querySelector('.reward-action-btn');
+        const btn = card.querySelector('.ecc-action-btn');
         btn.addEventListener('click', () => {
             if (canUnlock) {
                 handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed);
@@ -1859,25 +2021,24 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
     }
 
     const cost = Number(rew.pointsCost) || 100;
-    const userPoints = Number(currentUserProfile.points) || 0;
 
     if (!canUnlock) {
         triggerWatchAdFlow(rew);
         return;
     }
 
-    // Deduct points and record claim if unlocking for the first time
+    // Reset points to 0 on Claim while keeping user visible on Leaderboard
     if (!isAlreadyClaimed) {
         try {
             const updatedClaimed = [...(currentUserProfile.claimedRewards || []), rew.id];
-            const remainingPoints = Math.max(0, userPoints - cost);
 
             await updateDoc(doc(db, "users", auth.currentUser.uid), {
-                points: remainingPoints,
-                claimedRewards: updatedClaimed
+                points: 0,
+                claimedRewards: updatedClaimed,
+                totalClaims: increment(1),
+                lastClaimedAt: Date.now()
             });
 
-            // Trigger Automated Two-Way Email Webhook (Admin Verification + User No-Reply Confirmation)
             triggerEmailWebhook({
                 type: "REWARD_CLAIMED",
                 noReply: true,
@@ -1886,13 +2047,14 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
                 userEmail: currentUserProfile.email,
                 rewardTitle: rew.title,
                 pointsSpent: cost,
-                remainingPoints: remainingPoints,
+                remainingPoints: 0,
                 adsWatched: currentUserProfile.adsWatched || 0,
                 referralsCount: currentUserProfile.referralsCount || 0,
                 suspiciousClicks: currentUserProfile.suspiciousClicks || 0,
-                legitStatus: (currentUserProfile.suspiciousClicks || 0) === 0 ? "Clean Legit User ✅" : "Flagged Rapid Taps ⚠️",
-                userSubject: `🎉 Congratulations ${currentUserProfile.name}! You Unlocked ${rew.title}`,
-                userMessage: `Thank you for using AZ Carrom Store! You have completed the ${cost} Points target and unlocked "${rew.title}". Access link: ${rew.secretLink || ''}. (Automated No-Reply Message)`
+                timeJumpWarnings: currentUserProfile.timeJumpWarnings || 0,
+                legitStatus: ((currentUserProfile.suspiciousClicks || 0) === 0 && (currentUserProfile.timeJumpWarnings || 0) === 0) ? "Clean Legit User ✅" : "Flagged Activity ⚠️",
+                userSubject: '🎉 Congratulations ' + currentUserProfile.name + '! You Unlocked ' + rew.title,
+                userMessage: 'Thank you for using AZ Carrom Store! You unlocked "' + rew.title + '". Access link: ' + (rew.secretLink || '') + '. Your leaderboard points have been reset to 0 for the next round.'
             });
         } catch (err) {
             console.error("Error unlocking reward:", err);
@@ -1901,7 +2063,6 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
         }
     }
 
-    // Open Reward Unlocked Modal with Secret Link + Pre-filled WhatsApp & Telegram Verification
     const modal = document.getElementById('rewardClaimModal');
     if (!modal) return;
 
@@ -1914,17 +2075,17 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
         secretLinkBtn.href = rew.secretLink || '#';
     }
 
-    const verificationText = `Hello AZ Carrom Store! I have completed the target and unlocked *${(rew.title || '').trim()}* (${cost} Points). My Username: *${currentUserProfile.username}*, Email: *${currentUserProfile.email}*, Ads Watched: *${currentUserProfile.adsWatched || 0}*.`;
+    const verificationText = 'Hello AZ Carrom Store! I unlocked *' + (rew.title || '').trim() + '* (' + cost + ' Points). Username: *' + currentUserProfile.username + '*, Email: *' + currentUserProfile.email + '*, Ads Watched: *' + (currentUserProfile.adsWatched || 0) + '*.';
     const encodedMsg = encodeURIComponent(verificationText);
 
     document.getElementById('btnClaimWhatsApp').onclick = () => {
         const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
-        window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMsg}`, '_blank');
+        window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodedMsg, '_blank');
     };
 
     document.getElementById('btnClaimTelegram').onclick = () => {
         const extractedUsername = extractTelegramUsername(storeSettings.telegram);
-        window.open(`https://t.me/${extractedUsername}?text=${encodedMsg}`, '_blank');
+        window.open('https://t.me/' + extractedUsername + '?text=' + encodedMsg, '_blank');
     };
 
     modal.classList.remove('hidden');
@@ -1932,37 +2093,56 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
 
 function renderLeaderboard() {
     const container = document.getElementById('leaderboardList');
+    const sortedAll = [...allUsers].sort((a, b) => {
+        const diff = (Number(b.points) || 0) - (Number(a.points) || 0);
+        if (diff !== 0) return diff;
+        return (Number(b.adsWatched) || 0) - (Number(a.adsWatched) || 0);
+    });
+
+    const myUid = auth.currentUser ? auth.currentUser.uid : null;
+    const myRankIndex = myUid ? sortedAll.findIndex(u => (u.uid || u.id) === myUid) : -1;
+    const myRankBadge = document.getElementById('earnMyRankBadge');
+    if (myRankBadge) {
+        if (myRankIndex !== -1) {
+            myRankBadge.textContent = '#' + (myRankIndex + 1);
+            myRankBadge.classList.remove('hidden');
+        } else {
+            myRankBadge.classList.add('hidden');
+        }
+    }
+
     if (!container) return;
 
-    const sorted = [...allUsers]
-        .sort((a, b) => (Number(b.points) || 0) - (Number(a.points) || 0))
-        .slice(0, 10);
-
-    if (sorted.length === 0) {
-        container.innerHTML = `<p style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 20px;">No earners registered yet. Be the #1 Top Earner!</p>`;
+    if (sortedAll.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: var(--text-muted); font-size: 0.82rem; padding: 16px;">No players yet</p>';
         return;
     }
 
+    // Keep top 25 visible (including 0-point claimed users) + always show current user
+    const visibleList = sortedAll.slice(0, 25);
+    if (myRankIndex >= 25) {
+        visibleList.push(sortedAll[myRankIndex]);
+    }
+
     container.innerHTML = '';
-    sorted.forEach((u, idx) => {
-        const rank = idx + 1;
+    visibleList.forEach((u) => {
+        const rank = sortedAll.findIndex(x => (x.uid || x.id) === (u.uid || u.id)) + 1;
         const rankClass = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : '';
+        const isMe = myUid && (u.uid || u.id) === myUid;
+        const hasClaimed = (Array.isArray(u.claimedRewards) && u.claimedRewards.length > 0) || Number(u.totalClaims || 0) > 0;
+
         const row = document.createElement('div');
-        row.className = 'leader-row';
-        row.innerHTML = `
-            <div class="leader-left">
-                <div class="rank-badge ${rankClass}">#${rank}</div>
-                <div style="min-width: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <div style="font-size: 0.88rem; font-weight: 600; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                        ${escapeHtml(u.name || 'AZ Player')}
-                    </div>
-                    <span class="username-pill" style="padding: 2px 9px; font-size: 0.7rem;">${escapeHtml(u.username || '@player')}</span>
-                </div>
-            </div>
-            <div style="font-size: 0.92rem; font-weight: 700; color: var(--accent-emerald); flex-shrink: 0;">
-                💎 ${Number(u.points) || 0} Pts
-            </div>
-        `;
+        row.className = 'leader-row' + (isMe ? ' leader-row-me' : '');
+        row.innerHTML =
+            '<div class="leader-left">' +
+                '<div class="rank-badge ' + rankClass + '">#' + rank + '</div>' +
+                '<div style="min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">' +
+                    '<span style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">' + escapeHtml(u.name || 'Player') + '</span>' +
+                    '<span class="username-pill" style="padding: 2px 7px; font-size: 0.66rem;">' + escapeHtml(u.username || '@player') + '</span>' +
+                    (hasClaimed ? '<span class="lb-claimed-tag">Claimed</span>' : '') +
+                '</div>' +
+            '</div>' +
+            '<div style="font-size: 0.86rem; font-weight: 800; color: var(--accent-cyan); flex-shrink: 0;">💎 ' + (Number(u.points) || 0) + '</div>';
         container.appendChild(row);
     });
 }
