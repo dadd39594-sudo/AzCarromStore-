@@ -3018,3 +3018,292 @@ body.modal-open-lock {
     font-weight: 700 !important;
 }
 /* AZ_HOME_REDESIGN_V12_0_END */
+
+/* AZ_HOME_POLISH_V12_1_START */
+body.offline-locked {
+    overflow: hidden !important;
+    touch-action: none !important;
+}
+
+/* Header Right Spacing & Owner-Only Admin Pill */
+.header-right {
+    gap: 10px;
+}
+.header-admin-pill {
+    padding: 7px 13px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    color: var(--accent-cyan);
+    background: var(--bg-surface);
+    border: 1px solid rgba(0, 243, 255, 0.42);
+    box-shadow: var(--neu-shadow-out-sm), 0 0 12px rgba(0, 243, 255, 0.16);
+    transition: all 0.18s ease;
+}
+.header-admin-pill:active {
+    box-shadow: var(--neu-shadow-in);
+}
+
+/* Crisp SVG Alignment for Search Icon, Card Arrow & Back Button */
+.search-icon-inside {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+}
+.hpc-body {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+.hpc-arrow,
+.fsp-back-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    line-height: 0 !important;
+    padding: 0 !important;
+}
+.hpc-arrow svg,
+.fsp-back-btn svg {
+    display: block;
+    flex-shrink: 0;
+}
+
+/* Smart Odd-Card Full-Width Horizontal Layout on Mobile (No Empty Gap!) */
+@media (max-width: 679px) {
+    #productList.home-grid .home-prod-card:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        align-items: center;
+        text-align: left;
+        gap: 14px;
+        padding: 16px 16px;
+    }
+    #productList.home-grid .home-prod-card:last-child:nth-child(odd) .hpc-thumb-wrap {
+        margin: 0;
+        width: 62px;
+        height: 62px;
+        flex-shrink: 0;
+    }
+    #productList.home-grid .home-prod-card:last-child:nth-child(odd) .hpc-title {
+        min-height: 0;
+        margin-bottom: 8px;
+        padding-right: 48px;
+    }
+    #productList.home-grid .home-prod-card:last-child:nth-child(odd) .hpc-footer {
+        padding-top: 8px;
+    }
+}
+
+/* Collapsible Floating Social FAB (Never Blocks Cards) */
+.social-floating {
+    position: fixed;
+    right: 14px;
+    bottom: 82px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    z-index: 950;
+}
+.social-tray {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(12px) scale(0.9);
+    pointer-events: none;
+    transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.social-floating.open .social-tray {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+.social-fab-toggle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    color: var(--accent-cyan);
+    border: 1px solid rgba(0, 243, 255, 0.42);
+    box-shadow: var(--neu-shadow-out-sm), 0 0 16px rgba(0, 243, 255, 0.22);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.social-fab-toggle:active {
+    box-shadow: var(--neu-shadow-in);
+}
+.social-fab-toggle .fab-icon-close {
+    display: none;
+}
+.social-floating.open .social-fab-toggle .fab-icon-open {
+    display: none;
+}
+.social-floating.open .social-fab-toggle .fab-icon-close {
+    display: block;
+}
+
+/* Single Primary Buy Now Button & Slide-Up Checkout Sheet */
+.fsp-buy-now-btn {
+    flex: 1;
+    max-width: 240px;
+    padding: 13px 18px !important;
+    border-radius: 14px !important;
+    font-size: 0.94rem !important;
+    font-weight: 800 !important;
+    background: linear-gradient(135deg, #00c6ff 0%, #0284c7 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(0, 243, 255, 0.55) !important;
+    box-shadow: var(--neu-shadow-out-sm), 0 0 20px rgba(0, 243, 255, 0.32) !important;
+}
+.fsp-buy-now-btn:active {
+    transform: scale(0.98);
+}
+
+.fsp-buy-sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 3200;
+    background: rgba(4, 7, 15, 0.72);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+}
+.fsp-buy-sheet-card {
+    width: 100%;
+    max-width: 520px;
+    padding: 14px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    border-radius: 24px;
+    background: var(--bg-surface);
+    border: 1px solid var(--neon-border);
+    box-shadow: var(--neu-shadow-out), 0 0 28px rgba(0, 243, 255, 0.16);
+    animation: fspSheetUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes fspSheetUp {
+    0% { opacity: 0; transform: translateY(28px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+.fsp-sheet-handle {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    margin: 0 auto 14px;
+}
+.fsp-sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    margin-bottom: 14px;
+    text-align: left;
+}
+.fsp-sheet-title {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.fsp-sheet-plan {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+.fsp-sheet-price {
+    font-size: 1.18rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    white-space: nowrap;
+}
+.fsp-sheet-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.fsp-sheet-cancel {
+    background: var(--bg-surface) !important;
+    color: var(--text-secondary) !important;
+    box-shadow: var(--neu-shadow-out-sm) !important;
+    border: 1px solid rgba(255, 255, 255, 0.05) !important;
+    padding: 11px !important;
+    font-size: 0.84rem !important;
+}
+
+/* Minimal Compact Legal Footer */
+.minimal-legal-footer {
+    padding: 14px 10px 8px;
+    margin-bottom: 72px;
+    font-size: 0.76rem;
+}
+
+/* Strict Non-Dismissible Offline Lock Overlay */
+.az-offline-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    background: rgba(5, 8, 17, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+.az-offline-card {
+    width: 100%;
+    max-width: 320px;
+    padding: 28px 22px 22px;
+    border-radius: 24px;
+    background: var(--bg-surface);
+    border: 1px solid rgba(239, 68, 68, 0.4);
+    box-shadow: var(--neu-shadow-out), 0 0 26px rgba(239, 68, 68, 0.18);
+    text-align: center;
+}
+.az-offline-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    border-radius: 18px;
+    background: var(--bg-surface);
+    box-shadow: var(--neu-shadow-in);
+    color: var(--accent-red);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.az-offline-title {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+}
+.az-offline-sub {
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    margin-bottom: 18px;
+}
+.az-offline-retry {
+    background: linear-gradient(135deg, #00c6ff 0%, #0284c7 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+/* AZ_HOME_POLISH_V12_1_END */

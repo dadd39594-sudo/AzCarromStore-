@@ -199,6 +199,50 @@ function initThemeAndReferralCapture() {
     }
 }
 
+
+// =========================================================================
+// 1B. STRICT ONLINE APP GUARD (NON-DISMISSIBLE OFFLINE LOCK)
+// =========================================================================
+function initOnlineGuard() {
+    if (document.getElementById('azOfflineLockOverlay')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'azOfflineLockOverlay';
+    overlay.className = 'az-offline-overlay hidden';
+    overlay.innerHTML =
+        '<div class="az-offline-card">' +
+            '<div class="az-offline-icon">' +
+                '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+                    '<line x1="1" y1="1" x2="23" y2="23"></line>' +
+                    '<path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"></path>' +
+                    '<path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"></path>' +
+                    '<path d="M10.71 5.05A16 16 0 0 1 22.58 9"></path>' +
+                    '<path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"></path>' +
+                    '<path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>' +
+                    '<line x1="12" y1="20" x2="12.01" y2="20"></line>' +
+                '</svg>' +
+            '</div>' +
+            '<h3 class="az-offline-title">No Internet</h3>' +
+            '<p class="az-offline-sub">Turn on internet to continue</p>' +
+            '<button type="button" id="azOfflineRetryBtn" class="cyber-btn az-offline-retry">Retry</button>' +
+        '</div>';
+    document.body.appendChild(overlay);
+
+    const syncOnlineStatus = () => {
+        if (navigator.onLine) {
+            overlay.classList.add('hidden');
+            document.body.classList.remove('offline-locked');
+        } else {
+            overlay.classList.remove('hidden');
+            document.body.classList.add('offline-locked');
+        }
+    };
+
+    window.addEventListener('online', syncOnlineStatus);
+    window.addEventListener('offline', syncOnlineStatus);
+    document.getElementById('azOfflineRetryBtn')?.addEventListener('click', syncOnlineStatus);
+    syncOnlineStatus();
+}
+
 // =========================================================================
 // 2. UNIVERSAL GOOGLE LOGIN, AUTO-USERNAME, +10 WELCOME BONUS & REFERRALS
 // =========================================================================
@@ -286,6 +330,14 @@ function getReferralUrlForCurrentUser() {
 }
 
 function updateAllUserUI() {
+    const headerAdminBtn = document.getElementById('headerAdminBtn');
+    if (headerAdminBtn) {
+        if (isSuperAdmin(auth.currentUser)) {
+            headerAdminBtn.classList.remove('hidden');
+        } else {
+            headerAdminBtn.classList.add('hidden');
+        }
+    }
     // 1. Update Settings & Profile Page (admin.html)
     const loginCard = document.getElementById('adminLogin');
     const profileCard = document.getElementById('userProfileCard');
@@ -428,6 +480,9 @@ function renderSkeletons(container) {
 // 6. HISTORY API MODAL CLOSE & HARDWARE BACK BUTTON HANDLER
 // =========================================================================
 function closeProductModal(isFromPopState = false) {
+    const buySheet = document.getElementById('buyCheckoutSheet');
+    if (buySheet) buySheet.classList.add('hidden');
+
     const modal = document.getElementById('productModal');
     if (!modal || modal.classList.contains('hidden')) return;
 
@@ -755,6 +810,7 @@ function loadDataFromFirestore() {
 document.addEventListener('DOMContentLoaded', () => {
     initSecurityShield();
     initThemeAndReferralCapture();
+    initOnlineGuard();
     hydrateCachedState();
 
     if (window.location.hash === '#modal_open') {
@@ -1914,21 +1970,63 @@ function renderLeaderboard() {
 // =========================================================================
 // RENDER FLOATING SOCIAL LINKS (Minimalist Bento Icons)
 // =========================================================================
+let __azSocialOutsideBound = false;
+
 function renderFloatingSocials() {
     const container = document.getElementById('floatingSocialsContainer');
-    if (!container) return; 
-    
+    if (!container) return;
+
     container.innerHTML = '';
-    
+    container.classList.remove('open');
+    if (!Array.isArray(socialLinks) || socialLinks.length === 0) return;
+
+    const tray = document.createElement('div');
+    tray.className = 'social-tray';
+
     socialLinks.forEach(link => {
         const a = document.createElement('a');
         a.href = link.url;
-        a.className = 'social-icon glass-panel';
+        a.className = 'social-icon';
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.innerHTML = `<img src="${link.img || 'images/Logo.png'}" alt="Social Icon" onerror="this.src='https://placehold.co/44x44/0f1526/00f3ff?text=AZ'">`;
-        container.appendChild(a);
+        a.innerHTML = '<img src="' + escapeHtml(link.img || 'images/Logo.png') + '" alt="Social" onerror="this.src=\'https://placehold.co/44x44/0d1428/00f3ff?text=AZ\'">';
+        tray.appendChild(a);
     });
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'social-fab-toggle';
+    toggleBtn.setAttribute('aria-label', 'Links');
+    toggleBtn.innerHTML =
+        '<svg class="fab-icon-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<circle cx="18" cy="5" r="3"></circle>' +
+            '<circle cx="6" cy="12" r="3"></circle>' +
+            '<circle cx="18" cy="19" r="3"></circle>' +
+            '<line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>' +
+            '<line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>' +
+        '</svg>' +
+        '<svg class="fab-icon-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' +
+            '<line x1="18" y1="6" x2="6" y2="18"></line>' +
+            '<line x1="6" y1="6" x2="18" y2="18"></line>' +
+        '</svg>';
+
+    toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        container.classList.toggle('open');
+    });
+
+    container.appendChild(tray);
+    container.appendChild(toggleBtn);
+
+    if (!__azSocialOutsideBound) {
+        __azSocialOutsideBound = true;
+        document.addEventListener('click', (e) => {
+            const c = document.getElementById('floatingSocialsContainer');
+            if (c && c.classList.contains('open') && !c.contains(e.target)) {
+                c.classList.remove('open');
+            }
+        });
+    }
 }
 
 // =========================================================================
@@ -1958,7 +2056,7 @@ function renderProductsHome() {
 
     if (productsLoadError) {
         const code = escapeHtml(productsLoadError.code || "unknown");
-        list.innerHTML = `<div class="glass-panel" role="alert" style="grid-column: 1 / -1; padding: 26px 18px; text-align: center; border-radius: 18px;"><p style="color: var(--accent-red); font-weight: 600;">Offline (${code})</p></div>`;
+        list.innerHTML = '<div class="glass-panel" role="alert" style="grid-column: 1 / -1; padding: 26px 18px; text-align: center; border-radius: 18px;"><p style="color: var(--accent-red); font-weight: 600;">Offline (' + code + ')</p></div>';
         return;
     }
 
@@ -1973,14 +2071,15 @@ function renderProductsHome() {
     list.innerHTML = '';
 
     if (filteredProducts.length === 0) {
-        list.innerHTML = `
-            <div class="glass-panel" style="grid-column: 1 / -1; padding: 36px 20px; text-align: center; border-radius: 18px;">
-                <p style="color: var(--title-accent); font-weight: 700; font-size: 0.96rem;">Empty</p>
-                <p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 4px;">${queryStr ? 'No match found' : 'No items'}</p>
-            </div>
-        `;
+        list.innerHTML =
+            '<div class="glass-panel" style="grid-column: 1 / -1; padding: 36px 20px; text-align: center; border-radius: 18px;">' +
+                '<p style="color: var(--title-accent); font-weight: 700; font-size: 0.96rem;">Empty</p>' +
+                '<p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 4px;">' + (queryStr ? 'No match' : 'No items') + '</p>' +
+            '</div>';
         return;
     }
+
+    const arrowSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
 
     filteredProducts.forEach(prod => {
         const startPrice = Array.isArray(prod.tiers) && prod.tiers.length > 0 ? prod.tiers[0].price : 'View';
@@ -1990,17 +2089,18 @@ function renderProductsHome() {
         card.className = 'home-prod-card';
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
-        card.innerHTML = `
-            <span class="hpc-badge ${badge.cls}">${badge.label}</span>
-            <div class="hpc-thumb-wrap">
-                <img src="${escapeHtml(prod.img || 'images/Logo.png')}" class="hpc-thumb" alt="${escapeHtml(prod.name || 'Item')}" onerror="this.src='https://placehold.co/120x120/0d1428/00f3ff?text=AZ'">
-            </div>
-            <h3 class="hpc-title">${escapeHtml(prod.name || 'Item')}</h3>
-            <div class="hpc-footer">
-                <span class="hpc-price">${escapeHtml(startPrice)}</span>
-                <span class="hpc-arrow" aria-hidden="true">→</span>
-            </div>
-        `;
+        card.innerHTML =
+            '<span class="hpc-badge ' + badge.cls + '">' + badge.label + '</span>' +
+            '<div class="hpc-thumb-wrap">' +
+                '<img src="' + escapeHtml(prod.img || 'images/Logo.png') + '" class="hpc-thumb" alt="' + escapeHtml(prod.name || 'Item') + '" onerror="this.src=\'https://placehold.co/120x120/0d1428/00f3ff?text=AZ\'">' +
+            '</div>' +
+            '<div class="hpc-body">' +
+                '<h3 class="hpc-title">' + escapeHtml(prod.name || 'Item') + '</h3>' +
+                '<div class="hpc-footer">' +
+                    '<span class="hpc-price">' + escapeHtml(startPrice) + '</span>' +
+                    '<span class="hpc-arrow" aria-hidden="true">' + arrowSvg + '</span>' +
+                '</div>' +
+            '</div>';
         card.addEventListener('click', () => openProductModal(prod));
         card.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -2036,6 +2136,8 @@ function openProductModal(prod) {
     const tiersContainer = document.getElementById('modalTiersContainer');
     const selectedPriceEl = document.getElementById('modalSelectedPrice');
     const selectedDurEl = document.getElementById('modalSelectedDur');
+    const buySheet = document.getElementById('buyCheckoutSheet');
+    if (buySheet) buySheet.classList.add('hidden');
     tiersContainer.innerHTML = '';
 
     let selectedTier = null;
@@ -2057,10 +2159,9 @@ function openProductModal(prod) {
             chip.className = 'plan-chip' + (index === 0 ? ' selected' : '');
             if (index === 0) syncSelectedSummary(tier);
 
-            chip.innerHTML = `
-                <span class="plan-chip-dur">${escapeHtml(tier.duration || 'Plan')}</span>
-                <span class="plan-chip-pri">${escapeHtml(tier.price || '')}</span>
-            `;
+            chip.innerHTML =
+                '<span class="plan-chip-dur">' + escapeHtml(tier.duration || 'Plan') + '</span>' +
+                '<span class="plan-chip-pri">' + escapeHtml(tier.price || '') + '</span>';
 
             chip.addEventListener('click', () => {
                 tiersContainer.querySelectorAll('.plan-chip').forEach((c) => c.classList.remove('selected'));
@@ -2072,16 +2173,39 @@ function openProductModal(prod) {
         });
     }
 
+    const btnOpenBuySheet = document.getElementById('btnOpenBuySheet');
+    const btnCloseBuySheet = document.getElementById('btnCloseBuySheet');
+
+    if (btnOpenBuySheet && buySheet) {
+        btnOpenBuySheet.onclick = () => {
+            if (!selectedTier) return showCustomAlert('Select a plan');
+            const stTitle = document.getElementById('buySheetTitle');
+            const stPlan = document.getElementById('buySheetPlan');
+            const stPrice = document.getElementById('buySheetPrice');
+            if (stTitle) stTitle.textContent = prod.name || 'Item';
+            if (stPlan) stPlan.textContent = selectedTier.duration || 'Plan';
+            if (stPrice) stPrice.textContent = selectedTier.price || '---';
+            buySheet.classList.remove('hidden');
+        };
+    }
+
+    if (btnCloseBuySheet && buySheet) {
+        btnCloseBuySheet.onclick = () => buySheet.classList.add('hidden');
+        buySheet.onclick = (e) => {
+            if (e.target === buySheet) buySheet.classList.add('hidden');
+        };
+    }
+
     document.getElementById('btnBuyWhatsApp').onclick = () => {
         if (!selectedTier) return showCustomAlert('Select a plan');
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
 
-        const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Price: *${tierPrice}*.`;
+        const messageText = 'Hello AZ Carrom Store! I want to buy *' + productName + '* for *' + tierDuration + '*. Price: *' + tierPrice + '*.';
         const encodedMessage = encodeURIComponent(messageText);
         const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
-        window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodedMessage}`, '_blank');
+        window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodedMessage, '_blank');
     };
 
     document.getElementById('btnBuyTelegram').onclick = () => {
@@ -2090,10 +2214,10 @@ function openProductModal(prod) {
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
 
-        const messageText = `Hello AZ Carrom Store! I want to buy *${productName}* for *${tierDuration}*. Price: *${tierPrice}*.`;
+        const messageText = 'Hello AZ Carrom Store! I want to buy *' + productName + '* for *' + tierDuration + '*. Price: *' + tierPrice + '*.';
         const encodedMessage = encodeURIComponent(messageText);
         const extractedUsername = extractTelegramUsername(storeSettings.telegram);
-        window.open(`https://t.me/${extractedUsername}?text=${encodedMessage}`, '_blank');
+        window.open('https://t.me/' + extractedUsername + '?text=' + encodedMessage, '_blank');
     };
 
     const btnDownloadUpdate = document.getElementById('btnDownloadUpdate');

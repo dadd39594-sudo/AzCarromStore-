@@ -16,7 +16,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.0">
+    <link rel="stylesheet" href="style.css?v=12.1">
     <!-- ========================================================= -->
     <meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
     <!-- AZ_SEO_V11_4_START -->
@@ -51,6 +51,7 @@
 
         <!-- Right-Side Notification Bell & Dropdown -->
         <div class="header-right">
+            <a href="admin.html" id="headerAdminBtn" class="header-admin-pill hidden">Admin</a>
             <button id="notifBellBtn" class="notif-bell-btn" aria-label="Notifications">
                 <span class="bell-icon">🔔</span>
                 <span id="notifBadge" class="notif-badge hidden">0</span>
@@ -75,7 +76,7 @@
         </div>
 
         <div class="search-container home-search-wrap">
-            <span class="search-icon-inside">🔍</span>
+            <span class="search-icon-inside" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span>
             <input 
                 type="search" 
                 id="productSearch" 
@@ -122,11 +123,16 @@
         <!-- Injected via app.js -->
     </div>
 
-    <!-- ================= FULL-SCREEN PRODUCT & KEY SCREEN (v12.0) ================= -->
+    <!-- ================= FULL-SCREEN PRODUCT & KEY SCREEN (v12.1) ================= -->
     <div id="productModal" class="modal fullscreen-product-view hidden">
         <div class="fsp-shell">
             <div class="fsp-topbar">
-                <button type="button" id="closeModal" class="fsp-back-btn" aria-label="Back">←</button>
+                <button type="button" id="closeModal" class="fsp-back-btn" aria-label="Back">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="19" y1="12" x2="5" y2="12"></line>
+                        <polyline points="12 19 5 12 12 5"></polyline>
+                    </svg>
+                </button>
                 <span class="fsp-topbar-label">Details</span>
                 <span class="fsp-status-pill"><span class="live-dot"></span>Available</span>
             </div>
@@ -168,19 +174,41 @@
                     <span class="fsp-price-label">Total</span>
                     <span id="modalSelectedPrice" class="fsp-price-value">---</span>
                 </div>
-                <div class="fsp-dock-actions">
-                    <button type="button" id="btnBuyWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp">WhatsApp</button>
-                    <button type="button" id="btnBuyTelegram" class="cyber-btn fsp-pay-btn btn-telegram">Telegram</button>
+                <button type="button" id="btnOpenBuySheet" class="cyber-btn fsp-buy-now-btn">
+                    <span>Buy Now</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Slide-Up Buy Sheet (Ready for Auto/Manual UPI + Instant Order) -->
+            <div id="buyCheckoutSheet" class="fsp-buy-sheet hidden">
+                <div class="fsp-buy-sheet-card">
+                    <div class="fsp-sheet-handle"></div>
+                    <div class="fsp-sheet-head">
+                        <div>
+                            <div id="buySheetTitle" class="fsp-sheet-title">Product</div>
+                            <div id="buySheetPlan" class="fsp-sheet-plan">Plan</div>
+                        </div>
+                        <div id="buySheetPrice" class="fsp-sheet-price">---</div>
+                    </div>
+                    <div class="fsp-sheet-actions">
+                        <button type="button" id="btnBuyWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp">WhatsApp</button>
+                        <button type="button" id="btnBuyTelegram" class="cyber-btn fsp-pay-btn btn-telegram">Telegram</button>
+                    </div>
+                    <button type="button" id="btnCloseBuySheet" class="cyber-btn fsp-sheet-cancel">Cancel</button>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- ================= LEGAL FOOTER ================= -->
-    <div class="legal-footer">
-        <a href="privacy.html">Privacy Policy</a> <span>•</span> 
-        <a href="terms.html">Terms &amp; Conditions</a> <span>•</span> 
-        <a href="refund.html">Refund Policy</a>
+    <div class="legal-footer minimal-legal-footer">
+        <a href="privacy.html">Privacy</a> <span>•</span> 
+        <a href="terms.html">Terms</a> <span>•</span> 
+        <a href="refund.html">Refund</a>
     </div>
 
     <!-- ================= STYLISH 4-TAB SVG BOTTOM NAVIGATION ================= -->
@@ -221,6 +249,6 @@
     </nav>
 
     <script>window.setTimeout(function () { var list = document.getElementById("productList"); if (list && list.querySelector(".skeleton-card")) { var error = document.createElement("div"); error.className = "glass-panel"; error.setAttribute("role", "alert"); error.textContent = "Store scripts did not start. Reload the page and check the browser console."; list.replaceChildren(error); } }, 15000);</script>
-    <script type="module" src="app.js?v=12.0"></script>
+    <script type="module" src="app.js?v=12.1"></script>
 </body>
 </html>
