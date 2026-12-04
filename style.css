@@ -5221,3 +5221,395 @@ html.light-mode[data-accent="orange"] body { --accent-cyan: #ea580c; --title-acc
     color: var(--text-secondary);
 }
 /* AZ_CUSTOM_FRAMES_V12_6_END */
+
+/* AZ_FULLSCREEN_ADMIN_V12_7_START */
+/* Custom Per-Product Name Color (Home Card & Full-Screen Details) */
+.hpc-title.has-custom-color,
+#modalTitle.has-custom-color {
+    color: var(--prod-name-color) !important;
+    background: none !important;
+    -webkit-text-fill-color: var(--prod-name-color) !important;
+    text-shadow: 0 0 12px color-mix(in srgb, var(--prod-name-color) 42%, transparent);
+}
+:is(body.light-mode, html.light-mode body) .hpc-title.has-custom-color,
+:is(body.light-mode, html.light-mode body) #modalTitle.has-custom-color {
+    text-shadow: none;
+    filter: brightness(0.84) saturate(1.15);
+}
+
+/* Full-Screen Swipeable Admin Dashboard Overlay */
+#adminDashboard.fullscreen-admin-view {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    padding: 0;
+    background: var(--bg-main);
+    z-index: 3500;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    animation: fspSlideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.adm-shell {
+    width: 100%;
+    max-width: 600px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-main);
+    overflow: hidden;
+}
+.adm-topbar {
+    flex-shrink: 0;
+}
+
+/* 4-Page Top Swipe Bar */
+.adm-pager-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    padding: 10px 14px 10px;
+    background: var(--bg-header);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    flex-shrink: 0;
+}
+.adm-tab-btn {
+    padding: 9px 6px;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    border: 1px solid rgba(255, 255, 255, 0.04);
+    box-shadow: var(--neu-shadow-out-sm);
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+.adm-tab-btn.active {
+    color: var(--accent-cyan);
+    border-color: var(--accent-cyan);
+    box-shadow: var(--neu-shadow-in), 0 0 12px var(--accent-shadow);
+}
+
+/* Smooth Horizontal Touch-Swipe Track */
+.adm-swipe-track {
+    flex: 1;
+    display: flex;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+}
+.adm-swipe-track::-webkit-scrollbar {
+    display: none;
+}
+.adm-swipe-page {
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+/* Minimal Sleek Admin Cards & Forms */
+.adm-card {
+    padding: 16px 14px;
+    border-radius: 20px;
+    background: var(--bg-surface);
+    border: 1px solid var(--neon-border);
+    box-shadow: var(--neu-shadow-out), var(--neon-glow);
+}
+.adm-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+.adm-card-title {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+.adm-mini-badge {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.adm-form {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+.adm-row-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+.adm-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.adm-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.adm-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+    margin-bottom: 5px;
+}
+.adm-input {
+    padding: 10px 12px !important;
+    font-size: 0.86rem !important;
+    border-radius: 12px !important;
+}
+textarea.adm-input {
+    min-height: 62px;
+}
+.adm-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.07);
+    margin: 2px 0;
+}
+
+/* Swipeable Product Name Color Palette Slider */
+.adm-color-tag {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+}
+.prod-color-slider {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 5px 3px 7px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+.prod-color-slider::-webkit-scrollbar {
+    display: none;
+}
+.prod-color-swatch {
+    flex: 0 0 auto;
+    min-width: 58px;
+    padding: 7px 8px;
+    border-radius: 13px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.18s ease;
+}
+.prod-color-swatch:active {
+    transform: scale(0.94);
+}
+.prod-color-swatch.active {
+    border-color: var(--accent-cyan);
+    box-shadow: var(--neu-shadow-in), 0 0 12px var(--accent-shadow);
+}
+.pcs-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    display: block;
+}
+.pcs-name {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+}
+.prod-color-swatch.active .pcs-name {
+    color: var(--text-primary);
+}
+
+/* Compact Plans Builder */
+.adm-tiers-box {
+    padding: 12px;
+    border-radius: 16px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+}
+.adm-mini-add-btn {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    background: var(--bg-surface);
+    border: 1px solid var(--neon-border);
+    box-shadow: var(--neu-shadow-out-sm);
+    cursor: pointer;
+}
+.adm-tier-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 34px;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.adm-tier-row:last-child {
+    margin-bottom: 0;
+}
+
+.adm-form-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 2px;
+}
+.adm-save-btn {
+    background: var(--accent-grad) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: var(--neu-shadow-out-sm), 0 0 18px var(--accent-shadow) !important;
+    padding: 11px !important;
+    font-size: 0.86rem !important;
+    font-weight: 800 !important;
+}
+.adm-cancel-btn {
+    background: rgba(239, 68, 68, 0.14) !important;
+    color: #f87171 !important;
+    border: 1px solid rgba(239, 68, 68, 0.35) !important;
+    padding: 10px !important;
+    font-size: 0.82rem !important;
+}
+.adm-outline-btn {
+    color: var(--accent-cyan) !important;
+    border: 1px solid var(--neon-border) !important;
+    padding: 10px !important;
+    font-size: 0.84rem !important;
+}
+.adm-toast-ok {
+    text-align: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--accent-emerald);
+}
+
+/* Compact Admin List Items */
+.adm-list-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 4px;
+}
+.adm-count-pill {
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    color: var(--accent-cyan);
+    background: var(--bg-surface);
+    box-shadow: var(--neu-shadow-out-sm);
+}
+.adm-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.adm-item-card {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 11px;
+    border-radius: 16px;
+    background: var(--bg-surface);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    box-shadow: var(--neu-shadow-out-sm);
+}
+.adm-item-thumb {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    object-fit: cover;
+    flex-shrink: 0;
+    background: var(--bg-main);
+    border: 1px solid var(--neon-border);
+}
+.adm-item-info {
+    flex: 1;
+    min-width: 0;
+}
+.adm-item-title {
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.adm-item-sub {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.adm-item-btns {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+.adm-mini-btn {
+    padding: 6px 10px;
+    border-radius: 9px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    cursor: pointer;
+}
+.adm-mini-btn.edit {
+    color: var(--accent-cyan);
+}
+.adm-mini-btn.del {
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.3);
+}
+.adm-mini-btn:active {
+    box-shadow: var(--neu-shadow-in);
+}
+.adm-empty-note {
+    padding: 18px;
+    border-radius: 14px;
+    background: var(--bg-surface);
+    box-shadow: var(--neu-shadow-in);
+    text-align: center;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+/* AZ_FULLSCREEN_ADMIN_V12_7_END */

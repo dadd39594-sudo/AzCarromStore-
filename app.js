@@ -1131,6 +1131,10 @@ window.addEventListener('popstate', () => {
     if (lbModal && !lbModal.classList.contains('hidden')) {
         closeLeaderboardModal(true);
     }
+    const admModal = document.getElementById('adminDashboard');
+    if (admModal && !admModal.classList.contains('hidden')) {
+        closeAdminPanelModal(true);
+    }
 });
 
 // =========================================================================
@@ -1561,29 +1565,17 @@ function setupAppPreferencesToggles() {
     // Owner-Only Admin Panel Open/Close Button inside Settings
     const toggleAdminBtn = document.getElementById('btnToggleAdminConsole');
     const closeAdminBtn = document.getElementById('btnCloseAdminConsole');
-    const adminDashboard = document.getElementById('adminDashboard');
 
-    if (toggleAdminBtn && adminDashboard) {
+    if (toggleAdminBtn) {
         toggleAdminBtn.addEventListener('click', () => {
             if (!isSuperAdmin(auth.currentUser)) return;
-            const willOpen = adminDashboard.classList.contains('hidden');
-            if (willOpen) {
-                adminDashboard.classList.remove('hidden');
-                toggleAdminBtn.textContent = 'Close';
-                renderAdminData();
-                adminDashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            } else {
-                adminDashboard.classList.add('hidden');
-                toggleAdminBtn.textContent = 'Open';
-            }
+            openAdminPanelModal(false);
         });
     }
 
-    if (closeAdminBtn && adminDashboard) {
+    if (closeAdminBtn) {
         closeAdminBtn.addEventListener('click', () => {
-            adminDashboard.classList.add('hidden');
-            if (toggleAdminBtn) toggleAdminBtn.textContent = 'Open';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            closeAdminPanelModal(false);
         });
     }
 
@@ -3249,6 +3241,11 @@ function getCardBadge(prod) {
     return { label: 'HOT', cls: 'hot' };
 }
 
+function getSafeNameColor(colorVal) {
+    const c = String(colorVal || '').trim();
+    return /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '';
+}
+
 function renderProductsHome() {
     const list = document.getElementById('productList');
     if (!list) return;
@@ -3284,6 +3281,9 @@ function renderProductsHome() {
     filteredProducts.forEach(prod => {
         const startPrice = Array.isArray(prod.tiers) && prod.tiers.length > 0 ? prod.tiers[0].price : 'View';
         const badge = getCardBadge(prod);
+        const customColor = getSafeNameColor(prod.nameColor);
+        const titleStyleAttr = customColor ? ' style="--prod-name-color:' + customColor + ';"' : '';
+        const titleClass = 'hpc-title' + (customColor ? ' has-custom-color' : '');
 
         const card = document.createElement('div');
         card.className = 'home-prod-card';
@@ -3295,7 +3295,7 @@ function renderProductsHome() {
                 '<img src="' + escapeHtml(prod.img || 'images/Logo.png') + '" class="hpc-thumb" alt="' + escapeHtml(prod.name || 'Item') + '" onerror="this.src=\'https://placehold.co/120x120/0d1428/00f3ff?text=AZ\'">' +
             '</div>' +
             '<div class="hpc-body">' +
-                '<h3 class="hpc-title">' + escapeHtml(prod.name || 'Item') + '</h3>' +
+                '<h3 class="' + titleClass + '"' + titleStyleAttr + '>' + escapeHtml(prod.name || 'Item') + '</h3>' +
                 '<div class="hpc-footer">' +
                     '<span class="hpc-price">' + escapeHtml(startPrice) + '</span>' +
                     '<span class="hpc-arrow" aria-hidden="true">' + arrowSvg + '</span>' +
@@ -3329,7 +3329,18 @@ function openProductModal(prod) {
     if (!modal) return;
 
     document.getElementById('modalImg').src = prod.img || 'images/Logo.png';
-    document.getElementById('modalTitle').textContent = prod.name || 'Item';
+    const modalTitleEl = document.getElementById('modalTitle');
+    if (modalTitleEl) {
+        modalTitleEl.textContent = prod.name || 'Item';
+        const customCol = getSafeNameColor(prod.nameColor);
+        if (customCol) {
+            modalTitleEl.style.setProperty('--prod-name-color', customCol);
+            modalTitleEl.classList.add('has-custom-color');
+        } else {
+            modalTitleEl.style.removeProperty('--prod-name-color');
+            modalTitleEl.classList.remove('has-custom-color');
+        }
+    }
     const descEl = document.getElementById('modalDesc');
     if (descEl) descEl.textContent = (prod.desc || '').trim() || 'Instant digital key delivery.';
 
@@ -3478,11 +3489,50 @@ function renderGiveawaysUser() {
 // =========================================================================
 // SETTINGS & DUAL-MODE SUPER ADMIN CONSOLE LOGIC
 // =========================================================================
+function openAdminPanelModal(skipPush = false) {
+    if (!isSuperAdmin(auth.currentUser)) return;
+    const modal = document.getElementById('adminDashboard');
+    if (!modal) return;
+
+    renderAdminData();
+    document.body.classList.add('modal-open-lock');
+    modal.classList.remove('hidden');
+
+    if (!skipPush && window.location.hash !== '#admin_open') {
+        history.pushState({ adminOpen: true }, null, '#admin_open');
+    }
+}
+
+function closeAdminPanelModal(isFromPopState = false) {
+    const modal = document.getElementById('adminDashboard');
+    if (!modal || modal.classList.contains('hidden')) return;
+
+    modal.classList.add('hidden');
+    document.body.classList.remove('modal-open-lock');
+
+    if (!isFromPopState && window.location.hash === '#admin_open') {
+        history.back();
+    }
+}
+
+function scrollAdminPageToTop(pageId) {
+    const page = document.getElementById(pageId);
+    if (page) page.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function goToAdminSwipePage(pageIdx) {
+    const track = document.getElementById('adminSwipeTrack');
+    const tabBtns = document.querySelectorAll('.adm-tab-btn');
+    if (!track) return;
+    const targetLeft = pageIdx * track.clientWidth;
+    track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    tabBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === pageIdx));
+}
+
 function initSettingsAndAdminPage() {
     const loginError = document.getElementById('loginError');
     const googleSignInBtn = document.getElementById('googleSignInBtn');
     const userLogoutBtn = document.getElementById('userLogoutBtn');
-    const logoutBtn = document.getElementById('logoutBtn');
     const btnCopyProfileRef = document.getElementById('btnCopyProfileRef');
 
     if (googleSignInBtn) {
@@ -3493,7 +3543,7 @@ function initSettingsAndAdminPage() {
             } catch (error) {
                 console.error("Google Sign-In Error:", error);
                 if (loginError) {
-                    loginError.textContent = `Login Error (${error.code || 'Auth'}): ${error.message}`;
+                    loginError.textContent = 'Login Error (' + (error.code || 'Auth') + '): ' + error.message;
                     loginError.classList.remove('hidden');
                 }
             }
@@ -3502,6 +3552,7 @@ function initSettingsAndAdminPage() {
 
     const handleSignOut = async () => {
         try {
+            closeAdminPanelModal(true);
             await signOut(auth);
         } catch (err) {
             console.error("Error signing out:", err);
@@ -3509,7 +3560,6 @@ function initSettingsAndAdminPage() {
     };
 
     if (userLogoutBtn) userLogoutBtn.addEventListener('click', handleSignOut);
-    if (logoutBtn) logoutBtn.addEventListener('click', handleSignOut);
 
     if (btnCopyProfileRef) {
         btnCopyProfileRef.addEventListener('click', () => {
@@ -3530,32 +3580,37 @@ function initSettingsAndAdminPage() {
         adminForm.addEventListener('submit', (e) => e.preventDefault());
     }
 
-    const tabs = [
-        { btn: document.getElementById('tabProducts'), sec: document.getElementById('sectionProducts') },
-        { btn: document.getElementById('tabGiveaways'), sec: document.getElementById('sectionGiveaways') },
-        { btn: document.getElementById('tabRewards'), sec: document.getElementById('sectionRewards') },
-        { btn: document.getElementById('tabSettings'), sec: document.getElementById('sectionSettings') },
-        { btn: document.getElementById('tabSocials'), sec: document.getElementById('sectionSocials') } 
-    ];
+    // 4-Page Swipeable Horizontal Pager Sync
+    const track = document.getElementById('adminSwipeTrack');
+    const tabBtns = document.querySelectorAll('.adm-tab-btn');
 
-    tabs.forEach(tab => {
-        if (!tab.btn || !tab.sec) return;
-        tab.btn.addEventListener('click', () => {
-            tabs.forEach(t => { 
-                if (t.btn) t.btn.classList.remove('active'); 
-                if (t.sec) t.sec.classList.add('hidden'); 
-            });
-            tab.btn.classList.add('active'); 
-            tab.sec.classList.remove('hidden');
+    tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.page || 0);
+            goToAdminSwipePage(idx);
         });
     });
+
+    if (track) {
+        let rafPending = false;
+        track.addEventListener('scroll', () => {
+            if (rafPending) return;
+            rafPending = true;
+            requestAnimationFrame(() => {
+                rafPending = false;
+                const w = track.clientWidth || 1;
+                const idx = Math.min(3, Math.max(0, Math.round(track.scrollLeft / w)));
+                tabBtns.forEach((btn, i) => btn.classList.toggle('active', i === idx));
+            });
+        }, { passive: true });
+    }
 
     setupProductForm();
     setupGiveawayForm();
     setupRewardsAndAdForm();
     setupSettingsForm();
     setupBackupAndRestore();
-    setupSocialForm(); 
+    setupSocialForm();
 }
 
 function renderAdminData() {
@@ -3649,28 +3704,29 @@ function setupRewardsAndAdForm() {
 
 function renderAdminRewards() {
     const list = document.getElementById('adminRewardList');
+    const countEl = document.getElementById('admRewCount');
+    if (countEl) countEl.textContent = String(rewards.length);
     if (!list) return;
     list.innerHTML = '';
 
+    if (rewards.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No rewards</div>';
+        return;
+    }
+
     rewards.forEach(rew => {
-        const newBadgeMarkup = isItemNew(rew.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
         const div = document.createElement('div');
-        div.className = 'tg-post glass-panel';
-        div.innerHTML = `
-            ${rew.img ? `<img src="${escapeHtml(rew.img)}" class="tg-img reward-banner-img" alt="Reward">` : ''}
-            <div class="tg-content">
-                <div class="reward-top-meta">
-                    <span class="reward-cost-pill">💎 ${Number(rew.pointsCost) || 50} Points Target</span>
-                    <span class="reward-status-tag">🎬 +${Number(rew.adPoints || storeSettings.adPoints) || 10} Pts / 15s Ad</span>
-                </div>
-                <h3 class="tg-title">${escapeHtml(rew.title)}${newBadgeMarkup}</h3>
-                <div class="tg-desc">${escapeHtml(rew.desc)}</div>
-                <div class="admin-list-actions" style="margin-top: 12px;">
-                    <button onclick="editReward('${rew.id}')" class="cyber-btn small-btn">Edit</button>
-                    <button onclick="deleteReward('${rew.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
-                </div>
-            </div>
-        `;
+        div.className = 'adm-item-card';
+        div.innerHTML =
+            '<img src="' + escapeHtml(rew.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=VIP\'">' +
+            '<div class="adm-item-info">' +
+                '<div class="adm-item-title">' + escapeHtml(rew.title || 'Reward') + '</div>' +
+                '<div class="adm-item-sub">💎 ' + (Number(rew.pointsCost) || 50) + ' • +' + (Number(rew.adPoints || storeSettings.adPoints) || 10) + '/ad</div>' +
+            '</div>' +
+            '<div class="adm-item-btns">' +
+                '<button type="button" onclick="editReward(\'' + rew.id + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteReward(\'' + rew.id + '\')" class="adm-mini-btn del">Del</button>' +
+            '</div>';
         list.appendChild(div);
     });
 }
@@ -3765,11 +3821,12 @@ function editReward(id) {
         document.getElementById('setAdPoints').value = rew.adPoints || storeSettings.adPoints || 10;
     }
 
-    document.getElementById('rewardFormTitle').textContent = "Edit Earn Reward & Ad Post";
-    document.getElementById('rewSubmitBtn').textContent = "Update Earn Reward";
+    document.getElementById('rewardFormTitle').textContent = "Edit Reward";
+    document.getElementById('rewSubmitBtn').textContent = "Update Reward";
     updateAdRotationCountUI();
     document.getElementById('rewCancelBtn').classList.remove('hidden');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goToAdminSwipePage(2);
+    scrollAdminPageToTop('adminPageRewards');
 }
 
 async function deleteReward(id) {
@@ -3804,8 +3861,8 @@ function resetRewardForm() {
             updateAdRotationCountUI();
             }
     }
-    document.getElementById('rewardFormTitle').textContent = "Upload New Earn Reward & Ad Post";
-    document.getElementById('rewSubmitBtn').textContent = "Publish Earn Reward";
+    document.getElementById('rewardFormTitle').textContent = "Add Reward";
+    document.getElementById('rewSubmitBtn').textContent = "Publish Reward";
     document.getElementById('rewCancelBtn').classList.add('hidden');
 }
 
@@ -3944,20 +4001,24 @@ function renderAdminSocials() {
     const list = document.getElementById('adminSocialList');
     if (!list) return;
     list.innerHTML = '';
-    
+
+    if (socialLinks.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No links</div>';
+        return;
+    }
+
     socialLinks.forEach(soc => {
         const div = document.createElement('div');
-        div.className = 'product-item glass-panel'; 
-        div.innerHTML = `
-            <img src="${soc.img || 'images/Logo.png'}" class="product-icon" alt="Icon" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
-            <div class="product-info">
-                <h3 class="product-title" style="font-size: 0.88rem;">${escapeHtml(soc.url)}</h3>
-                <div class="admin-list-actions">
-                    <button onclick="editSocialLink('${soc.id}')" class="cyber-btn small-btn">Edit</button>
-                    <button onclick="deleteSocialLink('${soc.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
-                </div>
-            </div>
-        `;
+        div.className = 'adm-item-card';
+        div.innerHTML =
+            '<img src="' + escapeHtml(soc.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=AZ\'">' +
+            '<div class="adm-item-info">' +
+                '<div class="adm-item-title">' + escapeHtml(soc.url) + '</div>' +
+            '</div>' +
+            '<div class="adm-item-btns">' +
+                '<button type="button" onclick="editSocialLink(\'' + soc.id + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteSocialLink(\'' + soc.id + '\')" class="adm-mini-btn del">Del</button>' +
+            '</div>';
         list.appendChild(div);
     });
 }
@@ -4004,10 +4065,11 @@ function editSocialLink(id) {
     document.getElementById('socUrl').value = soc.url;
     document.getElementById('socImageUrl').value = soc.img || '';
     
-    document.getElementById('socialFormTitle').textContent = "Edit Social Link";
+    document.getElementById('socialFormTitle').textContent = "Edit Link";
     document.getElementById('socSubmitBtn').textContent = "Update Link";
     document.getElementById('socCancelBtn').classList.remove('hidden');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goToAdminSwipePage(3);
+    scrollAdminPageToTop('adminPageMore');
 }
 
 async function deleteSocialLink(id) {
@@ -4024,39 +4086,70 @@ async function deleteSocialLink(id) {
 function resetSocialForm() {
     document.getElementById('socialForm').reset();
     document.getElementById('socEditId').value = '';
-    document.getElementById('socialFormTitle').textContent = "Add New Social Link";
-    document.getElementById('socSubmitBtn').textContent = "Save Social Link";
+    document.getElementById('socialFormTitle').textContent = "Social Links";
+    document.getElementById('socSubmitBtn').textContent = "Save Link";
     document.getElementById('socCancelBtn').classList.add('hidden');
 }
 
-// ================= ADMIN: PRODUCTS TAB =================
+// ================= ADMIN: PRODUCTS TAB (WITH NAME COLOR PICKER) =================
+function selectAdminProductColor(colorVal) {
+    const safeColor = getSafeNameColor(colorVal);
+    const hiddenInput = document.getElementById('prodNameColor');
+    const labelEl = document.getElementById('prodColorLabel');
+    const nameInput = document.getElementById('prodName');
+    if (hiddenInput) hiddenInput.value = safeColor;
+
+    let matchedLabel = 'Default';
+    document.querySelectorAll('#prodColorSlider .prod-color-swatch').forEach((btn) => {
+        const isMatch = (btn.dataset.color || '') === safeColor;
+        btn.classList.toggle('active', isMatch);
+        if (isMatch) matchedLabel = btn.dataset.label || 'Default';
+    });
+
+    if (labelEl) {
+        labelEl.textContent = matchedLabel;
+        labelEl.style.color = safeColor || 'var(--text-secondary)';
+    }
+    if (nameInput) {
+        nameInput.style.color = safeColor || '';
+    }
+}
+
 function renderAdminProducts() {
     const list = document.getElementById('adminProductList');
+    const countEl = document.getElementById('admProdCount');
+    if (countEl) countEl.textContent = String(products.length);
     if (!list) return;
     if (productsLoadError) {
         const code = escapeHtml(productsLoadError.code || "unknown");
-        list.innerHTML = `<p class="error-msg" role="alert">Products could not be loaded (${code}). Check Firestore read permissions and the Firebase connection.</p>`;
+        list.innerHTML = '<div class="adm-empty-note" style="color:var(--accent-red);">Load error (' + code + ')</div>';
         return;
     }
     list.innerHTML = '';
-    
+
+    if (products.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No products</div>';
+        return;
+    }
+
     products.forEach(prod => {
+        const tierCount = Array.isArray(prod.tiers) ? prod.tiers.length : 0;
+        const firstPrice = tierCount > 0 ? prod.tiers[0].price : '---';
+        const customCol = getSafeNameColor(prod.nameColor);
+        const titleStyle = customCol ? ' style="color:' + customCol + ';"' : '';
+
         const div = document.createElement('div');
-        div.className = 'product-item glass-panel';
-        const tierCount = prod.tiers ? prod.tiers.length : 0;
-        const newBadgeMarkup = isItemNew(prod.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
-        
-        div.innerHTML = `
-            <img src="${prod.img || 'images/Logo.png'}" class="product-icon" alt="Product" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
-            <div class="product-info">
-                <h3 class="product-title">${escapeHtml(prod.name)}${newBadgeMarkup}</h3>
-                <p class="product-status" style="color: var(--text-muted); font-size: 0.8rem;">${tierCount} Pricing Tiers configured</p>
-                <div class="admin-list-actions">
-                    <button onclick="editProduct('${prod.id}')" class="cyber-btn small-btn">Edit</button>
-                    <button onclick="deleteProduct('${prod.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
-                </div>
-            </div>
-        `;
+        div.className = 'adm-item-card';
+        div.innerHTML =
+            '<img src="' + escapeHtml(prod.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=AZ\'">' +
+            '<div class="adm-item-info">' +
+                '<div class="adm-item-title"' + titleStyle + '>' + escapeHtml(prod.name || 'Item') + '</div>' +
+                '<div class="adm-item-sub">' + escapeHtml(firstPrice) + ' • ' + tierCount + ' Plans</div>' +
+            '</div>' +
+            '<div class="adm-item-btns">' +
+                '<button type="button" onclick="editProduct(\'' + prod.id + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteProduct(\'' + prod.id + '\')" class="adm-mini-btn del">Del</button>' +
+            '</div>';
         list.appendChild(div);
     });
 }
@@ -4065,22 +4158,33 @@ function appendAdminTierRow(dur = '', pri = '') {
     const container = document.getElementById('adminTiersContainer');
     if (!container) return;
     const row = document.createElement('div');
-    row.className = 'tier-row';
-    row.innerHTML = `
-        <input type="text" class="cyber-input admin-tier-dur" placeholder="Duration (e.g. 7 Days)" value="${escapeHtml(dur)}" required>
-        <input type="text" class="cyber-input admin-tier-pri" placeholder="Price (e.g. $10)" value="${escapeHtml(pri)}" required>
-        <button type="button" class="remove-tier-btn" onclick="this.parentElement.remove()" title="Remove tier">&times;</button>
-    `;
+    row.className = 'adm-tier-row';
+    row.innerHTML =
+        '<input type="text" class="cyber-input adm-input admin-tier-dur" placeholder="7 Days" value="' + escapeHtml(dur) + '" required>' +
+        '<input type="text" class="cyber-input adm-input admin-tier-pri" placeholder="₹199" value="' + escapeHtml(pri) + '" required>' +
+        '<button type="button" class="remove-tier-btn" onclick="this.parentElement.remove()" title="Remove">&times;</button>';
     container.appendChild(row);
 }
 
 function setupProductForm() {
     const addTierBtn = document.getElementById('addTierBtn');
     if (addTierBtn) addTierBtn.addEventListener('click', () => appendAdminTierRow());
-    
+
+    const colorSlider = document.getElementById('prodColorSlider');
+    if (colorSlider) {
+        colorSlider.querySelectorAll('.prod-color-swatch').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                selectAdminProductColor(btn.dataset.color || '');
+            });
+        });
+        // Prevent horizontal swipe conflict with 4-page Admin Pager
+        colorSlider.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+        colorSlider.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+    }
+
     const form = document.getElementById('productForm');
     if (!form) return;
-    
+
     if (document.getElementById('adminTiersContainer') && document.getElementById('adminTiersContainer').children.length === 0) {
         appendAdminTierRow();
     }
@@ -4090,7 +4194,7 @@ function setupProductForm() {
         const imgUrl = document.getElementById('prodImageUrl').value;
         await saveProductData(imgUrl);
     });
-    
+
     const cancelBtn = document.getElementById('prodCancelBtn');
     if (cancelBtn) cancelBtn.addEventListener('click', resetProductForm);
 }
@@ -4099,9 +4203,9 @@ async function saveProductData(imgUrl) {
     if (!isSuperAdmin()) return;
 
     const editId = document.getElementById('prodEditId').value;
-    const tierRows = document.querySelectorAll('#adminTiersContainer .tier-row');
+    const tierRows = document.querySelectorAll('#adminTiersContainer .adm-tier-row, #adminTiersContainer .tier-row');
     const extractedTiers = [];
-    
+
     tierRows.forEach(row => {
         const dur = row.querySelector('.admin-tier-dur').value.trim();
         const pri = row.querySelector('.admin-tier-pri').value.trim();
@@ -4110,6 +4214,7 @@ async function saveProductData(imgUrl) {
 
     const prodData = {
         name: document.getElementById('prodName').value.trim(),
+        nameColor: getSafeNameColor(document.getElementById('prodNameColor')?.value || ''),
         desc: document.getElementById('prodDesc').value.trim(),
         updateLink: document.getElementById('productUpdateLink').value.trim(),
         tiers: extractedTiers,
@@ -4135,12 +4240,13 @@ async function saveProductData(imgUrl) {
 function editProduct(id) {
     const prod = products.find(p => p.id === id);
     if (!prod) return;
-    
+
     document.getElementById('prodEditId').value = prod.id;
-    document.getElementById('prodName').value = prod.name;
-    document.getElementById('prodDesc').value = prod.desc;
+    document.getElementById('prodName').value = prod.name || '';
+    document.getElementById('prodDesc').value = prod.desc || '';
     document.getElementById('productUpdateLink').value = prod.updateLink || '';
     document.getElementById('prodImageUrl').value = prod.img || '';
+    selectAdminProductColor(prod.nameColor || '');
 
     const container = document.getElementById('adminTiersContainer');
     container.innerHTML = '';
@@ -4153,7 +4259,8 @@ function editProduct(id) {
     document.getElementById('productFormTitle').textContent = "Edit Product";
     document.getElementById('prodSubmitBtn').textContent = "Update Product";
     document.getElementById('prodCancelBtn').classList.remove('hidden');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goToAdminSwipePage(0);
+    scrollAdminPageToTop('adminPageProducts');
 }
 
 async function deleteProduct(id) {
@@ -4171,9 +4278,10 @@ async function deleteProduct(id) {
 function resetProductForm() {
     document.getElementById('productForm').reset();
     document.getElementById('prodEditId').value = '';
-    document.getElementById('adminTiersContainer').innerHTML = ''; 
-    appendAdminTierRow(); 
-    document.getElementById('productFormTitle').textContent = "Add New Product";
+    selectAdminProductColor('');
+    document.getElementById('adminTiersContainer').innerHTML = '';
+    appendAdminTierRow();
+    document.getElementById('productFormTitle').textContent = "Add Product";
     document.getElementById('prodSubmitBtn').textContent = "Save Product";
     document.getElementById('prodCancelBtn').classList.add('hidden');
 }
@@ -4181,24 +4289,29 @@ function resetProductForm() {
 // ================= ADMIN: GIVEAWAYS TAB =================
 function renderAdminGiveaways() {
     const list = document.getElementById('adminGiveawayList');
+    const countEl = document.getElementById('admGiveCount');
+    if (countEl) countEl.textContent = String(giveaways.length);
     if (!list) return;
     list.innerHTML = '';
-    
+
+    if (giveaways.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No drops</div>';
+        return;
+    }
+
     giveaways.forEach(give => {
-        const newBadgeMarkup = isItemNew(give.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
         const div = document.createElement('div');
-        div.className = 'tg-post glass-panel';
-        div.innerHTML = `
-            ${give.img ? `<img src="${give.img}" class="tg-img" alt="Giveaway">` : ''}
-            <div class="tg-content">
-                <h3 class="tg-title">${escapeHtml(give.title)}${newBadgeMarkup}</h3>
-                <div class="tg-desc">${escapeHtml(give.desc)}</div>
-                <div class="admin-list-actions" style="margin-top: 12px;">
-                    <button onclick="editGiveaway('${give.id}')" class="cyber-btn small-btn">Edit</button>
-                    <button onclick="deleteGiveaway('${give.id}')" class="cyber-btn small-btn" style="color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);">Delete</button>
-                </div>
-            </div>
-        `;
+        div.className = 'adm-item-card';
+        div.innerHTML =
+            '<img src="' + escapeHtml(give.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=DROP\'">' +
+            '<div class="adm-item-info">' +
+                '<div class="adm-item-title">' + escapeHtml(give.title || 'Drop') + '</div>' +
+                '<div class="adm-item-sub">' + escapeHtml((give.desc || '').slice(0, 40)) + '</div>' +
+            '</div>' +
+            '<div class="adm-item-btns">' +
+                '<button type="button" onclick="editGiveaway(\'' + give.id + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteGiveaway(\'' + give.id + '\')" class="adm-mini-btn del">Del</button>' +
+            '</div>';
         list.appendChild(div);
     });
 }
@@ -4253,10 +4366,11 @@ function editGiveaway(id) {
     document.getElementById('giveLink').value = give.link;
     document.getElementById('giveImageUrl').value = give.img || '';
     
-    document.getElementById('giveawayFormTitle').textContent = "Edit Post";
+    document.getElementById('giveawayFormTitle').textContent = "Edit Drop";
     document.getElementById('giveSubmitBtn').textContent = "Update Drop";
     document.getElementById('giveCancelBtn').classList.remove('hidden');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    goToAdminSwipePage(1);
+    scrollAdminPageToTop('adminPageGiveaways');
 }
 
 async function deleteGiveaway(id) {
@@ -4274,8 +4388,8 @@ async function deleteGiveaway(id) {
 function resetGiveawayForm() {
     document.getElementById('giveawayForm').reset();
     document.getElementById('giveEditId').value = '';
-    document.getElementById('giveawayFormTitle').textContent = "Create New Giveaway Drop";
-    document.getElementById('giveSubmitBtn').textContent = "Publish Giveaway Drop";
+    document.getElementById('giveawayFormTitle').textContent = "Add Drop";
+    document.getElementById('giveSubmitBtn').textContent = "Publish Drop";
     document.getElementById('giveCancelBtn').classList.add('hidden');
 }
 

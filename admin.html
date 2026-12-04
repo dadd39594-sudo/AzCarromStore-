@@ -8,7 +8,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.6">
+    <link rel="stylesheet" href="style.css?v=12.7">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -196,302 +196,351 @@
             <button type="button" id="btnToggleAdminConsole" class="cyber-btn oae-open-btn">Open</button>
         </div>
 
-        <!-- ================= 4. SUPER ADMIN CONSOLE SECTION (OWNER ONLY: dadd39594@gmail.com) ================= -->
-        <div id="adminDashboard" class="admin-dashboard hidden">
-            
-            <!-- Admin Console Header -->
-            <div class="admin-console-header" style="margin-top: 28px;">
-                <div class="admin-header-text">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <h2 class="distinct-title" style="font-size: 1.15rem; font-weight: 600;">Super Admin Console</h2>
-                        <span class="new-badge">OWNER MODE</span>
-                    </div>
-                    <p style="font-size: 0.8rem; color: var(--text-muted); margin-top: 2px;">Manage products, drops, 15s ads, rewards, email webhooks, and backups.</p>
+        <!-- ================= 4. FULL-SCREEN SWIPEABLE ADMIN PANEL (OWNER ONLY: v12.7) ================= -->
+        <div id="adminDashboard" class="modal fullscreen-admin-view hidden">
+            <div class="adm-shell">
+                <!-- Top Bar (Back Arrow + Title + Owner Status, NO Logout) -->
+                <div class="fsp-topbar adm-topbar">
+                    <button type="button" id="btnCloseAdminConsole" class="fsp-back-btn" aria-label="Back">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                    </button>
+                    <span class="fsp-topbar-label">Admin Panel</span>
+                    <span class="fsp-status-pill"><span class="live-dot"></span>Owner</span>
                 </div>
-                <div style="display:flex;gap:8px;flex-shrink:0;"><button type="button" id="btnCloseAdminConsole" class="cyber-btn small-btn">Close</button><button id="logoutBtn" class="cyber-btn small-btn logout-btn">Log Out</button></div>
-            </div>
 
-            <!-- TOGGLE TABS (5 TABS INCLUDING REWARDS & ADS) -->
-            <div class="admin-tabs glass-panel">
-                <button id="tabProducts" class="tab-btn active">Products</button>
-                <button id="tabGiveaways" class="tab-btn">Giveaways</button>
-                <button id="tabRewards" class="tab-btn">Rewards &amp; Ads</button>
-                <button id="tabSettings" class="tab-btn">Checkout &amp; Mail</button>
-                <button id="tabSocials" class="tab-btn">Social Links</button>
-            </div>
+                <!-- 4-Page Swipe Indicator Tabs -->
+                <div class="adm-pager-tabs" role="tablist" aria-label="Admin Pages">
+                    <button type="button" id="tabProducts" class="adm-tab-btn active" data-page="0">Store</button>
+                    <button type="button" id="tabGiveaways" class="adm-tab-btn" data-page="1">Drops</button>
+                    <button type="button" id="tabRewards" class="adm-tab-btn" data-page="2">Earn</button>
+                    <button type="button" id="tabMore" class="adm-tab-btn" data-page="3">More</button>
+                </div>
 
-            <!-- ================= TAB 1: MANAGE PRODUCTS ================= -->
-            <div id="sectionProducts" class="admin-section">
-                <div class="add-box glass-panel">
-                    <h3 id="productFormTitle">Add New Product</h3>
-                    <form id="productForm" class="admin-form-grid">
-                        <input type="hidden" id="prodEditId" value="">
-                        
-                        <div class="form-group">
-                            <label class="form-label">Product Name</label>
-                            <input type="text" id="prodName" class="cyber-input" placeholder="e.g. VIP Carrom Aim Guide Script" required>
-                        </div>
+                <!-- Swipeable Horizontal 4-Page Track -->
+                <div id="adminSwipeTrack" class="adm-swipe-track">
 
-                        <div class="form-group">
-                            <label class="form-label">Product Image URL</label>
-                            <input type="url" id="prodImageUrl" class="cyber-input" placeholder="https://example.com/image.png">
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label class="form-label">Product Update Link (Optional)</label>
-                            <input type="url" id="productUpdateLink" class="cyber-input" placeholder="https://t.me/channel/updates">
-                        </div>
-                        
-                        <div class="form-group full-width">
-                            <label class="form-label">Product Description</label>
-                            <textarea id="prodDesc" class="cyber-input" rows="3" placeholder="Features, installation notes, and compatibility..." required></textarea>
-                        </div>
-                        
-                        <!-- DYNAMIC PRICING TIERS BUILDER -->
-                        <div class="tiers-admin-wrapper full-width">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-                                <span style="font-size: 0.85rem; font-weight: 600; color: var(--title-accent);">Pricing Tiers</span>
-                                <button type="button" id="addTierBtn" class="cyber-btn small-btn" style="background: rgba(0, 243, 255, 0.1); border-color: rgba(0, 243, 255, 0.3); color: var(--accent-cyan);">+ Add Tier</button>
+                    <!-- ========== PAGE 1: STORE / PRODUCTS ========== -->
+                    <section id="adminPageProducts" class="adm-swipe-page" data-page-index="0">
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="productFormTitle" class="adm-card-title">Add Product</h3>
+                                <span class="adm-mini-badge">Store</span>
                             </div>
-                            <div id="adminTiersContainer"></div>
-                        </div>
-                        
-                        <div class="form-actions full-width">
-                            <button type="submit" id="prodSubmitBtn" class="cyber-btn">Save Product</button>
-                            <button type="button" id="prodCancelBtn" class="cyber-btn hidden" style="margin-top: 8px; background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.4);">Cancel Edit</button>
-                        </div>
-                    </form>
-                </div>
+                            <form id="productForm" class="adm-form">
+                                <input type="hidden" id="prodEditId" value="">
+                                <input type="hidden" id="prodNameColor" value="">
 
-                <div class="section-heading" style="margin-top: 25px;">
-                    <span>Active Catalog Products</span>
-                </div>
-                <div id="adminProductList" class="product-list"></div>
-            </div>
-
-            <!-- ================= TAB 2: MANAGE GIVEAWAYS ================= -->
-            <div id="sectionGiveaways" class="admin-section hidden">
-                <div class="add-box glass-panel">
-                    <h3 id="giveawayFormTitle">Create New Giveaway Drop</h3>
-                    <form id="giveawayForm" class="admin-form-grid">
-                        <input type="hidden" id="giveEditId" value="">
-                        
-                        <div class="form-group">
-                            <label class="form-label">Post Title</label>
-                            <input type="text" id="giveTitle" class="cyber-input" placeholder="e.g. 50 FREE VIP TRIAL PASSES" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Destination / Action Link</label>
-                            <input type="url" id="giveLink" class="cyber-input" placeholder="https://t.me/AZCarromDrop" required>
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label class="form-label">Thumbnail / Banner URL</label>
-                            <input type="url" id="giveImageUrl" class="cyber-input" placeholder="https://example.com/banner.png">
-                        </div>
-                        
-                        <div class="form-group full-width">
-                            <label class="form-label">Giveaway Description</label>
-                            <textarea id="giveDesc" class="cyber-input" rows="4" placeholder="Instructions, requirements, or duration..." required></textarea>
-                        </div>
-                        
-                        <div class="form-actions full-width">
-                            <button type="submit" id="giveSubmitBtn" class="cyber-btn">Publish Giveaway Drop</button>
-                            <button type="button" id="giveCancelBtn" class="cyber-btn hidden" style="margin-top: 8px; background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.4);">Cancel Edit</button>
-                        </div>
-                    </form>
-                </div>
-
-                <div class="section-heading" style="margin-top: 25px;">
-                    <span>Current Giveaway Drops</span>
-                </div>
-                <div id="adminGiveawayList" class="giveaway-list"></div>
-            </div>
-
-            <!-- ================= TAB 3: UNIFIED EARN / REWARDS & AD UPLOAD SYSTEM ================= -->
-            <div id="sectionRewards" class="admin-section hidden">
-                <div class="add-box glass-panel">
-                    <h3 id="rewardFormTitle">Upload New Earn Reward &amp; Ad Post</h3>
-                    <p style="margin-bottom: 18px; font-size: 0.84rem; color: var(--text-muted);">
-                        Publish a Giveaway-style VIP reward card on the Earn page and configure the 15-second in-app ad that plays when users click "Watch 15s Ad".
-                    </p>
-                    <form id="rewardForm" class="admin-form-grid">
-                        <input type="hidden" id="rewEditId" value="">
-                        
-                        <div class="form-group">
-                            <label class="form-label">Reward Title</label>
-                            <input type="text" id="rewTitle" class="cyber-input" placeholder="e.g. VIP Aim Trial Pass" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Target Points Required</label>
-                            <input type="number" id="rewPointsCost" class="cyber-input" placeholder="e.g. 50" min="10" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Reward Banner Image URL</label>
-                            <input type="url" id="rewImageUrl" class="cyber-input" placeholder="https://example.com/reward-banner.png">
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Secret Claim Link (Unlocked on Target)</label>
-                            <input type="url" id="rewSecretLink" class="cyber-input" placeholder="https://t.me/AZCarromSecretKey" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">15s Ad Video/Banner URL (Optional - plays when watching ad)</label>
-                            <input type="url" id="setAdMediaUrl" class="cyber-input" placeholder="https://example.com/ad-video.mp4 or banner.png">
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label class="form-label">Ad Network Banner Script (&lt;script&gt;) or Smartlink URL (Monetag / Adsterra)</label>
-                            <textarea id="setAdScriptCode" class="cyber-input" rows="5" placeholder="Paste Adsterra 300x250 &lt;script&gt; code here. Separate 2-4 different 300x250 ad units with --- on a new line for auto-rotation."></textarea>
-                            <div id="adRotationCountBadge" class="ad-rotation-count">0 Units Active in Rotation</div>
-
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Ad Sponsor Title &amp; Points Per Ad</label>
-                            <div style="display: grid; grid-template-columns: 1fr 95px; gap: 8px;">
-                                <input type="text" id="setAdTitle" class="cyber-input" placeholder="AZ Carrom VIP Sponsor" value="AZ Carrom VIP Sponsor" required>
-                                <input type="number" id="setAdPoints" class="cyber-input" placeholder="10" value="10" min="1" title="Points Awarded Per 15s Ad" required>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label class="form-label">Cooldown (Seconds) &amp; Daily Ad Limit</label>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                                <input type="number" id="setAdCooldown" class="cyber-input" placeholder="30s Cooldown" value="30" min="5" title="Cooldown in Seconds Between Ads" required>
-                                <input type="number" id="setAdDailyLimit" class="cyber-input" placeholder="25 Daily Limit" value="25" min="1" title="Max Ads Per User Per Day" required>
-                            </div>
-                        </div>
-
-                        <div class="form-group full-width social-bar-admin-box">
-                            <div class="social-bar-header-row">
-                                <div>
-                                    <label class="form-label" style="margin-bottom: 2px;">Adsterra Social Bar (Earn &amp; Drops Pages Only)</label>
-                                    <div style="font-size: 0.74rem; color: var(--text-muted);">High-CPM floating ads shown only on Earn &amp; Drops (never on Store/Admin).</div>
+                                <div class="adm-field">
+                                    <label class="adm-label">Name</label>
+                                    <input type="text" id="prodName" class="cyber-input adm-input" placeholder="e.g. Aim AI Engine" required>
                                 </div>
-                                <label class="switch" aria-label="Toggle Social Bar">
-                                    <input type="checkbox" id="setSocialBarEnabled">
-                                    <span class="slider"></span>
-                                </label>
+
+                                <!-- Swipeable Product Name Color Palette -->
+                                <div class="adm-field">
+                                    <div class="adm-label-row">
+                                        <label class="adm-label" style="margin-bottom:0;">Name Color</label>
+                                        <span id="prodColorLabel" class="adm-color-tag">Default</span>
+                                    </div>
+                                    <div id="prodColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Product Name Color">
+                                        <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
+                                            <span class="pcs-name">Auto</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                            <span class="pcs-name">Blue</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
+                                            <span class="pcs-name">Purple</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
+                                            <span class="pcs-name">Yellow</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
+                                            <span class="pcs-name">Green</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                            <span class="pcs-name">Red</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                            <span class="pcs-name">Orange</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#f472b6" data-label="Pink">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f472b6, #db2777);"></span>
+                                            <span class="pcs-name">Pink</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
+                                            <span class="pcs-name">Gold</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Image URL</label>
+                                        <input type="url" id="prodImageUrl" class="cyber-input adm-input" placeholder="https://...">
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Update URL</label>
+                                        <input type="url" id="productUpdateLink" class="cyber-input adm-input" placeholder="Optional">
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Info</label>
+                                    <textarea id="prodDesc" class="cyber-input adm-input" rows="2" placeholder="Short details..." required></textarea>
+                                </div>
+
+                                <div class="adm-tiers-box">
+                                    <div class="adm-label-row" style="margin-bottom: 10px;">
+                                        <span class="adm-label" style="margin-bottom:0;">Plans</span>
+                                        <button type="button" id="addTierBtn" class="adm-mini-add-btn">+ Plan</button>
+                                    </div>
+                                    <div id="adminTiersContainer"></div>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="prodSubmitBtn" class="cyber-btn adm-save-btn">Save Product</button>
+                                    <button type="button" id="prodCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="adm-list-head">
+                            <span>Products</span>
+                            <span id="admProdCount" class="adm-count-pill">0</span>
+                        </div>
+                        <div id="adminProductList" class="adm-items-list"></div>
+                    </section>
+
+                    <!-- ========== PAGE 2: DROPS / GIVEAWAYS ========== -->
+                    <section id="adminPageGiveaways" class="adm-swipe-page" data-page-index="1">
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="giveawayFormTitle" class="adm-card-title">Add Drop</h3>
+                                <span class="adm-mini-badge">Drops</span>
                             </div>
-                            <textarea id="setSocialBarScript" class="cyber-input" rows="3" placeholder="Paste Adsterra Social Bar &lt;script&gt; code here..."></textarea>
+                            <form id="giveawayForm" class="adm-form">
+                                <input type="hidden" id="giveEditId" value="">
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Title</label>
+                                    <input type="text" id="giveTitle" class="cyber-input adm-input" placeholder="Drop title" required>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Link</label>
+                                        <input type="url" id="giveLink" class="cyber-input adm-input" placeholder="https://..." required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Banner URL</label>
+                                        <input type="url" id="giveImageUrl" class="cyber-input adm-input" placeholder="https://...">
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Info</label>
+                                    <textarea id="giveDesc" class="cyber-input adm-input" rows="3" placeholder="Details..." required></textarea>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="giveSubmitBtn" class="cyber-btn adm-save-btn">Publish Drop</button>
+                                    <button type="button" id="giveCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                </div>
+                            </form>
                         </div>
 
-                        <div class="form-group full-width">
-                            <label class="form-label">Reward Description</label>
-                            <textarea id="rewDesc" class="cyber-input" rows="4" placeholder="Describe the reward, instructions, and what the user gets once unlocked..." required></textarea>
+                        <div class="adm-list-head">
+                            <span>Active Drops</span>
+                            <span id="admGiveCount" class="adm-count-pill">0</span>
+                        </div>
+                        <div id="adminGiveawayList" class="adm-items-list"></div>
+                    </section>
+
+                    <!-- ========== PAGE 3: EARN / REWARDS & ADS ========== -->
+                    <section id="adminPageRewards" class="adm-swipe-page" data-page-index="2">
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="rewardFormTitle" class="adm-card-title">Add Reward</h3>
+                                <span class="adm-mini-badge">Earn</span>
+                            </div>
+                            <form id="rewardForm" class="adm-form">
+                                <input type="hidden" id="rewEditId" value="">
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Title</label>
+                                        <input type="text" id="rewTitle" class="cyber-input adm-input" placeholder="VIP Pass" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Target Pts</label>
+                                        <input type="number" id="rewPointsCost" class="cyber-input adm-input" placeholder="50" min="10" required>
+                                    </div>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Banner URL</label>
+                                        <input type="url" id="rewImageUrl" class="cyber-input adm-input" placeholder="https://...">
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Claim Link</label>
+                                        <input type="url" id="rewSecretLink" class="cyber-input adm-input" placeholder="https://..." required>
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Info</label>
+                                    <textarea id="rewDesc" class="cyber-input adm-input" rows="2" placeholder="Reward details..." required></textarea>
+                                </div>
+
+                                <div class="adm-divider"></div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Sponsor</label>
+                                        <input type="text" id="setAdTitle" class="cyber-input adm-input" placeholder="Sponsor" value="AZ Carrom VIP Sponsor" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Pts / Ad</label>
+                                        <input type="number" id="setAdPoints" class="cyber-input adm-input" placeholder="10" value="10" min="1" required>
+                                    </div>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Cooldown (s)</label>
+                                        <input type="number" id="setAdCooldown" class="cyber-input adm-input" placeholder="30" value="30" min="5" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Daily Limit</label>
+                                        <input type="number" id="setAdDailyLimit" class="cyber-input adm-input" placeholder="25" value="25" min="1" required>
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Media URL (Optional)</label>
+                                    <input type="url" id="setAdMediaUrl" class="cyber-input adm-input" placeholder="Video/Image URL">
+                                </div>
+
+                                <div class="adm-field">
+                                    <div class="adm-label-row">
+                                        <label class="adm-label" style="margin-bottom:0;">Ad Script / Smartlink</label>
+                                        <div id="adRotationCountBadge" class="ad-rotation-count" style="margin-top:0;">0 Units</div>
+                                    </div>
+                                    <textarea id="setAdScriptCode" class="cyber-input adm-input" rows="4" placeholder="Paste scripts separated by ---"></textarea>
+                                </div>
+
+                                <div class="social-bar-admin-box">
+                                    <div class="social-bar-header-row">
+                                        <span class="adm-label" style="margin-bottom:0;">Social Bar</span>
+                                        <label class="switch" aria-label="Toggle Social Bar">
+                                            <input type="checkbox" id="setSocialBarEnabled">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                    <textarea id="setSocialBarScript" class="cyber-input adm-input" rows="2" placeholder="Social Bar script..."></textarea>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="rewSubmitBtn" class="cyber-btn adm-save-btn">Publish Reward</button>
+                                    <button type="button" id="rewCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                    <p id="adConfigSuccess" class="adm-toast-ok hidden">Saved!</p>
+                                </div>
+                            </form>
                         </div>
 
-                        <div class="form-actions full-width">
-                            <button type="submit" id="rewSubmitBtn" class="cyber-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Publish Earn Reward</button>
-                            <button type="button" id="rewCancelBtn" class="cyber-btn hidden" style="margin-top: 8px; background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.4);">Cancel Edit</button>
-                            <p id="adConfigSuccess" class="hidden" style="margin-top: 10px; text-align: center; color: var(--accent-emerald); font-size: 0.85rem; font-weight: 500;">Earn Reward &amp; 15s Ad Settings Published!</p>
+                        <div class="adm-list-head">
+                            <span>Active Rewards</span>
+                            <span id="admRewCount" class="adm-count-pill">0</span>
                         </div>
-                    </form>
+                        <div id="adminRewardList" class="adm-items-list"></div>
+                    </section>
+
+                    <!-- ========== PAGE 4: MORE (SOCIALS + CHECKOUT/MAIL + BACKUP) ========== -->
+                    <section id="adminPageMore" class="adm-swipe-page" data-page-index="3">
+                        <!-- Social Links Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="socialFormTitle" class="adm-card-title">Social Links</h3>
+                                <span class="adm-mini-badge">Links</span>
+                            </div>
+                            <form id="socialForm" class="adm-form">
+                                <input type="hidden" id="socEditId" value="">
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Icon URL</label>
+                                        <input type="url" id="socImageUrl" class="cyber-input adm-input" placeholder="Icon PNG/SVG">
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Link URL</label>
+                                        <input type="url" id="socUrl" class="cyber-input adm-input" placeholder="https://..." required>
+                                    </div>
+                                </div>
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="socSubmitBtn" class="cyber-btn adm-save-btn">Save Link</button>
+                                    <button type="button" id="socCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                </div>
+                            </form>
+                            <div id="adminSocialList" class="adm-items-list" style="margin-top: 12px;"></div>
+                        </div>
+
+                        <!-- Checkout & Webhook Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">Checkout &amp; Mail</h3>
+                                <span class="adm-mini-badge">Config</span>
+                            </div>
+                            <form id="settingsForm" class="adm-form">
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">WhatsApp</label>
+                                        <input type="number" id="setWhatsapp" class="cyber-input adm-input" placeholder="919876543210" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Telegram</label>
+                                        <input type="text" id="setTelegram" class="cyber-input adm-input" placeholder="@username" required>
+                                    </div>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="adm-label">Mail Webhook</label>
+                                    <input type="url" id="setEmailWebhook" class="cyber-input adm-input" placeholder="https://script.google.com/...">
+                                </div>
+                                <div class="adm-form-actions">
+                                    <button type="submit" class="cyber-btn adm-save-btn">Save Config</button>
+                                    <p id="settingsSuccess" class="adm-toast-ok hidden">Saved!</p>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Backup & Restore Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">Backup</h3>
+                                <span class="adm-mini-badge">JSON</span>
+                            </div>
+                            <div class="adm-form">
+                                <button type="button" id="btnExportBackup" class="cyber-btn adm-outline-btn">📥 Export JSON</button>
+                                <div class="adm-divider"></div>
+                                <input type="file" id="backupFileInput" accept=".json" class="cyber-input adm-input" style="cursor: pointer;">
+                                <button type="button" id="btnImportBackup" class="cyber-btn adm-save-btn">📤 Restore JSON</button>
+                                <p id="backupStatusMsg" class="adm-toast-ok hidden"></p>
+                            </div>
+                        </div>
+                    </section>
+
                 </div>
-
-                <div class="section-heading" style="margin-top: 25px;">
-                    <span>Active Earn Rewards</span>
-                </div>
-                <div id="adminRewardList" class="giveaway-list"></div>
             </div>
-
-            <!-- ================= TAB 4: CHECKOUT, EMAIL WEBHOOK & BACKUP ================= -->
-            <div id="sectionSettings" class="admin-section hidden">
-                <div class="add-box glass-panel">
-                    <h3>Checkout Routing &amp; Automated Email Webhook</h3>
-                    <p style="margin-bottom: 20px; font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
-                        Configure WhatsApp/Telegram numbers and your Google Apps Script Webhook URL for automated No-Reply user emails and admin verification alerts.
-                    </p>
-                    
-                    <form id="settingsForm" class="admin-form-grid">
-                        <div class="form-group">
-                            <label class="form-label">WhatsApp Number (e.g. 919876543210)</label>
-                            <input type="number" id="setWhatsapp" class="cyber-input" placeholder="919876543210" required>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label class="form-label">Telegram Username or Channel Link</label>
-                            <input type="text" id="setTelegram" class="cyber-input" placeholder="@AZCarromAdmin or https://t.me/AZCarromAdmin" required>
-                        </div>
-
-                        <div class="form-group full-width">
-                            <label class="form-label">Email Webhook URL (Google Apps Script Web App URL for Automated Emails)</label>
-                            <input type="url" id="setEmailWebhook" class="cyber-input" placeholder="https://script.google.com/macros/s/.../exec">
-                        </div>
-                        
-                        <div class="form-actions full-width">
-                            <button type="submit" class="cyber-btn" style="background: #0284c7; color: #fff; border: none;">Save Checkout &amp; Webhook Settings</button>
-                            <p id="settingsSuccess" class="hidden" style="margin-top: 10px; text-align: center; color: var(--accent-emerald); font-size: 0.85rem; font-weight: 500;">Settings Saved Successfully!</p>
-                        </div>
-                    </form>
-                </div>
-
-                <!-- 1-CLICK DATABASE BACKUP & RESTORE CARD -->
-                <div class="add-box glass-panel">
-                    <h3>Database Backup &amp; Restore</h3>
-                    <p style="margin-bottom: 20px; font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
-                        Export a complete JSON snapshot of your store settings, products, giveaways, rewards, and social links, or restore from a backup file.
-                    </p>
-                    
-                    <div class="admin-form-grid">
-                        <div class="form-group full-width">
-                            <label class="form-label">1. Export Current Database</label>
-                            <button type="button" id="btnExportBackup" class="cyber-btn" style="background: rgba(0, 243, 255, 0.14); border: 1px solid rgba(0, 243, 255, 0.35); color: var(--accent-cyan);">
-                                📥 Download Full Backup (.json)
-                            </button>
-                        </div>
-
-                        <div class="form-group full-width" style="margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border-subtle);">
-                            <label class="form-label">2. Restore Database from JSON File</label>
-                            <input type="file" id="backupFileInput" accept=".json" class="cyber-input" style="margin-bottom: 12px; padding: 9px 12px; cursor: pointer;">
-                            <button type="button" id="btnImportBackup" class="cyber-btn" style="background: var(--accent-emerald); color: #ffffff; border: none;">
-                                📤 Restore Database from Backup
-                            </button>
-                            <p id="backupStatusMsg" class="hidden" style="margin-top: 10px; text-align: center; color: var(--accent-emerald); font-size: 0.85rem; font-weight: 500;"></p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ================= TAB 5: FLOATING SOCIAL LINKS ================= -->
-            <div id="sectionSocials" class="admin-section hidden">
-                <div class="add-box glass-panel">
-                    <h3 id="socialFormTitle">Add New Social Link</h3>
-                    <p style="margin-bottom: 18px; font-size: 0.85rem; color: var(--text-muted);">
-                        Manage floating social buttons pinned to the side of the storefront.
-                    </p>
-                    
-                    <form id="socialForm" class="admin-form-grid">
-                        <input type="hidden" id="socEditId" value="">
-                        
-                        <div class="form-group">
-                            <label class="form-label">Icon URL (Square PNG or SVG)</label>
-                            <input type="url" id="socImageUrl" class="cyber-input" placeholder="https://example.com/youtube.png">
-                        </div>
-                        
-                        <div class="form-group">
-                            <label class="form-label">Destination URL</label>
-                            <input type="url" id="socUrl" class="cyber-input" placeholder="https://youtube.com/@channel" required>
-                        </div>
-                        
-                        <div class="form-actions full-width">
-                            <button type="submit" id="socSubmitBtn" class="cyber-btn">Save Social Link</button>
-                            <button type="button" id="socCancelBtn" class="cyber-btn hidden" style="margin-top: 8px; background: rgba(239, 68, 68, 0.15); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.4);">Cancel Edit</button>
-                        </div>
-                    </form>
-                </div>
-
-                <div class="section-heading" style="margin-top: 25px;">
-                    <span>Active Social Redirects</span>
-                </div>
-                <div id="adminSocialList" class="product-list"></div>
-            </div>
-
         </div>
     </main>
 
@@ -531,6 +580,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=12.6"></script>
+    <script type="module" src="app.js?v=12.7"></script>
 </body>
 </html>
