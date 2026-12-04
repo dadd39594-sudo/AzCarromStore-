@@ -183,7 +183,8 @@ function getTodayDateStr() {
 
 async function fetchRealServerTimeMs() {
     const bust = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const res = await fetch(window.location.origin + '/robots.txt?_t=' + bust, {
+    const timeProbeUrl = isNativeAndroidApp() ? ('https://www.google.com/generate_204?_t=' + bust) : (window.location.origin + '/robots.txt?_t=' + bust);
+    const res = await fetch(timeProbeUrl, {
         method: 'GET',
         cache: 'no-store'
     });
@@ -1281,11 +1282,23 @@ function showInAppNotifToast(title, body, iconSrc, href) {
     }, 5000);
 }
 
+function isNativeAndroidApp() {
+    return Boolean(window.AZAndroidBridge && typeof window.AZAndroidBridge.notify === 'function');
+}
+
 function dispatchStoreNotification(title, body, iconSrc, href, tagId) {
     // 1. Always show sleek in-app live banner when user is active
     showInAppNotifToast(title, body, iconSrc, href);
 
-    // 2. Send native System / APK Notification if user allowed permission
+    // 2. If running inside Standalone Android APK, fire native OS notification directly
+    if (isNativeAndroidApp()) {
+        try {
+            window.AZAndroidBridge.notify(String(title || 'AZ Carrom Store'), String(body || ''), String(href || 'index.html'));
+        } catch (err) {}
+        return;
+    }
+
+    // 3. Fallback for web browsers
     if ('Notification' in window && Notification.permission === 'granted') {
         try {
             const n = new Notification(title, {
@@ -1306,6 +1319,7 @@ function dispatchStoreNotification(title, body, iconSrc, href, tagId) {
 }
 
 function initNotificationPrompt() {
+    if (isNativeAndroidApp()) return;
     if (!('Notification' in window)) return;
     if (Notification.permission !== 'default') return;
     if (localStorage.getItem('az_notif_prompt_dismissed') === '1') return;
@@ -2089,6 +2103,7 @@ async function checkLiveAppUpdate() {
 }
 
 function registerAppServiceWorker() {
+    if (isNativeAndroidApp()) return;
     if ('caches' in window) {
         caches.keys()
             .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
@@ -2240,6 +2255,14 @@ function setupAppPreferencesToggles() {
     }
 
     if (pushSwitch) {
+        if (isNativeAndroidApp()) {
+            pushSwitch.checked = Boolean(window.AZAndroidBridge.hasPermission && window.AZAndroidBridge.hasPermission());
+            pushSwitch.addEventListener('change', () => {
+                if (pushSwitch.checked && window.AZAndroidBridge.requestPermission) {
+                    window.AZAndroidBridge.requestPermission();
+                }
+            });
+        } else {
         pushSwitch.checked = ('Notification' in window && Notification.permission === 'granted');
         pushSwitch.addEventListener('change', async () => {
             if (!('Notification' in window)) {
@@ -2252,6 +2275,7 @@ function setupAppPreferencesToggles() {
                 pushSwitch.checked = (perm === 'granted');
             }
         });
+        }
     }
 }
 

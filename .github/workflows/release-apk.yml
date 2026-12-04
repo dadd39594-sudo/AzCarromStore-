@@ -1,4 +1,4 @@
-name: Build & Release Direct APK
+name: Build & Release Standalone APK
 
 on:
   workflow_dispatch:
@@ -16,8 +16,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -33,23 +31,24 @@ jobs:
       - name: Read app version
         id: ver
         run: |
-          APP_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).v)}catch(e){console.log('13.7')}")
+          APP_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).v)}catch(e){console.log('13.8')}")
           VER_CODE=$(echo "$APP_VER" | tr -cd '0-9')
-          if [ -z "$VER_CODE" ]; then VER_CODE="137"; fi
+          if [ -z "$VER_CODE" ]; then VER_CODE="138"; fi
           echo "version=$APP_VER" >> "$GITHUB_OUTPUT"
           echo "code=$VER_CODE" >> "$GITHUB_OUTPUT"
 
-      - name: Generate Android Native TWA Project
+      - name: Generate Standalone Native Android Project
         run: |
-          mkdir -p android-build/app/src/main/res/values \
-                   android-build/app/src/main/res/xml \
-                   android-build/app/src/main/res/drawable \
-                   android-build/app/src/main/res/mipmap-xxhdpi \
-                   android-build/app/src/main/res/mipmap-xxxhdpi
+          mkdir -p android-build/app/src/main/java/com/azcarromstore/app                    android-build/app/src/main/res/values                    android-build/app/src/main/res/drawable                    android-build/app/src/main/res/mipmap-xxhdpi                    android-build/app/src/main/res/mipmap-xxxhdpi                    android-build/app/src/main/assets
 
+          # Copy app icons & centered splash logo
           cp favicon-512.png android-build/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           cp favicon-192.png android-build/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          cp favicon-512.png android-build/app/src/main/res/drawable/splash.png
+          cp favicon-512.png android-build/app/src/main/res/drawable/splash_logo.png
+
+          # Bundle all website files directly inside APK assets (100% disconnected from Chrome & Render host)
+          cp index.html giveaway.html earn.html admin.html privacy.html terms.html refund.html style.css app.js manifest.json robots.txt android-build/app/src/main/assets/
+          cp -r images android-build/app/src/main/assets/
 
           cat << 'EOF' > android-build/settings.gradle
           pluginManagement {
@@ -121,39 +120,53 @@ jobs:
           }
 
           dependencies {
-              implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+              implementation 'androidx.webkit:webkit:1.11.0'
           }
           EOF
 
           cat << 'EOF' > android-build/app/src/main/res/values/strings.xml
           <resources>
               <string name="app_name">AZ Carrom Store</string>
-              <string name="launch_url">https://azcarromstore.onrender.com/</string>
-              <string name="host_name">azcarromstore.onrender.com</string>
-              <string name="asset_statements">[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"web","site":"https://azcarromstore.onrender.com"}}]</string>
-              <string name="provider_authority">com.azcarromstore.app.fileprovider</string>
           </resources>
           EOF
 
           cat << 'EOF' > android-build/app/src/main/res/values/colors.xml
           <resources>
-              <color name="colorPrimary">#0b1020</color>
-              <color name="colorPrimaryDark">#0b1020</color>
-              <color name="navigationColor">#0b1020</color>
-              <color name="backgroundColor">#0b1020</color>
+              <color name="bg_dark">#0b1020</color>
           </resources>
           EOF
 
-          cat << 'EOF' > android-build/app/src/main/res/xml/filepaths.xml
-          <paths>
-              <files-path path="twa_splash/" name="twa_splash" />
-          </paths>
+          # Properly sized 168dp centered splash logo (never cropped on sides!)
+          cat << 'EOF' > android-build/app/src/main/res/drawable/splash_screen.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="@color/bg_dark" />
+              <item
+                  android:width="168dp"
+                  android:height="168dp"
+                  android:gravity="center">
+                  <bitmap
+                      android:src="@drawable/splash_logo"
+                      android:gravity="fill" />
+              </item>
+          </layer-list>
+          EOF
+
+          cat << 'EOF' > android-build/app/src/main/res/values/styles.xml
+          <resources>
+              <style name="AppTheme" parent="@android:style/Theme.NoTitleBar">
+                  <item name="android:windowBackground">@drawable/splash_screen</item>
+                  <item name="android:statusBarColor">@color/bg_dark</item>
+                  <item name="android:navigationBarColor">@color/bg_dark</item>
+              </style>
+          </resources>
           EOF
 
           cat << 'EOF' > android-build/app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
               <application
@@ -161,102 +174,346 @@ jobs:
                   android:icon="@mipmap/ic_launcher"
                   android:roundIcon="@mipmap/ic_launcher"
                   android:label="@string/app_name"
-                  android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Translucent.NoTitleBar">
-
-                  <meta-data
-                      android:name="asset_statements"
-                      android:resource="@string/asset_statements" />
+                  android:hardwareAccelerated="true"
+                  android:usesCleartextTraffic="true"
+                  android:theme="@style/AppTheme">
 
                   <activity
-                      android:name="com.google.androidbrowserhelper.trusted.LauncherActivity"
+                      android:name=".MainActivity"
                       android:exported="true"
-                      android:alwaysRetainTaskState="true"
-                      android:label="@string/app_name">
-
-                      <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="@string/launch_url" />
-                      <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR" android:resource="@color/colorPrimary" />
-                      <meta-data android:name="android.support.customtabs.trusted.STATUS_BAR_COLOR_DARK" android:resource="@color/colorPrimaryDark" />
-                      <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR" android:resource="@color/navigationColor" />
-                      <meta-data android:name="android.support.customtabs.trusted.NAVIGATION_BAR_COLOR_DARK" android:resource="@color/navigationColor" />
-                      <meta-data android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE" android:resource="@drawable/splash" />
-                      <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_BACKGROUND_COLOR" android:resource="@color/backgroundColor" />
-                      <meta-data android:name="android.support.customtabs.trusted.SPLASH_SCREEN_FADE_OUT_DURATION" android:value="300" />
-                      <meta-data android:name="android.support.customtabs.trusted.FILE_PROVIDER_AUTHORITY" android:value="@string/provider_authority" />
-                      <meta-data android:name="android.support.customtabs.trusted.SCREEN_ORIENTATION" android:value="portrait" />
-
+                      android:launchMode="singleTask"
+                      android:screenOrientation="portrait"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
-
-                      <intent-filter android:autoVerify="true">
-                          <action android:name="android.intent.action.VIEW" />
-                          <category android:name="android.intent.category.DEFAULT" />
-                          <category android:name="android.intent.category.BROWSABLE" />
-                          <data android:scheme="https" android:host="@string/host_name" />
-                      </intent-filter>
                   </activity>
-
-                  <activity
-                      android:name="com.google.androidbrowserhelper.trusted.FocusActivity"
-                      android:exported="false" />
-
-                  <provider
-                      android:name="androidx.core.content.FileProvider"
-                      android:authorities="@string/provider_authority"
-                      android:exported="false"
-                      android:grantUriPermissions="true">
-                      <meta-data
-                          android:name="android.support.FILE_PROVIDER_PATHS"
-                          android:resource="@xml/filepaths" />
-                  </provider>
-
-                  <service
-                      android:name="com.google.androidbrowserhelper.trusted.DelegationService"
-                      android:enabled="true"
-                      android:exported="true">
-                      <intent-filter>
-                          <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
-                          <category android:name="android.intent.category.DEFAULT" />
-                      </intent-filter>
-                  </service>
               </application>
           </manifest>
           EOF
 
-      - name: Generate Signing Key & Sync assetlinks.json
-        run: |
-          keytool -genkeypair -v \
-            -keystore android-build/app/release.keystore \
-            -alias azcarrom \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass azcarromstorekey -keypass azcarromstorekey \
-            -dname "CN=AZ Carrom Store, OU=Mobile, O=AZCarromStore, L=Kolkata, ST=WB, C=IN"
+          cat << 'JAVA_EOF' > android-build/app/src/main/java/com/azcarromstore/app/MainActivity.java
+          package com.azcarromstore.app;
 
-          SHA256=$(keytool -list -v -keystore android-build/app/release.keystore -alias azcarrom -storepass azcarromstorekey | grep -oE '([0-9A-F]{2}:){31}[0-9A-F]{2}' | head -n 1)
-          echo "APK SHA256: $SHA256"
+          import android.Manifest;
+          import android.annotation.SuppressLint;
+          import android.app.Activity;
+          import android.app.Dialog;
+          import android.app.Notification;
+          import android.app.NotificationChannel;
+          import android.app.NotificationManager;
+          import android.app.PendingIntent;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.pm.PackageManager;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Message;
+          import android.view.Gravity;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.view.Window;
+          import android.webkit.CookieManager;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.ValueCallback;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import android.widget.ImageView;
+          import androidx.webkit.WebViewAssetLoader;
 
-          mkdir -p .well-known
-          cat << JSON_EOF > .well-known/assetlinks.json
-          [
-            {
-              "relation": ["delegate_permission/common.handle_all_urls"],
-              "target": {
-                "namespace": "android_app",
-                "package_name": "com.azcarromstore.app",
-                "sha256_cert_fingerprints": ["${SHA256}"]
+          public class MainActivity extends Activity {
+              private static final String CHANNEL_ID = "az_carrom_native_alerts";
+              private static final String VIRTUAL_HOST = "azcarromstore.onrender.com";
+              private WebView webView;
+              private ImageView splashOverlay;
+              private ValueCallback<Uri[]> fileUploadCallback;
+
+              @SuppressLint("SetJavaScriptEnabled")
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  Window win = getWindow();
+                  win.setStatusBarColor(Color.parseColor("#0b1020"));
+                  win.setNavigationBarColor(Color.parseColor("#0b1020"));
+
+                  createNotificationChannel();
+                  requestNativeNotifPermission();
+
+                  FrameLayout root = new FrameLayout(this);
+                  root.setBackgroundColor(Color.parseColor("#0b1020"));
+
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(Color.parseColor("#0b1020"));
+                  webView.setAlpha(0f);
+                  root.addView(webView, new FrameLayout.LayoutParams(
+                      ViewGroup.LayoutParams.MATCH_PARENT,
+                      ViewGroup.LayoutParams.MATCH_PARENT
+                  ));
+
+                  // Centered 168dp Splash Overlay (Zero clipping on any screen size)
+                  splashOverlay = new ImageView(this);
+                  splashOverlay.setImageResource(R.drawable.splash_logo);
+                  splashOverlay.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                  int sizePx = Math.round(168 * getResources().getDisplayMetrics().density);
+                  FrameLayout.LayoutParams splashLp = new FrameLayout.LayoutParams(sizePx, sizePx, Gravity.CENTER);
+                  root.addView(splashOverlay, splashLp);
+
+                  setContentView(root);
+
+                  WebSettings ws = webView.getSettings();
+                  ws.setJavaScriptEnabled(true);
+                  ws.setDomStorageEnabled(true);
+                  ws.setDatabaseEnabled(true);
+                  ws.setAllowFileAccess(true);
+                  ws.setAllowContentAccess(true);
+                  ws.setJavaScriptCanOpenWindowsAutomatically(true);
+                  ws.setSupportMultipleWindows(true);
+                  ws.setMediaPlaybackRequiresUserGesture(false);
+                  ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+
+                  // Clean mobile browser UA without "; wv" so Google Sign-In works inside standalone WebView
+                  String cleanUa = ws.getUserAgentString().replace("; wv", "").replace("Version/4.0 ", "");
+                  ws.setUserAgentString(cleanUa);
+
+                  CookieManager.getInstance().setAcceptCookie(true);
+                  CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+
+                  final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+                      .setDomain(VIRTUAL_HOST)
+                      .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+                      .build();
+
+                  webView.addJavascriptInterface(new AndroidBridge(), "AZAndroidBridge");
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                          Uri url = request.getUrl();
+                          if (url != null && VIRTUAL_HOST.equalsIgnoreCase(url.getHost())) {
+                              String path = url.getPath();
+                              if (path == null || path.isEmpty() || "/".equals(path)) {
+                                  url = url.buildUpon().path("/index.html").build();
+                              }
+                              WebResourceResponse res = assetLoader.shouldInterceptRequest(url);
+                              if (res != null) return res;
+                          }
+                          return super.shouldInterceptRequest(view, request);
+                      }
+
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          return handleExternalUri(request.getUrl());
+                      }
+
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          if (splashOverlay != null && splashOverlay.getVisibility() == View.VISIBLE) {
+                              webView.animate().alpha(1f).setDuration(220).start();
+                              splashOverlay.animate().alpha(0f).setDuration(220).withEndAction(() -> {
+                                  splashOverlay.setVisibility(View.GONE);
+                              }).start();
+                          }
+                      }
+                  });
+
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                          final Dialog popupDialog = new Dialog(MainActivity.this, android.R.style.Theme_DeviceDefault_NoActionBar);
+                          final WebView popupWeb = new WebView(MainActivity.this);
+                          WebSettings pws = popupWeb.getSettings();
+                          pws.setJavaScriptEnabled(true);
+                          pws.setDomStorageEnabled(true);
+                          pws.setUserAgentString(cleanUa);
+                          CookieManager.getInstance().setAcceptThirdPartyCookies(popupWeb, true);
+
+                          popupWeb.setWebViewClient(new WebViewClient() {
+                              @Override
+                              public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                                  Uri u = req.getUrl();
+                                  if (u != null && VIRTUAL_HOST.equalsIgnoreCase(u.getHost())) {
+                                      popupDialog.dismiss();
+                                      return true;
+                                  }
+                                  return false;
+                              }
+                          });
+                          popupWeb.setWebChromeClient(new WebChromeClient() {
+                              @Override
+                              public void onCloseWindow(WebView window) {
+                                  try { popupDialog.dismiss(); } catch (Exception ignored) {}
+                              }
+                          });
+
+                          popupDialog.setContentView(popupWeb);
+                          popupDialog.show();
+                          WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                          transport.setWebView(popupWeb);
+                          resultMsg.sendToTarget();
+                          return true;
+                      }
+
+                      @Override
+                      public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                          fileUploadCallback = filePathCallback;
+                          try {
+                              Intent intent = fileChooserParams.createIntent();
+                              startActivityForResult(intent, 202);
+                              return true;
+                          } catch (Exception e) {
+                              fileUploadCallback = null;
+                              return false;
+                          }
+                      }
+                  });
+
+                  String startRoute = getRouteFromIntent(getIntent());
+                  webView.loadUrl("https://" + VIRTUAL_HOST + "/" + startRoute);
               }
-            }
-          ]
-          JSON_EOF
 
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f .well-known/assetlinks.json
-          git diff --cached --quiet || (git commit -m "Sync Android TWA assetlinks.json for fullscreen APK" && git push origin HEAD:main)
+              private String getRouteFromIntent(Intent intent) {
+                  if (intent != null && intent.hasExtra("open_route")) {
+                      String r = intent.getStringExtra("open_route");
+                      if (r != null && !r.isEmpty()) return r.replaceAll("^/+", "");
+                  }
+                  return "index.html";
+              }
 
-      - name: Build Signed Release APK
+              @Override
+              protected void onNewIntent(Intent intent) {
+                  super.onNewIntent(intent);
+                  setIntent(intent);
+                  String r = getRouteFromIntent(intent);
+                  if (webView != null && !"index.html".equals(r)) {
+                      webView.loadUrl("https://" + VIRTUAL_HOST + "/" + r);
+                  }
+              }
+
+              private boolean handleExternalUri(Uri uri) {
+                  if (uri == null) return false;
+                  String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                  String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+
+                  if (VIRTUAL_HOST.equals(host)) return false;
+                  if (host.contains("accounts.google.com") || host.contains("firebaseapp.com") || host.contains("googleapis.com")) {
+                      return false;
+                  }
+
+                  try {
+                      Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                      startActivity(intent);
+                      return true;
+                  } catch (Exception e) {
+                      return !"http".equals(scheme) && !"https".equals(scheme);
+                  }
+              }
+
+              @Override
+              protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+                  super.onActivityResult(requestCode, resultCode, data);
+                  if (requestCode == 202 && fileUploadCallback != null) {
+                      Uri[] results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+                      fileUploadCallback.onReceiveValue(results);
+                      fileUploadCallback = null;
+                  }
+              }
+
+              @Override
+              public void onBackPressed() {
+                  if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
+                  } else {
+                      super.onBackPressed();
+                  }
+              }
+
+              private void createNotificationChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      NotificationChannel channel = new NotificationChannel(
+                          CHANNEL_ID,
+                          "AZ Carrom Store Alerts",
+                          NotificationManager.IMPORTANCE_HIGH
+                      );
+                      channel.setDescription("Live drops, products, tasks & key delivery alerts");
+                      NotificationManager nm = getSystemService(NotificationManager.class);
+                      if (nm != null) nm.createNotificationChannel(channel);
+                  }
+              }
+
+              private void requestNativeNotifPermission() {
+                  if (Build.VERSION.SDK_INT >= 33) {
+                      if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+                      }
+                  }
+              }
+
+              public class AndroidBridge {
+                  @JavascriptInterface
+                  public boolean hasPermission() {
+                      if (Build.VERSION.SDK_INT >= 33) {
+                          return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+                      }
+                      return true;
+                  }
+
+                  @JavascriptInterface
+                  public void requestPermission() {
+                      runOnUiThread(() -> requestNativeNotifPermission());
+                  }
+
+                  @JavascriptInterface
+                  public void notify(String title, String body, String route) {
+                      if (Build.VERSION.SDK_INT >= 33 &&
+                          checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                          return;
+                      }
+
+                      Intent tapIntent = new Intent(MainActivity.this, MainActivity.class);
+                      tapIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                      tapIntent.putExtra("open_route", route != null ? route : "index.html");
+
+                      PendingIntent pi = PendingIntent.getActivity(
+                          MainActivity.this,
+                          (int) (System.currentTimeMillis() & 0x7fffffff),
+                          tapIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                      );
+
+                      Notification.Builder builder = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                          ? new Notification.Builder(MainActivity.this, CHANNEL_ID)
+                          : new Notification.Builder(MainActivity.this);
+
+                      builder.setSmallIcon(R.mipmap.ic_launcher)
+                          .setContentTitle(title != null ? title : "AZ Carrom Store")
+                          .setContentText(body != null ? body : "")
+                          .setAutoCancel(true)
+                          .setContentIntent(pi);
+
+                      NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                      if (nm != null) {
+                          nm.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+                      }
+                  }
+              }
+          }
+          JAVA_EOF
+
+      - name: Generate Release Keystore
+        run: |
+          keytool -genkeypair -v             -keystore android-build/app/release.keystore             -alias azcarrom             -keyalg RSA -keysize 2048 -validity 10000             -storepass azcarromstorekey -keypass azcarromstorekey             -dname "CN=AZ Carrom Store, OU=Mobile, O=AZCarromStore, L=Kolkata, ST=WB, C=IN"
+
+      - name: Build Signed Standalone APK
         working-directory: android-build
         run: gradle assembleRelease --no-daemon
 
@@ -270,9 +527,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" AZ-Carrom-Store.apk --clobber
           else
-            gh release create "$TAG" AZ-Carrom-Store.apk \
-              --target main \
-              --title "AZ Carrom Store ${TAG}" \
-              --notes "Direct Android APK download (No ZIP). Tap **AZ-Carrom-Store.apk** under Assets below to download and install." \
-              --latest
+            gh release create "$TAG" AZ-Carrom-Store.apk               --target main               --title "AZ Carrom Store ${TAG} (Standalone App)"               --notes "100% Standalone Android APK (Disconnected from Chrome & website host). Tap **AZ-Carrom-Store.apk** below to download, then tap **Open** on the download banner to install directly."               --latest
           fi
