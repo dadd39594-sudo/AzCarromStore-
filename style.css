@@ -5613,3 +5613,184 @@ textarea.adm-input {
     color: var(--text-muted);
 }
 /* AZ_FULLSCREEN_ADMIN_V12_7_END */
+
+/* AZ_PAYMENT_COLORS_V12_8_START */
+/* Custom Title Color Support on Drops (Giveaways) & Earn (Rewards) */
+.tg-title.has-custom-color,
+.ecc-title.has-custom-color {
+    color: var(--prod-name-color) !important;
+    background: none !important;
+    -webkit-text-fill-color: var(--prod-name-color) !important;
+    text-shadow: 0 0 12px color-mix(in srgb, var(--prod-name-color) 42%, transparent);
+}
+:is(body.light-mode, html.light-mode body) .tg-title.has-custom-color,
+:is(body.light-mode, html.light-mode body) .ecc-title.has-custom-color {
+    text-shadow: none;
+    filter: brightness(0.84) saturate(1.15);
+}
+
+/* Buy Sheet Gateway Buttons (Auto API + Manual UPI) */
+.buy-gateway-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-bottom: 10px;
+}
+.buy-auto-btn {
+    background: var(--accent-grad) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: var(--neu-shadow-out-sm), 0 0 18px var(--accent-shadow) !important;
+    padding: 12px !important;
+    font-size: 0.88rem !important;
+    font-weight: 800 !important;
+}
+.buy-upi-btn {
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: var(--neu-shadow-out-sm), 0 0 18px rgba(16, 185, 129, 0.35) !important;
+    padding: 12px !important;
+    font-size: 0.88rem !important;
+    font-weight: 800 !important;
+}
+
+/* Manual UPI QR & UTR Panel */
+.buy-upi-panel {
+    text-align: center;
+}
+.upi-top-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+.upi-back-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid var(--neon-border);
+    color: var(--text-primary);
+    font-size: 0.74rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.upi-badge-live {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #34d399;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.upi-qr-card {
+    padding: 12px;
+    border-radius: 16px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    margin-bottom: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+.upi-qr-img {
+    width: 176px;
+    height: 176px;
+    border-radius: 14px;
+    background: #ffffff;
+    padding: 6px;
+    object-fit: contain;
+    display: block;
+}
+.upi-id-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 11px;
+    background: var(--bg-surface);
+    border: 1px solid var(--neon-border);
+}
+.upi-id-text {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.upi-copy-btn {
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--accent-grad);
+    color: #ffffff;
+    border: none;
+    font-size: 0.7rem;
+    font-weight: 800;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.buy-success-panel {
+    text-align: center;
+    padding: 6px 0;
+}
+.upi-success-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: #34d399;
+    margin-bottom: 4px;
+}
+.upi-success-sub {
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    margin-bottom: 14px;
+}
+
+/* Admin Orders List Cards */
+.adm-order-card {
+    padding: 11px 12px;
+    border-radius: 15px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.adm-order-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.adm-order-id {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+}
+.adm-order-status {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+.adm-order-status.pending { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
+.adm-order-status.approved { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+.adm-order-status.rejected { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+.adm-order-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 6px;
+}
+.adm-mini-btn.approve {
+    color: #34d399;
+    border-color: rgba(16, 185, 129, 0.38);
+}
+/* AZ_PAYMENT_COLORS_V12_8_END */

@@ -8,7 +8,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.7">
+    <link rel="stylesheet" href="style.css?v=12.8">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -331,10 +331,56 @@
                             </div>
                             <form id="giveawayForm" class="adm-form">
                                 <input type="hidden" id="giveEditId" value="">
+                                <input type="hidden" id="giveTitleColor" value="">
 
                                 <div class="adm-field">
                                     <label class="adm-label">Title</label>
                                     <input type="text" id="giveTitle" class="cyber-input adm-input" placeholder="Drop title" required>
+                                </div>
+
+                                <div class="adm-field">
+                                    <div class="adm-label-row">
+                                        <label class="adm-label" style="margin-bottom:0;">Title Color</label>
+                                        <span id="giveColorLabel" class="adm-color-tag">Default</span>
+                                    </div>
+                                    <div id="giveColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Title Color">
+                                        <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
+                                            <span class="pcs-name">Auto</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                            <span class="pcs-name">Blue</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
+                                            <span class="pcs-name">Purple</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
+                                            <span class="pcs-name">Yellow</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
+                                            <span class="pcs-name">Green</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                            <span class="pcs-name">Red</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                            <span class="pcs-name">Orange</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#f472b6" data-label="Pink">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f472b6, #db2777);"></span>
+                                            <span class="pcs-name">Pink</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
+                                            <span class="pcs-name">Gold</span>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div class="adm-row-2">
@@ -376,6 +422,7 @@
                             </div>
                             <form id="rewardForm" class="adm-form">
                                 <input type="hidden" id="rewEditId" value="">
+                                <input type="hidden" id="rewTitleColor" value="">
 
                                 <div class="adm-row-2">
                                     <div class="adm-field">
@@ -385,6 +432,51 @@
                                     <div class="adm-field">
                                         <label class="adm-label">Target Pts</label>
                                         <input type="number" id="rewPointsCost" class="cyber-input adm-input" placeholder="50" min="10" required>
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <div class="adm-label-row">
+                                        <label class="adm-label" style="margin-bottom:0;">Title Color</label>
+                                        <span id="rewColorLabel" class="adm-color-tag">Default</span>
+                                    </div>
+                                    <div id="rewColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Title Color">
+                                        <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
+                                            <span class="pcs-name">Auto</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                            <span class="pcs-name">Blue</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
+                                            <span class="pcs-name">Purple</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
+                                            <span class="pcs-name">Yellow</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
+                                            <span class="pcs-name">Green</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                            <span class="pcs-name">Red</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                            <span class="pcs-name">Orange</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#f472b6" data-label="Pink">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f472b6, #db2777);"></span>
+                                            <span class="pcs-name">Pink</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
+                                            <span class="pcs-name">Gold</span>
+                                        </button>
                                     </div>
                                 </div>
 
@@ -469,6 +561,85 @@
 
                     <!-- ========== PAGE 4: MORE (SOCIALS + CHECKOUT/MAIL + BACKUP) ========== -->
                     <section id="adminPageMore" class="adm-swipe-page" data-page-index="3">
+                        <!-- Payment Gateway Card (Manual UPI + Auto Payment API) -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">Payment Gateway</h3>
+                                <span class="adm-mini-badge">UPI &amp; API</span>
+                            </div>
+                            <form id="paymentGatewayForm" class="adm-form">
+                                <!-- Manual UPI Section -->
+                                <div class="social-bar-admin-box">
+                                    <div class="social-bar-header-row">
+                                        <span class="adm-label" style="margin-bottom:0;">Manual UPI (QR + UTR)</span>
+                                        <label class="switch" aria-label="Toggle Manual UPI">
+                                            <input type="checkbox" id="setUpiEnabled">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="adm-row-2" style="margin-bottom:8px;">
+                                        <div class="adm-field">
+                                            <label class="adm-label">UPI ID</label>
+                                            <input type="text" id="setUpiId" class="cyber-input adm-input" placeholder="name@upi">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Payee Name</label>
+                                            <input type="text" id="setUpiName" class="cyber-input adm-input" placeholder="AZ Carrom Store">
+                                        </div>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Custom QR Image URL (Optional)</label>
+                                        <input type="url" id="setUpiQrUrl" class="cyber-input adm-input" placeholder="Leave blank for Auto QR">
+                                    </div>
+                                </div>
+
+                                <!-- Auto Payment API Section -->
+                                <div class="social-bar-admin-box">
+                                    <div class="social-bar-header-row">
+                                        <span class="adm-label" style="margin-bottom:0;">Auto Payment API</span>
+                                        <label class="switch" aria-label="Toggle Auto Payment API">
+                                            <input type="checkbox" id="setAutoPayEnabled">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="adm-field" style="margin-bottom:8px;">
+                                        <label class="adm-label">Gateway / Create Order API URL</label>
+                                        <input type="url" id="setAutoPayApiUrl" class="cyber-input adm-input" placeholder="https://api.gateway.com/create-order">
+                                    </div>
+                                    <div class="adm-row-2" style="margin-bottom:8px;">
+                                        <div class="adm-field">
+                                            <label class="adm-label">API Key / Token</label>
+                                            <input type="text" id="setAutoPayApiKey" class="cyber-input adm-input" placeholder="Live API Key">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Merchant ID / Secret</label>
+                                            <input type="text" id="setAutoPaySecret" class="cyber-input adm-input" placeholder="Optional">
+                                        </div>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Verify / Status API URL (Optional)</label>
+                                        <input type="url" id="setAutoPayVerifyUrl" class="cyber-input adm-input" placeholder="https://api.gateway.com/check-status">
+                                    </div>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" class="cyber-btn adm-save-btn">Save Payment Gateway</button>
+                                    <p id="paymentGatewaySuccess" class="adm-toast-ok hidden">Payment Gateway Saved!</p>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Incoming UPI / Auto Orders Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">Recent Orders</h3>
+                                <span id="admOrdersCount" class="adm-count-pill">0</span>
+                            </div>
+                            <div id="adminOrdersList" class="adm-items-list">
+                                <div class="adm-empty-note">No orders yet</div>
+                            </div>
+                        </div>
+
                         <!-- Social Links Card -->
                         <div class="adm-card">
                             <div class="adm-card-head">
@@ -580,6 +751,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=12.7"></script>
+    <script type="module" src="app.js?v=12.8"></script>
 </body>
 </html>

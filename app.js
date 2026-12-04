@@ -57,13 +57,23 @@ let storeSettings = {
     socialBarScript: "",
     adMediaUrl: "",
     adScriptCode: "",
-    adCtaUrl: "https://t.me/AZCarromAdmin"
+    adCtaUrl: "https://t.me/AZCarromAdmin",
+    upiEnabled: false,
+    upiId: "",
+    upiName: "AZ Carrom Store",
+    upiQrUrl: "",
+    autoPayEnabled: false,
+    autoPayApiUrl: "",
+    autoPayVerifyUrl: "",
+    autoPayApiKey: "",
+    autoPaySecret: ""
 };
 let products = [];
 let giveaways = [];
 let rewards = [];
 let socialLinks = [];
 let allUsers = [];
+let orders = [];
 
 // Current Logged-In User Profile State
 let currentUserProfile = null;
@@ -1282,6 +1292,7 @@ function loadDataFromFirestore() {
             storeSettings = { ...storeSettings, ...docSnap.data() };
             saveCache('az_cache_settings', storeSettings);
             injectSocialBarIfAllowed();
+            syncPaymentGatewayInputs();
         } else if (isSuperAdmin()) {
             setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
         }
@@ -1422,6 +1433,14 @@ function loadDataFromFirestore() {
         saveCache('az_cache_users', allUsers);
         renderLeaderboard(true);
     }, (error) => console.error("Error fetching users leaderboard:", error));
+
+    // 5B. Listen to Payment Orders (Owner Admin Panel)
+    onSnapshot(collection(db, "orders"), (snapshot) => {
+        const loaded = [];
+        snapshot.forEach(d => loaded.push({ id: d.id, ...d.data() }));
+        orders = loaded.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        if (document.getElementById('adminOrdersList')) renderAdminOrders();
+    }, (error) => console.warn("Orders snapshot skipped:", error.code || error.message));
 
     // 6. Listen to Social Links
     onSnapshot(collection(db, "socials"), (snapshot) => {
@@ -2611,7 +2630,7 @@ function renderEarnRewards() {
                 '<img src="' + escapeHtml(rew.img || 'images/Logo.png') + '" class="ecc-thumb" alt="' + escapeHtml(rew.title) + '" onerror="this.src=\'https://placehold.co/96x96/0d1428/00f3ff?text=VIP\'">' +
                 '<div class="ecc-info">' +
                     '<div class="ecc-title-row">' +
-                        '<h3 class="ecc-title">' + escapeHtml(rew.title) + '</h3>' +
+                        ((() => { const rc = getSafeNameColor(rew.titleColor); return '<h3 class="ecc-title' + (rc ? ' has-custom-color' : '') + '"' + (rc ? ' style="--prod-name-color:' + rc + ';"' : '') + '>' + escapeHtml(rew.title) + '</h3>'; })()) +
                         newTag +
                     '</div>' +
                     '<div class="ecc-meta-row">' +
@@ -3324,6 +3343,12 @@ function escapeHtml(str) {
 // =========================================================================
 // PRODUCT MODAL WITH HISTORY API BACK BUTTON SUPPORT
 // =========================================================================
+function extractNumericAmount(priceStr) {
+    const cleaned = String(priceStr || '').replace(/,/g, '');
+    const m = cleaned.match(/\d+(?:\.\d+)?/);
+    return m ? m[0] : '';
+}
+
 function openProductModal(prod) {
     const modal = document.getElementById('productModal');
     if (!modal) return;
@@ -3384,8 +3409,19 @@ function openProductModal(prod) {
         });
     }
 
+    const methodsPanel = document.getElementById('buyMethodsPanel');
+    const upiPanel = document.getElementById('buyUpiPanel');
+    const successPanel = document.getElementById('buyOrderSuccessPanel');
+    const btnAutoApi = document.getElementById('btnBuyAutoApi');
+    const btnManualUpi = document.getElementById('btnBuyManualUpi');
     const btnOpenBuySheet = document.getElementById('btnOpenBuySheet');
     const btnCloseBuySheet = document.getElementById('btnCloseBuySheet');
+
+    const showSheetStep = (step) => {
+        if (methodsPanel) methodsPanel.classList.toggle('hidden', step !== 'methods');
+        if (upiPanel) upiPanel.classList.toggle('hidden', step !== 'upi');
+        if (successPanel) successPanel.classList.toggle('hidden', step !== 'success');
+    };
 
     if (btnOpenBuySheet && buySheet) {
         btnOpenBuySheet.onclick = () => {
@@ -3396,6 +3432,16 @@ function openProductModal(prod) {
             if (stTitle) stTitle.textContent = prod.name || 'Item';
             if (stPlan) stPlan.textContent = selectedTier.duration || 'Plan';
             if (stPrice) stPrice.textContent = selectedTier.price || '---';
+
+            if (btnAutoApi) {
+                const autoOn = Boolean(storeSettings.autoPayEnabled && String(storeSettings.autoPayApiUrl || '').trim());
+                btnAutoApi.classList.toggle('hidden', !autoOn);
+            }
+            if (btnManualUpi) {
+                const upiOn = Boolean(storeSettings.upiEnabled && String(storeSettings.upiId || '').trim());
+                btnManualUpi.classList.toggle('hidden', !upiOn);
+            }
+            showSheetStep('methods');
             buySheet.classList.remove('hidden');
         };
     }
@@ -3404,6 +3450,202 @@ function openProductModal(prod) {
         btnCloseBuySheet.onclick = () => buySheet.classList.add('hidden');
         buySheet.onclick = (e) => {
             if (e.target === buySheet) buySheet.classList.add('hidden');
+        };
+    }
+
+    document.getElementById('btnBackToMethods')?.addEventListener('click', () => showSheetStep('methods'));
+    document.getElementById('btnDoneBuySheet')?.addEventListener('click', () => buySheet && buySheet.classList.add('hidden'));
+
+    // Auto Payment API Handler
+    if (btnAutoApi) {
+        btnAutoApi.onclick = async () => {
+            if (!selectedTier) return;
+            const rawApiUrl = String(storeSettings.autoPayApiUrl || '').trim();
+            if (!rawApiUrl) return showCustomAlert('Auto Payment API not configured.');
+
+            const orderId = 'AZ' + Date.now().toString().slice(-8);
+            const numAmt = extractNumericAmount(selectedTier.price) || '0';
+            const buyerEmail = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || '';
+            const buyerName = (currentUserProfile && currentUserProfile.name) || 'Customer';
+
+            // Support template redirect URLs directly (e.g. https://pay.site/?amount={amount}&order_id={order_id})
+            if (rawApiUrl.includes('{amount}') || rawApiUrl.includes('{order_id}')) {
+                const resolvedUrl = rawApiUrl
+                    .replace(/{amount}/g, encodeURIComponent(numAmt))
+                    .replace(/{order_id}/g, encodeURIComponent(orderId))
+                    .replace(/{product}/g, encodeURIComponent(prod.name || 'Item'))
+                    .replace(/{plan}/g, encodeURIComponent(selectedTier.duration || 'Plan'))
+                    .replace(/{email}/g, encodeURIComponent(buyerEmail));
+                window.open(resolvedUrl, '_blank');
+                return;
+            }
+
+            btnAutoApi.disabled = true;
+            btnAutoApi.textContent = '⏳ Connecting...';
+            try {
+                const payload = {
+                    order_id: orderId,
+                    amount: numAmt,
+                    product_name: prod.name || 'Item',
+                    plan: selectedTier.duration || 'Plan',
+                    customer_name: buyerName,
+                    customer_email: buyerEmail,
+                    api_key: String(storeSettings.autoPayApiKey || '').trim(),
+                    merchant_id: String(storeSettings.autoPaySecret || '').trim(),
+                    redirect_url: window.location.origin + '/?order=' + orderId
+                };
+
+                const res = await fetch(rawApiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...(storeSettings.autoPayApiKey ? { 'Authorization': 'Bearer ' + String(storeSettings.autoPayApiKey).trim() } : {})
+                    },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json().catch(() => ({}));
+                const payUrl = data.payment_url || data.url || data.checkout_url || (data.data && (data.data.payment_url || data.data.url));
+                if (payUrl) {
+                    addDoc(collection(db, "orders"), {
+                        orderId,
+                        method: 'auto_api',
+                        status: 'pending',
+                        productName: prod.name || 'Item',
+                        plan: selectedTier.duration || '',
+                        price: selectedTier.price || '',
+                        amount: numAmt,
+                        buyerName,
+                        buyerEmail,
+                        uid: auth.currentUser ? auth.currentUser.uid : '',
+                        createdAt: Date.now()
+                    }).catch(() => {});
+                    window.open(payUrl, '_blank');
+                } else {
+                    showCustomAlert('API responded without a payment link. Check API URL & CORS settings in Admin Panel.');
+                }
+            } catch (err) {
+                console.error('Auto Payment API error:', err);
+                showCustomAlert('Could not connect to Auto Payment API (CORS or invalid endpoint). Try Manual UPI instead.');
+            } finally {
+                btnAutoApi.disabled = false;
+                btnAutoApi.textContent = '⚡ Pay Instantly (Auto)';
+            }
+        };
+    }
+
+    // Manual UPI Panel Handler
+    if (btnManualUpi) {
+        btnManualUpi.onclick = () => {
+            if (!selectedTier) return;
+            const upiId = String(storeSettings.upiId || '').trim();
+            const upiName = String(storeSettings.upiName || 'AZ Carrom Store').trim();
+            const customQr = String(storeSettings.upiQrUrl || '').trim();
+            const numAmt = extractNumericAmount(selectedTier.price);
+            const note = (prod.name || 'Order') + ' ' + (selectedTier.duration || '');
+
+            const upiParams = new URLSearchParams({
+                pa: upiId,
+                pn: upiName,
+                cu: 'INR',
+                tn: note.slice(0, 40)
+            });
+            if (numAmt) upiParams.set('am', numAmt);
+            const upiLink = 'upi://pay?' + upiParams.toString();
+
+            const qrImg = document.getElementById('upiQrImg');
+            const idDisplay = document.getElementById('upiIdDisplay');
+            const openUpiBtn = document.getElementById('btnOpenUpiApp');
+            const utrInput = document.getElementById('upiUtrInput');
+            const contactInput = document.getElementById('upiBuyerContact');
+
+            if (qrImg) {
+                qrImg.src = customQr || ('https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(upiLink));
+            }
+            if (idDisplay) idDisplay.textContent = upiId;
+            if (openUpiBtn) openUpiBtn.href = upiLink;
+            if (utrInput) utrInput.value = '';
+            if (contactInput) {
+                contactInput.value = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || '';
+            }
+
+            const copyBtn = document.getElementById('btnCopyUpiId');
+            if (copyBtn) {
+                copyBtn.onclick = () => {
+                    navigator.clipboard.writeText(upiId).catch(() => {});
+                    copyBtn.textContent = 'Copied ✓';
+                    setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
+                };
+            }
+
+            const submitBtn = document.getElementById('btnSubmitUpiOrder');
+            if (submitBtn) {
+                submitBtn.onclick = async () => {
+                    const utr = (utrInput ? utrInput.value : '').trim();
+                    const contact = (contactInput ? contactInput.value : '').trim();
+                    if (utr.length < 6) {
+                        showCustomAlert('সঠিক 12-digit UTR / Transaction ID দিন।');
+                        return;
+                    }
+                    const orderId = 'AZ' + Date.now().toString().slice(-8);
+                    const orderObj = {
+                        orderId,
+                        method: 'manual_upi',
+                        status: 'pending',
+                        productId: prod.id || '',
+                        productName: prod.name || 'Item',
+                        plan: selectedTier.duration || '',
+                        price: selectedTier.price || '',
+                        amount: numAmt,
+                        utr,
+                        contact,
+                        buyerName: (currentUserProfile && currentUserProfile.name) || 'Guest',
+                        buyerEmail: (currentUserProfile && currentUserProfile.email) || contact,
+                        uid: auth.currentUser ? auth.currentUser.uid : '',
+                        createdAt: Date.now()
+                    };
+
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = '⏳ Submitting...';
+                    try {
+                        await addDoc(collection(db, "orders"), orderObj);
+                    } catch (err) {
+                        console.warn('Firestore orders write fallback:', err.code || err.message);
+                    }
+
+                    triggerEmailWebhook({
+                        type: 'NEW_UPI_ORDER',
+                        orderId,
+                        productName: orderObj.productName,
+                        plan: orderObj.plan,
+                        price: orderObj.price,
+                        utr,
+                        buyerName: orderObj.buyerName,
+                        buyerEmail: orderObj.buyerEmail,
+                        subject: '💰 New UPI Order #' + orderId + ' - ' + orderObj.productName,
+                        message: 'Order #' + orderId + ' | ' + orderObj.productName + ' (' + orderObj.plan + ') | Price: ' + orderObj.price + ' | UTR: ' + utr + ' | Buyer: ' + orderObj.buyerName + ' (' + orderObj.buyerEmail + ')'
+                    });
+
+                    const summaryEl = document.getElementById('upiOrderSummaryText');
+                    if (summaryEl) {
+                        summaryEl.textContent = 'Order #' + orderId + ' • UTR: ' + utr + ' — Verification pending.';
+                    }
+
+                    const waProofBtn = document.getElementById('btnSendUtrWhatsApp');
+                    if (waProofBtn) {
+                        waProofBtn.onclick = () => {
+                            const msg = 'Hello AZ Carrom Store! Payment Done ✅\nOrder: #' + orderId + '\nProduct: *' + orderObj.productName + '* (' + orderObj.plan + ')\nPrice: *' + orderObj.price + '*\nUTR: *' + utr + '*';
+                            const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
+                            window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank');
+                        };
+                    }
+
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '✅ Submit Payment';
+                    showSheetStep('success');
+                };
+            }
+
+            showSheetStep('upi');
         };
     }
 
@@ -3477,7 +3719,7 @@ function renderGiveawaysUser() {
         div.innerHTML = `
             ${give.img ? `<img src="${give.img}" class="tg-img" alt="Giveaway">` : ''}
             <div class="tg-content">
-                <h3 class="tg-title">${escapeHtml(give.title)}${newBadgeMarkup}</h3>
+                <h3 class="tg-title${getSafeNameColor(give.titleColor) ? ' has-custom-color' : ''}"${getSafeNameColor(give.titleColor) ? ` style="--prod-name-color:${getSafeNameColor(give.titleColor)};"` : ''}>${escapeHtml(give.title)}${newBadgeMarkup}</h3>
                 <div class="tg-desc">${escapeHtml(give.desc)}</div>
                 <a href="${give.link}" target="_blank" rel="noopener noreferrer" class="cyber-btn tg-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Claim Drop</a>
             </div>
@@ -3608,6 +3850,7 @@ function initSettingsAndAdminPage() {
     setupProductForm();
     setupGiveawayForm();
     setupRewardsAndAdForm();
+    setupPaymentGatewayForm();
     setupSettingsForm();
     setupBackupAndRestore();
     setupSocialForm();
@@ -3651,6 +3894,146 @@ function renderAdminData() {
     }
 }
 
+// ================= ADMIN: PAYMENT GATEWAY (UPI & AUTO API) & ORDERS =================
+function syncPaymentGatewayInputs() {
+    const map = [
+        ['setUpiId', storeSettings.upiId || ''],
+        ['setUpiName', storeSettings.upiName || 'AZ Carrom Store'],
+        ['setUpiQrUrl', storeSettings.upiQrUrl || ''],
+        ['setAutoPayApiUrl', storeSettings.autoPayApiUrl || ''],
+        ['setAutoPayVerifyUrl', storeSettings.autoPayVerifyUrl || ''],
+        ['setAutoPayApiKey', storeSettings.autoPayApiKey || ''],
+        ['setAutoPaySecret', storeSettings.autoPaySecret || '']
+    ];
+    map.forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    });
+    const upiToggle = document.getElementById('setUpiEnabled');
+    if (upiToggle) upiToggle.checked = Boolean(storeSettings.upiEnabled);
+    const autoToggle = document.getElementById('setAutoPayEnabled');
+    if (autoToggle) autoToggle.checked = Boolean(storeSettings.autoPayEnabled);
+}
+
+function setupPaymentGatewayForm() {
+    const form = document.getElementById('paymentGatewayForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!isSuperAdmin()) return;
+
+        const updatedSettings = {
+            ...storeSettings,
+            upiEnabled: Boolean(document.getElementById('setUpiEnabled')?.checked),
+            upiId: (document.getElementById('setUpiId')?.value || '').trim(),
+            upiName: (document.getElementById('setUpiName')?.value || 'AZ Carrom Store').trim(),
+            upiQrUrl: (document.getElementById('setUpiQrUrl')?.value || '').trim(),
+            autoPayEnabled: Boolean(document.getElementById('setAutoPayEnabled')?.checked),
+            autoPayApiUrl: (document.getElementById('setAutoPayApiUrl')?.value || '').trim(),
+            autoPayVerifyUrl: (document.getElementById('setAutoPayVerifyUrl')?.value || '').trim(),
+            autoPayApiKey: (document.getElementById('setAutoPayApiKey')?.value || '').trim(),
+            autoPaySecret: (document.getElementById('setAutoPaySecret')?.value || '').trim()
+        };
+
+        try {
+            await setDoc(doc(db, "settings", "global"), updatedSettings);
+            storeSettings = updatedSettings;
+            saveCache('az_cache_settings', storeSettings);
+            const msg = document.getElementById('paymentGatewaySuccess');
+            if (msg) {
+                msg.classList.remove('hidden');
+                setTimeout(() => msg.classList.add('hidden'), 3000);
+            }
+        } catch (err) {
+            console.error('Error saving payment gateway:', err);
+            showCustomAlert('Could not save Payment Gateway settings.');
+        }
+    });
+}
+
+function renderAdminOrders() {
+    const list = document.getElementById('adminOrdersList');
+    const countEl = document.getElementById('admOrdersCount');
+    if (countEl) countEl.textContent = String(orders.length);
+    if (!list) return;
+
+    if (orders.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No orders yet</div>';
+        return;
+    }
+
+    list.innerHTML = '';
+    orders.slice(0, 30).forEach((ord) => {
+        const st = ord.status || 'pending';
+        const div = document.createElement('div');
+        div.className = 'adm-order-card';
+        div.innerHTML =
+            '<div class="adm-order-top">' +
+                '<span class="adm-order-id">#' + escapeHtml(ord.orderId || ord.id.slice(0, 6)) + ' • ' + escapeHtml(ord.price || '') + '</span>' +
+                '<span class="adm-order-status ' + escapeHtml(st) + '">' + escapeHtml(st) + '</span>' +
+            '</div>' +
+            '<div class="adm-item-title">' + escapeHtml(ord.productName || 'Order') + ' (' + escapeHtml(ord.plan || '') + ')</div>' +
+            '<div class="adm-item-sub">UTR: ' + escapeHtml(ord.utr || 'API') + ' • ' + escapeHtml(ord.buyerName || 'Guest') + '</div>' +
+            (st === 'pending'
+                ? '<div class="adm-order-actions">' +
+                    '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
+                    '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'rejected\')" class="adm-mini-btn del">Reject ✕</button>' +
+                  '</div>'
+                : '');
+        list.appendChild(div);
+    });
+}
+
+async function updateAdminOrderStatus(orderDocId, newStatus) {
+    if (!isSuperAdmin()) return;
+    try {
+        await updateDoc(doc(db, "orders", orderDocId), {
+            status: newStatus,
+            reviewedAt: Date.now()
+        });
+    } catch (err) {
+        console.error('Error updating order status:', err);
+        showCustomAlert('Could not update order status.');
+    }
+}
+
+// Generic Title Color Picker Helper for Drops & Earn Forms
+function bindColorSlider(prefix, hiddenId, inputId) {
+    const slider = document.getElementById(prefix + 'ColorSlider');
+    if (!slider) return;
+    slider.querySelectorAll('.prod-color-swatch').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            selectAdminTitleColor(prefix, hiddenId, inputId, btn.dataset.color || '');
+        });
+    });
+    slider.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    slider.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+}
+
+function selectAdminTitleColor(prefix, hiddenId, inputId, colorVal) {
+    const safeColor = getSafeNameColor(colorVal);
+    const hiddenEl = document.getElementById(hiddenId);
+    const labelEl = document.getElementById(prefix + 'ColorLabel');
+    const titleInput = document.getElementById(inputId);
+    if (hiddenEl) hiddenEl.value = safeColor;
+
+    let matchedLabel = 'Default';
+    document.querySelectorAll('#' + prefix + 'ColorSlider .prod-color-swatch').forEach((btn) => {
+        const isMatch = (btn.dataset.color || '') === safeColor;
+        btn.classList.toggle('active', isMatch);
+        if (isMatch) matchedLabel = btn.dataset.label || 'Default';
+    });
+
+    if (labelEl) {
+        labelEl.textContent = matchedLabel;
+        labelEl.style.color = safeColor || 'var(--text-secondary)';
+    }
+    if (titleInput) {
+        titleInput.style.color = safeColor || '';
+    }
+}
+
 // ================= ADMIN: CHECKOUT & EMAIL WEBHOOK SETTINGS TAB =================
 function setupSettingsForm() {
     const form = document.getElementById('settingsForm');
@@ -3685,6 +4068,7 @@ function setupSettingsForm() {
 
 // ================= ADMIN: UNIFIED EARN REWARDS & 15S ADS TAB =================
 function setupRewardsAndAdForm() {
+    bindColorSlider('rew', 'rewTitleColor', 'rewTitle');
     const adScriptInput = document.getElementById('setAdScriptCode');
     if (adScriptInput) {
         adScriptInput.addEventListener('input', updateAdRotationCountUI);
@@ -3720,7 +4104,7 @@ function renderAdminRewards() {
         div.innerHTML =
             '<img src="' + escapeHtml(rew.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=VIP\'">' +
             '<div class="adm-item-info">' +
-                '<div class="adm-item-title">' + escapeHtml(rew.title || 'Reward') + '</div>' +
+                ((() => { const rc = getSafeNameColor(rew.titleColor); return '<div class="adm-item-title"' + (rc ? ' style="color:' + rc + ';"' : '') + '>' + escapeHtml(rew.title || 'Reward') + '</div>'; })()) +
                 '<div class="adm-item-sub">💎 ' + (Number(rew.pointsCost) || 50) + ' • +' + (Number(rew.adPoints || storeSettings.adPoints) || 10) + '/ad</div>' +
             '</div>' +
             '<div class="adm-item-btns">' +
@@ -3746,6 +4130,7 @@ async function saveRewardData() {
 
     const rewData = {
         title: document.getElementById('rewTitle').value.trim(),
+        titleColor: getSafeNameColor(document.getElementById('rewTitleColor')?.value || ''),
         pointsCost: Number(document.getElementById('rewPointsCost').value) || 50,
         img: document.getElementById('rewImageUrl').value.trim(),
         secretLink: document.getElementById('rewSecretLink').value.trim(),
@@ -3803,6 +4188,7 @@ function editReward(id) {
 
     document.getElementById('rewEditId').value = rew.id;
     document.getElementById('rewTitle').value = rew.title || '';
+    selectAdminTitleColor('rew', 'rewTitleColor', 'rewTitle', rew.titleColor || '');
     document.getElementById('rewPointsCost').value = rew.pointsCost || 50;
     document.getElementById('rewImageUrl').value = rew.img || '';
     document.getElementById('rewSecretLink').value = rew.secretLink || '';
@@ -3844,6 +4230,7 @@ function resetRewardForm() {
     const form = document.getElementById('rewardForm');
     if (form) form.reset();
     document.getElementById('rewEditId').value = '';
+    selectAdminTitleColor('rew', 'rewTitleColor', 'rewTitle', '');
     if (document.getElementById('setAdTitle')) {
         document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
     }
@@ -4305,7 +4692,7 @@ function renderAdminGiveaways() {
         div.innerHTML =
             '<img src="' + escapeHtml(give.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=DROP\'">' +
             '<div class="adm-item-info">' +
-                '<div class="adm-item-title">' + escapeHtml(give.title || 'Drop') + '</div>' +
+                ((() => { const gc = getSafeNameColor(give.titleColor); return '<div class="adm-item-title"' + (gc ? ' style="color:' + gc + ';"' : '') + '>' + escapeHtml(give.title || 'Drop') + '</div>'; })()) +
                 '<div class="adm-item-sub">' + escapeHtml((give.desc || '').slice(0, 40)) + '</div>' +
             '</div>' +
             '<div class="adm-item-btns">' +
@@ -4317,6 +4704,7 @@ function renderAdminGiveaways() {
 }
 
 function setupGiveawayForm() {
+    bindColorSlider('give', 'giveTitleColor', 'giveTitle');
     const form = document.getElementById('giveawayForm');
     if (!form) return;
 
@@ -4336,6 +4724,7 @@ async function saveGiveawayData(imgUrl) {
     const editId = document.getElementById('giveEditId').value;
     const giveData = {
         title: document.getElementById('giveTitle').value.trim(),
+        titleColor: getSafeNameColor(document.getElementById('giveTitleColor')?.value || ''),
         desc: document.getElementById('giveDesc').value.trim(),
         link: document.getElementById('giveLink').value.trim(),
         img: imgUrl || ''
@@ -4362,6 +4751,7 @@ function editGiveaway(id) {
     if (!give) return;
     document.getElementById('giveEditId').value = give.id;
     document.getElementById('giveTitle').value = give.title;
+    selectAdminTitleColor('give', 'giveTitleColor', 'giveTitle', give.titleColor || '');
     document.getElementById('giveDesc').value = give.desc;
     document.getElementById('giveLink').value = give.link;
     document.getElementById('giveImageUrl').value = give.img || '';
@@ -4388,6 +4778,7 @@ async function deleteGiveaway(id) {
 function resetGiveawayForm() {
     document.getElementById('giveawayForm').reset();
     document.getElementById('giveEditId').value = '';
+    selectAdminTitleColor('give', 'giveTitleColor', 'giveTitle', '');
     document.getElementById('giveawayFormTitle').textContent = "Add Drop";
     document.getElementById('giveSubmitBtn').textContent = "Publish Drop";
     document.getElementById('giveCancelBtn').classList.add('hidden');
@@ -4404,3 +4795,4 @@ window.editGiveaway = editGiveaway;
 window.deleteGiveaway = deleteGiveaway;
 window.editReward = editReward;
 window.deleteReward = deleteReward;
+window.updateAdminOrderStatus = updateAdminOrderStatus;

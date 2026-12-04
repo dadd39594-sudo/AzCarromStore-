@@ -16,7 +16,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.7">
+    <link rel="stylesheet" href="style.css?v=12.8">
     <!-- ========================================================= -->
     <meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
     <!-- AZ_SEO_V11_4_START -->
@@ -192,7 +192,7 @@
                 </button>
             </div>
 
-            <!-- Slide-Up Buy Sheet (Ready for Auto/Manual UPI + Instant Order) -->
+            <!-- Slide-Up Buy Sheet (Auto API + Manual UPI QR/UTR + Chat Order) -->
             <div id="buyCheckoutSheet" class="fsp-buy-sheet hidden">
                 <div class="fsp-buy-sheet-card">
                     <div class="fsp-sheet-handle"></div>
@@ -203,11 +203,47 @@
                         </div>
                         <div id="buySheetPrice" class="fsp-sheet-price">---</div>
                     </div>
-                    <div class="fsp-sheet-actions">
-                        <button type="button" id="btnBuyWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp">WhatsApp</button>
-                        <button type="button" id="btnBuyTelegram" class="cyber-btn fsp-pay-btn btn-telegram">Telegram</button>
+
+                    <!-- Step 1: Payment Method Selection -->
+                    <div id="buyMethodsPanel">
+                        <div id="buyGatewayBtns" class="buy-gateway-stack">
+                            <button type="button" id="btnBuyAutoApi" class="cyber-btn buy-auto-btn hidden">⚡ Pay Instantly (Auto)</button>
+                            <button type="button" id="btnBuyManualUpi" class="cyber-btn buy-upi-btn hidden">📲 Pay via UPI (QR / App)</button>
+                        </div>
+                        <div class="fsp-sheet-actions">
+                            <button type="button" id="btnBuyWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp">WhatsApp</button>
+                            <button type="button" id="btnBuyTelegram" class="cyber-btn fsp-pay-btn btn-telegram">Telegram</button>
+                        </div>
+                        <button type="button" id="btnCloseBuySheet" class="cyber-btn fsp-sheet-cancel">Cancel</button>
                     </div>
-                    <button type="button" id="btnCloseBuySheet" class="cyber-btn fsp-sheet-cancel">Cancel</button>
+
+                    <!-- Step 2: Manual UPI QR & UTR Verification Panel -->
+                    <div id="buyUpiPanel" class="buy-upi-panel hidden">
+                        <div class="upi-top-row">
+                            <button type="button" id="btnBackToMethods" class="upi-back-pill">← Back</button>
+                            <span class="upi-badge-live">UPI Pay</span>
+                        </div>
+                        <div class="upi-qr-card">
+                            <img id="upiQrImg" src="" alt="UPI QR" class="upi-qr-img">
+                            <div class="upi-id-row">
+                                <span id="upiIdDisplay" class="upi-id-text">upi@id</span>
+                                <button type="button" id="btnCopyUpiId" class="upi-copy-btn">Copy</button>
+                            </div>
+                        </div>
+                        <a id="btnOpenUpiApp" href="#" class="cyber-btn buy-auto-btn" style="margin-bottom:10px; text-decoration:none;">🚀 Open UPI App</a>
+                        <input type="text" id="upiUtrInput" class="cyber-input adm-input" placeholder="Enter 12-digit UTR / Ref No." maxlength="24" style="margin-bottom:8px;">
+                        <input type="text" id="upiBuyerContact" class="cyber-input adm-input" placeholder="Your Email or WhatsApp" style="margin-bottom:10px;">
+                        <button type="button" id="btnSubmitUpiOrder" class="cyber-btn adm-save-btn">✅ Submit Payment</button>
+                    </div>
+
+                    <!-- Step 3: Order Submitted Confirmation -->
+                    <div id="buyOrderSuccessPanel" class="buy-success-panel hidden">
+                        <div style="font-size:2.2rem; margin-bottom:6px;">✅</div>
+                        <div class="upi-success-title">Payment Submitted!</div>
+                        <div id="upiOrderSummaryText" class="upi-success-sub">Order received for verification.</div>
+                        <button type="button" id="btnSendUtrWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp" style="margin-bottom:8px;">Send Proof on WhatsApp</button>
+                        <button type="button" id="btnDoneBuySheet" class="cyber-btn fsp-sheet-cancel">Done</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -258,6 +294,6 @@
     </nav>
 
     <script>window.setTimeout(function () { var list = document.getElementById("productList"); if (list && list.querySelector(".skeleton-card")) { var error = document.createElement("div"); error.className = "glass-panel"; error.setAttribute("role", "alert"); error.textContent = "Store scripts did not start. Reload the page and check the browser console."; list.replaceChildren(error); } }, 15000);</script>
-    <script type="module" src="app.js?v=12.7"></script>
+    <script type="module" src="app.js?v=12.8"></script>
 </body>
 </html>
