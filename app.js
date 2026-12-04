@@ -421,6 +421,393 @@ function getReferralUrlForCurrentUser() {
     return `https://azcarromstore.onrender.com/?ref=${encodeURIComponent(cleanUsername)}`;
 }
 
+/* AZ_AVATAR_ENGINE_V12_5_START */
+function makeSvgUri(svg) {
+    return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+const AZ_DEFAULT_AVATAR_URI = makeSvgUri(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e293b"/></linearGradient></defs>' +
+    '<rect width="120" height="120" rx="60" fill="url(#g)"/>' +
+    '<circle cx="60" cy="46" r="21" fill="#38bdf8"/>' +
+    '<path d="M26 102c5-20 19-30 34-30s29 10 34 30" fill="#0284c7"/>' +
+    '</svg>'
+);
+
+const AZ_CARTOON_AVATARS = [
+    {
+        id: 'striker',
+        label: 'Striker',
+        src: makeSvgUri(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+            '<defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#06283d"/><stop offset="100%" stop-color="#00b4d8"/></linearGradient></defs>' +
+            '<rect width="120" height="120" fill="url(#bg1)"/>' +
+            '<circle cx="60" cy="64" r="34" fill="#ffe0bd"/>' +
+            '<path d="M26 56c0-22 15-36 34-36s34 14 34 36c-8-10-20-14-34-14s-26 4-34 14z" fill="#0f172a"/>' +
+            '<rect x="33" y="54" width="54" height="16" rx="8" fill="#00f3ff" stroke="#0f172a" stroke-width="3"/>' +
+            '<circle cx="48" cy="62" r="3.5" fill="#0f172a"/><circle cx="72" cy="62" r="3.5" fill="#0f172a"/>' +
+            '<path d="M48 80q12 9 24 0" fill="none" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>' +
+            '</svg>'
+        )
+    },
+    {
+        id: 'ninja',
+        label: 'Ninja',
+        src: makeSvgUri(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+            '<defs><linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#111827"/><stop offset="100%" stop-color="#312e81"/></linearGradient></defs>' +
+            '<rect width="120" height="120" fill="url(#bg2)"/>' +
+            '<circle cx="60" cy="62" r="36" fill="#0b1020"/>' +
+            '<rect x="28" y="47" width="64" height="22" rx="11" fill="#ffe0bd"/>' +
+            '<rect x="22" y="34" width="76" height="11" rx="5" fill="#ef4444"/>' +
+            '<polygon points="94,39 112,31 107,46" fill="#ef4444"/>' +
+            '<ellipse cx="47" cy="58" rx="6" ry="4" fill="#00f3ff"/><ellipse cx="73" cy="58" rx="6" ry="4" fill="#00f3ff"/>' +
+            '<circle cx="47" cy="58" r="2" fill="#0b1020"/><circle cx="73" cy="58" r="2" fill="#0b1020"/>' +
+            '</svg>'
+        )
+    },
+    {
+        id: 'king',
+        label: 'King',
+        src: makeSvgUri(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+            '<defs><linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#451a03"/><stop offset="100%" stop-color="#d97706"/></linearGradient></defs>' +
+            '<rect width="120" height="120" fill="url(#bg3)"/>' +
+            '<circle cx="60" cy="68" r="32" fill="#fed7aa"/>' +
+            '<polygon points="30,44 38,18 52,32 60,14 68,32 82,18 90,44" fill="#fbbf24" stroke="#78350f" stroke-width="3" stroke-linejoin="round"/>' +
+            '<rect x="36" y="57" width="20" height="12" rx="4" fill="#0f172a"/><rect x="64" y="57" width="20" height="12" rx="4" fill="#0f172a"/>' +
+            '<line x1="56" y1="62" x2="64" y2="62" stroke="#0f172a" stroke-width="3"/>' +
+            '<path d="M46 82q14 10 28 0" fill="none" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>' +
+            '</svg>'
+        )
+    },
+    {
+        id: 'bot',
+        label: 'Bot',
+        src: makeSvgUri(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+            '<defs><linearGradient id="bg4" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#052e16"/><stop offset="100%" stop-color="#10b981"/></linearGradient></defs>' +
+            '<rect width="120" height="120" fill="url(#bg4)"/>' +
+            '<line x1="60" y1="16" x2="60" y2="32" stroke="#6ee7b7" stroke-width="4"/>' +
+            '<circle cx="60" cy="14" r="6" fill="#00f3ff"/>' +
+            '<rect x="26" y="32" width="68" height="62" rx="18" fill="#1e293b" stroke="#6ee7b7" stroke-width="3"/>' +
+            '<rect x="36" y="48" width="48" height="20" rx="10" fill="#0b1020"/>' +
+            '<circle cx="49" cy="58" r="6" fill="#34d399"/><circle cx="71" cy="58" r="6" fill="#34d399"/>' +
+            '<rect x="46" y="76" width="28" height="6" rx="3" fill="#6ee7b7"/>' +
+            '</svg>'
+        )
+    },
+    {
+        id: 'fox',
+        label: 'Fox',
+        src: makeSvgUri(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+            '<defs><linearGradient id="bg5" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3b0764"/><stop offset="100%" stop-color="#ea580c"/></linearGradient></defs>' +
+            '<rect width="120" height="120" fill="url(#bg5)"/>' +
+            '<polygon points="24,24 50,42 28,62" fill="#f97316"/><polygon points="96,24 70,42 92,62" fill="#f97316"/>' +
+            '<polygon points="30,31 44,43 32,54" fill="#fed7aa"/><polygon points="90,31 76,43 88,54" fill="#fed7aa"/>' +
+            '<polygon points="24,56 60,34 96,56 84,92 60,102 36,92" fill="#f97316"/>' +
+            '<polygon points="36,74 60,102 84,74 60,82" fill="#fff7ed"/>' +
+            '<circle cx="46" cy="64" r="5" fill="#0f172a"/><circle cx="74" cy="64" r="5" fill="#0f172a"/>' +
+            '<circle cx="47" cy="62" r="1.8" fill="#ffffff"/><circle cx="75" cy="62" r="1.8" fill="#ffffff"/>' +
+            '<polygon points="55,80 65,80 60,87" fill="#0f172a"/>' +
+            '</svg>'
+        )
+    },
+    {
+        id: 'gamer',
+        label: 'Gamer',
+        src: makeSvgUri(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+            '<defs><linearGradient id="bg6" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e1b4b"/><stop offset="100%" stop-color="#a855f7"/></linearGradient></defs>' +
+            '<rect width="120" height="120" fill="url(#bg6)"/>' +
+            '<path d="M24 62a36 36 0 0 1 72 0" fill="none" stroke="#00f3ff" stroke-width="8" stroke-linecap="round"/>' +
+            '<rect x="18" y="54" width="12" height="24" rx="6" fill="#00f3ff"/><rect x="90" y="54" width="12" height="24" rx="6" fill="#00f3ff"/>' +
+            '<circle cx="60" cy="66" r="30" fill="#fde68a"/>' +
+            '<path d="M32 54c8-16 48-16 56 0-12-6-44-6-56 0z" fill="#1e293b"/>' +
+            '<circle cx="49" cy="65" r="4" fill="#0f172a"/><circle cx="71" cy="65" r="4" fill="#0f172a"/>' +
+            '<path d="M49 78q11 8 22 0" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>' +
+            '</svg>'
+        )
+    }
+];
+
+const AZ_AVATAR_FRAMES = [
+    { id: 'default', label: 'Default', preview: 'linear-gradient(135deg, #38bdf8, #0284c7)' },
+    { id: 'neon',    label: 'Neon',    preview: 'linear-gradient(135deg, #00f3ff, #38bdf8)' },
+    { id: 'gold',    label: 'Gold',    preview: 'linear-gradient(135deg, #fde047, #d97706)' },
+    { id: 'crimson', label: 'Crimson', preview: 'linear-gradient(135deg, #ff3b6b, #be123c)' },
+    { id: 'emerald', label: 'Emerald', preview: 'linear-gradient(135deg, #34d399, #059669)' },
+    { id: 'royal',   label: 'Royal',   preview: 'linear-gradient(135deg, #c084fc, #7c3aed)' }
+];
+
+function resolveUserAvatar(userObj) {
+    if (!userObj) return AZ_DEFAULT_AVATAR_URI;
+    const aid = String(userObj.avatarId || '').trim();
+    if (aid === 'default') return AZ_DEFAULT_AVATAR_URI;
+    if (aid) {
+        const match = AZ_CARTOON_AVATARS.find(a => a.id === aid);
+        if (match) return match.src;
+    }
+    return userObj.photoURL || AZ_DEFAULT_AVATAR_URI;
+}
+
+function getUserFrameClass(userObj, fallbackRank = 0) {
+    const fid = userObj && userObj.frameId ? String(userObj.frameId) : '';
+    if (fid && AZ_AVATAR_FRAMES.some(f => f.id === fid)) {
+        return 'az-frame-' + fid;
+    }
+    if (fallbackRank === 1) return 'az-frame-gold';
+    if (fallbackRank === 2) return 'az-frame-neon';
+    if (fallbackRank === 3) return 'az-frame-crimson';
+    return 'az-frame-default';
+}
+
+function getMyLiveRank() {
+    const myUid = auth.currentUser ? auth.currentUser.uid : null;
+    if (!myUid) return 1;
+    const sorted = [...allUsers].sort((a, b) => {
+        const diff = (Number(b.points) || 0) - (Number(a.points) || 0);
+        if (diff !== 0) return diff;
+        return (Number(b.adsWatched) || 0) - (Number(a.adsWatched) || 0);
+    });
+    const idx = sorted.findIndex(u => (u.uid || u.id) === myUid);
+    return idx !== -1 ? (idx + 1) : 1;
+}
+
+function openUniversalLoginModal() {
+    const existingGate = document.getElementById('loginGateModal');
+    if (existingGate) {
+        existingGate.classList.remove('hidden');
+        return;
+    }
+
+    let overlay = document.getElementById('azUniversalLoginOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azUniversalLoginOverlay';
+        overlay.className = 'az-pprof-overlay hidden';
+        document.body.appendChild(overlay);
+    }
+
+    overlay.innerHTML =
+        '<div class="az-pprof-card" style="text-align:center; max-width:340px;">' +
+            '<button type="button" id="azUniLoginClose" class="az-rankup-close-red" aria-label="Close">✕</button>' +
+            '<div style="font-size:2.3rem; margin-bottom:8px;">🎮</div>' +
+            '<h3 class="pprof-name" style="font-size:1.15rem; margin-bottom:6px;">Sign In</h3>' +
+            '<p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.5;">Sign in with Google to customize your profile, avatar, frame &amp; claim +10 Bonus Points.</p>' +
+            '<button type="button" id="azUniGoogleBtn" class="cyber-btn" style="background:#ffffff; color:#0f172a; font-weight:700;">' +
+                '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>' +
+                'Sign in with Google' +
+            '</button>' +
+        '</div>';
+
+    const closeModal = () => overlay.classList.add('hidden');
+    document.getElementById('azUniLoginClose')?.addEventListener('click', closeModal);
+    overlay.onclick = (e) => { if (e.target === overlay) closeModal(); };
+    document.getElementById('azUniGoogleBtn')?.addEventListener('click', async () => {
+        try {
+            await signInWithPopup(auth, new GoogleAuthProvider());
+            closeModal();
+        } catch (err) {
+            console.error('Google Sign-In error:', err);
+        }
+    });
+    overlay.classList.remove('hidden');
+}
+
+function openProfileEditorModal() {
+    if (!auth.currentUser || !currentUserProfile) {
+        openUniversalLoginModal();
+        return;
+    }
+
+    let overlay = document.getElementById('azProfileEditorOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azProfileEditorOverlay';
+        overlay.className = 'az-pprof-overlay hidden';
+        document.body.appendChild(overlay);
+    }
+
+    let draftName = String(currentUserProfile.name || 'AZ Player');
+    let draftAvatarId = String(currentUserProfile.avatarId || '');
+    let draftFrameId = String(currentUserProfile.frameId || 'default');
+    const googlePhoto = (auth.currentUser && auth.currentUser.photoURL) || currentUserProfile.photoURL || AZ_DEFAULT_AVATAR_URI;
+
+    const getPreviewAvatarSrc = () => {
+        if (draftAvatarId === 'default') return AZ_DEFAULT_AVATAR_URI;
+        if (draftAvatarId) {
+            const found = AZ_CARTOON_AVATARS.find(a => a.id === draftAvatarId);
+            if (found) return found.src;
+        }
+        return googlePhoto;
+    };
+
+    const avatarGridHtml = AZ_CARTOON_AVATARS.map(av =>
+        '<button type="button" class="pe-avatar-item' + (draftAvatarId === av.id ? ' selected' : '') + '" data-avatar-id="' + av.id + '">' +
+            '<img src="' + av.src + '" alt="' + av.label + '">' +
+            '<span>' + av.label + '</span>' +
+        '</button>'
+    ).join('');
+
+    const frameRowHtml = AZ_AVATAR_FRAMES.map(fr =>
+        '<button type="button" class="pe-frame-item' + (draftFrameId === fr.id ? ' selected' : '') + '" data-frame-id="' + fr.id + '">' +
+            '<span class="pe-frame-dot" style="background:' + fr.preview + ';"></span>' +
+            '<span>' + fr.label + '</span>' +
+        '</button>'
+    ).join('');
+
+    overlay.innerHTML =
+        '<div class="az-pprof-card az-pe-card">' +
+            '<button type="button" id="azPeCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
+            '<h3 class="pe-heading">Edit Profile</h3>' +
+            '<div class="pe-preview-box">' +
+                '<div id="pePreviewFrame" class="pe-preview-ring az-frame-' + escapeHtml(draftFrameId) + '">' +
+                    '<img id="pePreviewImg" src="' + getPreviewAvatarSrc() + '" alt="Preview">' +
+                '</div>' +
+                '<div id="pePreviewName" class="pe-preview-name">' + escapeHtml(draftName) + '</div>' +
+                '<div class="pe-preview-user">' + escapeHtml(currentUserProfile.username || '@player') + '</div>' +
+            '</div>' +
+            '<div class="pe-field">' +
+                '<label class="pe-label" for="peNameInput">Display Name</label>' +
+                '<input type="text" id="peNameInput" class="cyber-input pe-name-input" maxlength="24" value="' + escapeHtml(draftName) + '" placeholder="Enter name...">' +
+            '</div>' +
+            '<div class="pe-field">' +
+                '<div class="pe-label-row">' +
+                    '<span class="pe-label">Avatar</span>' +
+                    '<div class="pe-reset-pills">' +
+                        '<button type="button" id="peUseGoogleBtn" class="pe-mini-pill' + (draftAvatarId === '' ? ' selected' : '') + '">Google</button>' +
+                        '<button type="button" id="peUseDefaultBtn" class="pe-mini-pill' + (draftAvatarId === 'default' ? ' selected' : '') + '">Default</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="pe-avatar-grid">' + avatarGridHtml + '</div>' +
+            '</div>' +
+            '<div class="pe-field">' +
+                '<span class="pe-label">Avatar Frame</span>' +
+                '<div class="pe-frame-slider">' + frameRowHtml + '</div>' +
+            '</div>' +
+            '<div class="pe-footer-actions">' +
+                '<button type="button" id="azPeCancelBtn" class="cyber-btn fsp-sheet-cancel">Cancel</button>' +
+                '<button type="button" id="azPeSaveBtn" class="cyber-btn pe-save-btn">Save</button>' +
+            '</div>' +
+        '</div>';
+
+    const previewImg = document.getElementById('pePreviewImg');
+    const previewFrame = document.getElementById('pePreviewFrame');
+    const previewName = document.getElementById('pePreviewName');
+    const nameInput = document.getElementById('peNameInput');
+    const btnGoogle = document.getElementById('peUseGoogleBtn');
+    const btnDefault = document.getElementById('peUseDefaultBtn');
+
+    const syncAvatarSelectionUI = () => {
+        if (previewImg) previewImg.src = getPreviewAvatarSrc();
+        overlay.querySelectorAll('.pe-avatar-item').forEach(btn => {
+            btn.classList.toggle('selected', btn.dataset.avatarId === draftAvatarId);
+        });
+        if (btnGoogle) btnGoogle.classList.toggle('selected', draftAvatarId === '');
+        if (btnDefault) btnDefault.classList.toggle('selected', draftAvatarId === 'default');
+    };
+
+    const syncFrameSelectionUI = () => {
+        if (previewFrame) previewFrame.className = 'pe-preview-ring az-frame-' + draftFrameId;
+        overlay.querySelectorAll('.pe-frame-item').forEach(btn => {
+            btn.classList.toggle('selected', btn.dataset.frameId === draftFrameId);
+        });
+    };
+
+    nameInput?.addEventListener('input', () => {
+        draftName = nameInput.value;
+        if (previewName) previewName.textContent = draftName.trim() || 'AZ Player';
+    });
+
+    overlay.querySelectorAll('.pe-avatar-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            draftAvatarId = btn.dataset.avatarId || '';
+            syncAvatarSelectionUI();
+        });
+    });
+
+    btnGoogle?.addEventListener('click', () => {
+        draftAvatarId = '';
+        syncAvatarSelectionUI();
+    });
+
+    btnDefault?.addEventListener('click', () => {
+        draftAvatarId = 'default';
+        syncAvatarSelectionUI();
+    });
+
+    overlay.querySelectorAll('.pe-frame-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+            draftFrameId = btn.dataset.frameId || 'default';
+            syncFrameSelectionUI();
+        });
+    });
+
+    const closeEditor = () => overlay.classList.add('hidden');
+    document.getElementById('azPeCloseBtn')?.addEventListener('click', closeEditor);
+    document.getElementById('azPeCancelBtn')?.addEventListener('click', closeEditor);
+    overlay.onclick = (e) => { if (e.target === overlay) closeEditor(); };
+
+    document.getElementById('azPeSaveBtn')?.addEventListener('click', async () => {
+        const cleanName = (nameInput ? nameInput.value : draftName).trim().slice(0, 24) || 'AZ Player';
+        const saveBtn = document.getElementById('azPeSaveBtn');
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.textContent = 'Saving...';
+        }
+        try {
+            await updateDoc(doc(db, "users", auth.currentUser.uid), {
+                name: cleanName,
+                avatarId: draftAvatarId,
+                frameId: draftFrameId
+            });
+            currentUserProfile = {
+                ...currentUserProfile,
+                name: cleanName,
+                avatarId: draftAvatarId,
+                frameId: draftFrameId
+            };
+            saveCache('az_cache_user_profile', currentUserProfile);
+            updateAllUserUI();
+            closeEditor();
+        } catch (err) {
+            console.error('Error updating profile:', err);
+            showCustomAlert('Could not save profile. Please try again.');
+        } finally {
+            if (saveBtn) {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save';
+            }
+        }
+    });
+
+    overlay.classList.remove('hidden');
+}
+
+function setupHeaderProfileButton() {
+    const headerBtn = document.getElementById('headerProfileBtn');
+    if (headerBtn) {
+        headerBtn.addEventListener('click', () => {
+            if (!auth.currentUser || !currentUserProfile) {
+                openUniversalLoginModal();
+                return;
+            }
+            openPlayerProfilePopup(currentUserProfile, getMyLiveRank());
+        });
+    }
+
+    const editBtn = document.getElementById('btnOpenProfileEditor');
+    if (editBtn) {
+        editBtn.addEventListener('click', () => {
+            openProfileEditorModal();
+        });
+    }
+}
+/* AZ_AVATAR_ENGINE_V12_5_END */
+
 function updateAllUserUI() {
     const loginCard = document.getElementById('adminLogin');
     const profileCard = document.getElementById('userProfileCard');
@@ -428,15 +815,33 @@ function updateAllUserUI() {
     const adminDashboard = document.getElementById('adminDashboard');
     const toggleAdminBtn = document.getElementById('btnToggleAdminConsole');
 
+    // Sync Top-Right Header Profile Icon across ALL pages
+    const headerBtn = document.getElementById('headerProfileBtn');
+    const headerImg = document.getElementById('headerProfileImg');
+    const headerDot = document.getElementById('headerProfileDot');
+    if (headerBtn && headerImg) {
+        if (auth.currentUser && currentUserProfile) {
+            headerImg.src = resolveUserAvatar(currentUserProfile);
+            headerBtn.className = 'header-profile-btn ' + getUserFrameClass(currentUserProfile, 0);
+            if (headerDot) headerDot.classList.remove('hidden');
+        } else {
+            headerImg.src = AZ_DEFAULT_AVATAR_URI;
+            headerBtn.className = 'header-profile-btn az-frame-default guest';
+            if (headerDot) headerDot.classList.add('hidden');
+        }
+    }
+
     if (auth.currentUser && currentUserProfile) {
         if (loginCard) loginCard.classList.add('hidden');
         if (profileCard) {
             profileCard.classList.remove('hidden');
             const avatarEl = document.getElementById('profileAvatar');
+            const avatarWrap = profileCard.querySelector('.sps-avatar-wrap');
             const nameEl = document.getElementById('profileName');
             const userEl = document.getElementById('profileUsername');
 
-            if (avatarEl) avatarEl.src = currentUserProfile.photoURL || 'images/Logo.png';
+            if (avatarEl) avatarEl.src = resolveUserAvatar(currentUserProfile);
+            if (avatarWrap) avatarWrap.className = 'sps-avatar-wrap ' + getUserFrameClass(currentUserProfile, 0);
             if (nameEl) nameEl.textContent = currentUserProfile.name || 'AZ Player';
             if (userEl) userEl.textContent = currentUserProfile.username || '@player';
         }
@@ -903,6 +1308,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     setupNotificationBell();
+    setupHeaderProfileButton();
     setupAppPreferencesToggles();
 
     const searchInput = document.getElementById('productSearch');
@@ -2224,11 +2630,11 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
     const jumpCount = Math.max(1, oldRank - newRank);
     const myName = escapeHtml((meUser && meUser.name) || 'You');
     const myPts = Number((meUser && meUser.points) || 0);
-    const myImg = escapeHtml((meUser && meUser.photoURL) || 'images/Logo.png');
+    const myImg = resolveUserAvatar(meUser);
 
     const oppName = escapeHtml((overtakenUser && overtakenUser.name) || 'Player #' + newRank);
     const oppPts = Number((overtakenUser && overtakenUser.points) || Math.max(0, myPts - 10));
-    const oppImg = escapeHtml((overtakenUser && overtakenUser.photoURL) || 'images/Logo.png');
+    const oppImg = resolveUserAvatar(overtakenUser);
 
     overlay.innerHTML =
         '<div class="az-rankup-card">' +
@@ -2280,7 +2686,7 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
 }
 
 /* AZ_PLAYER_PROFILE_POPUP_V12_3_2_START */
-function openAvatarLightbox(imgSrc, playerName) {
+function openAvatarLightbox(imgSrc, playerName, frameCls = 'az-frame-default') {
     let lbOverlay = document.getElementById('azAvatarLightbox');
     if (!lbOverlay) {
         lbOverlay = document.createElement('div');
@@ -2292,7 +2698,7 @@ function openAvatarLightbox(imgSrc, playerName) {
     lbOverlay.innerHTML =
         '<div class="az-lightbox-inner">' +
             '<button type="button" id="azLightboxCloseBtn" class="az-rankup-close-red az-lb-close" aria-label="Close">✕</button>' +
-            '<div class="az-lightbox-frame">' +
+            '<div class="az-lightbox-frame ' + escapeHtml(frameCls) + '">' +
                 '<img id="azLightboxImg" class="az-lightbox-img" alt="">' +
             '</div>' +
             '<div class="az-lightbox-caption">' + escapeHtml(playerName || 'Player') + '</div>' +
@@ -2300,9 +2706,9 @@ function openAvatarLightbox(imgSrc, playerName) {
 
     const imgEl = document.getElementById('azLightboxImg');
     if (imgEl) {
-        imgEl.src = imgSrc || 'images/Logo.png';
+        imgEl.src = imgSrc || AZ_DEFAULT_AVATAR_URI;
         imgEl.onerror = () => {
-            imgEl.src = 'https://placehold.co/320x320/0d1428/00f3ff?text=AZ';
+            imgEl.src = AZ_DEFAULT_AVATAR_URI;
         };
     }
 
@@ -2333,17 +2739,20 @@ function openPlayerProfilePopup(userObj, rank) {
         document.body.appendChild(overlay);
     }
 
+    const myUid = auth.currentUser ? auth.currentUser.uid : null;
+    const isOwnProfile = Boolean(myUid && (userObj.uid || userObj.id) === myUid);
+
     const name = userObj.name || 'Player';
     const username = userObj.username || '@player';
     const pts = Number(userObj.points) || 0;
     const ads = Number(userObj.adsWatched) || 0;
     const refs = Number(userObj.referralsCount) || 0;
-    const photoUrl = userObj.photoURL || 'images/Logo.png';
+    const photoUrl = resolveUserAvatar(userObj);
     const claimedIds = Array.isArray(userObj.claimedRewards) ? userObj.claimedRewards : [];
     const tier = getPlayerTierInfo(rank, pts);
-    const frameClass = rank === 1 ? 'frame-gold' : rank === 2 ? 'frame-silver' : rank === 3 ? 'frame-bronze' : 'frame-neon';
+    const customFrameClass = getUserFrameClass(userObj, rank);
+    const rankChipClass = rank === 1 ? 'frame-gold' : rank === 2 ? 'frame-silver' : rank === 3 ? 'frame-bronze' : 'frame-neon';
 
-    // Sort rewards: Collected first, Pending below
     const sortedRewards = [...rewards].sort((a, b) => {
         const aCol = claimedIds.includes(a.id) ? 1 : 0;
         const bCol = claimedIds.includes(b.id) ? 1 : 0;
@@ -2382,13 +2791,17 @@ function openPlayerProfilePopup(userObj, rank) {
         }).join('');
     }
 
+    const ownEditBtnHtml = isOwnProfile
+        ? '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn" style="margin-top: 14px;">✏️ Edit Profile &amp; Frame</button>'
+        : '';
+
     overlay.innerHTML =
         '<div class="az-pprof-card">' +
             '<button type="button" id="azPprofCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
             '<div class="pprof-header">' +
-                '<button type="button" id="azPprofAvatarTrigger" class="pprof-avatar-btn ' + frameClass + '" aria-label="Zoom Photo">' +
+                '<button type="button" id="azPprofAvatarTrigger" class="pprof-avatar-btn ' + customFrameClass + '" aria-label="Zoom Photo">' +
                     '<img id="azPprofAvatarImg" class="pprof-avatar-img" alt="">' +
-                    '<span class="pprof-rank-chip ' + frameClass + '">#' + rank + '</span>' +
+                    '<span class="pprof-rank-chip ' + rankChipClass + '">#' + rank + '</span>' +
                     '<span class="pprof-zoom-dot" aria-hidden="true">🔍</span>' +
                 '</button>' +
                 '<div class="pprof-identity">' +
@@ -2424,19 +2837,20 @@ function openPlayerProfilePopup(userObj, rank) {
                 '</div>' +
                 '<div class="pprof-rew-list">' + rewardsHtml + '</div>' +
             '</div>' +
+            ownEditBtnHtml +
         '</div>';
 
     const avatarImg = document.getElementById('azPprofAvatarImg');
     if (avatarImg) {
         avatarImg.src = photoUrl;
         avatarImg.onerror = () => {
-            avatarImg.src = 'https://placehold.co/120x120/0d1428/00f3ff?text=AZ';
+            avatarImg.src = AZ_DEFAULT_AVATAR_URI;
         };
     }
 
     document.getElementById('azPprofAvatarTrigger')?.addEventListener('click', () => {
         const liveSrc = (avatarImg && (avatarImg.currentSrc || avatarImg.src)) || photoUrl;
-        openAvatarLightbox(liveSrc, name);
+        openAvatarLightbox(liveSrc, name, customFrameClass);
     });
 
     const copyBtn = document.getElementById('azPprofCopyUser');
@@ -2451,6 +2865,10 @@ function openPlayerProfilePopup(userObj, rank) {
 
     const closeProfile = () => overlay.classList.add('hidden');
     document.getElementById('azPprofCloseBtn')?.addEventListener('click', closeProfile);
+    document.getElementById('azPprofEditSelfBtn')?.addEventListener('click', () => {
+        closeProfile();
+        openProfileEditorModal();
+    });
     overlay.onclick = (e) => {
         if (e.target === overlay) closeProfile();
     };
@@ -2472,7 +2890,6 @@ function renderLeaderboard(checkRankUp = false) {
     const myRankIndex = myUid ? sortedAll.findIndex(u => (u.uid || u.id) === myUid) : -1;
     const myRank = myRankIndex !== -1 ? (myRankIndex + 1) : 0;
 
-    // Update #Rank tag inside Earn page Leaderboard button
     const myRankBadge = document.getElementById('earnMyRankBadge');
     if (myRankBadge) {
         if (myRank > 0) {
@@ -2483,7 +2900,6 @@ function renderLeaderboard(checkRankUp = false) {
         }
     }
 
-    // Track per-user live movement (up/down) within session
     const movementMap = new Map();
     sortedAll.forEach((u, idx) => {
         const uid = u.uid || u.id;
@@ -2498,7 +2914,6 @@ function renderLeaderboard(checkRankUp = false) {
         }
     });
 
-    // Check Rank-Up Overtake Popup across sessions & after watching ads
     if (checkRankUp && isLiveUsersLoaded && myUid && myRank > 0 && sortedAll.length > 1) {
         const storageKey = 'az_last_rank_' + myUid;
         const savedRank = Number(localStorage.getItem(storageKey) || '0');
@@ -2526,7 +2941,6 @@ function renderLeaderboard(checkRankUp = false) {
         return;
     }
 
-    // 2. Top 3 Animated Podium (#2 Left, #1 Center, #3 Right) - Tap to view Carrom-style Profile
     if (podiumContainer) {
         const top3 = sortedAll.slice(0, 3);
         const order = top3.length === 3 ? [1, 0, 2] : top3.map((_, i) => i);
@@ -2542,6 +2956,8 @@ function renderLeaderboard(checkRankUp = false) {
                 ? '<span class="lb-move-chip ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + move.diff + '</span>'
                 : '';
             const isMe = myUid && uid === myUid;
+            const avatarSrc = resolveUserAvatar(u);
+            const frameCls = getUserFrameClass(u, rank);
 
             const card = document.createElement('div');
             card.className = 'lb-podium-card lb-clickable podium-rank-' + rank + (isMe ? ' is-me' : '') + (move ? ' rank-moved-' + move.dir : '');
@@ -2551,7 +2967,7 @@ function renderLeaderboard(checkRankUp = false) {
                 (rank === 1 ? '<div class="podium-crown">👑</div>' : '') +
                 moveHtml +
                 '<div class="podium-avatar-ring">' +
-                    '<img src="' + escapeHtml(u.photoURL || 'images/Logo.png') + '" class="podium-avatar" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=AZ\'">' +
+                    '<img src="' + avatarSrc + '" class="podium-avatar ' + frameCls + '" alt="" onerror="this.src=\'images/Logo.png\'">' +
                     '<span class="podium-num">#' + rank + '</span>' +
                 '</div>' +
                 '<div class="podium-name">' + escapeHtml(u.name || 'Player') + '</div>' +
@@ -2568,7 +2984,6 @@ function renderLeaderboard(checkRankUp = false) {
         });
     }
 
-    // 3. Remaining Ranks List (#4 to #50 + Always include Current User) - Tap to view Carrom-style Profile
     const restList = sortedAll.slice(3, 50);
     if (myRankIndex >= 50) {
         restList.push(sortedAll[myRankIndex]);
@@ -2586,6 +3001,8 @@ function renderLeaderboard(checkRankUp = false) {
         const moveTag = move
             ? '<span class="lb-move-inline ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + '</span>'
             : '';
+        const avatarSrc = resolveUserAvatar(u);
+        const frameCls = getUserFrameClass(u, 0);
 
         const row = document.createElement('div');
         row.className = 'lb-live-row lb-clickable' + (isMe ? ' leader-row-me' : '') + (move ? ' rank-moved-' + move.dir : '');
@@ -2594,7 +3011,7 @@ function renderLeaderboard(checkRankUp = false) {
         row.innerHTML =
             '<div class="lb-row-left">' +
                 '<div class="lb-row-rank">#' + rank + '</div>' +
-                '<img src="' + escapeHtml(u.photoURL || 'images/Logo.png') + '" class="lb-row-avatar" alt="" onerror="this.src=\'https://placehold.co/60x60/0d1428/00f3ff?text=AZ\'">' +
+                '<img src="' + avatarSrc + '" class="lb-row-avatar ' + frameCls + '" alt="" onerror="this.src=\'images/Logo.png\'">' +
                 '<div class="lb-row-meta">' +
                     '<div class="lb-row-name-line">' +
                         '<span class="lb-row-name">' + escapeHtml(u.name || 'Player') + '</span>' +
