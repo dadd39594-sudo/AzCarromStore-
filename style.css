@@ -1849,12 +1849,12 @@ textarea.cyber-input {
 }
 
 .product-title {
-    white-space: normal !important; /* লাইন ব্রেক করার অনুমতি দিচ্ছে */
-    word-break: break-word !important; /* লম্বা লিংক জোর করে ভাঙবে */
+    white-space: normal !important; /* Allow line wrapping */
+    word-break: break-word !important; /* Break long URLs cleanly */
     overflow-wrap: break-word !important;
     max-width: 100% !important;
     display: block !important;
-    font-size: 0.85rem; /* লিংকটা দেখতে একটু সুন্দর লাগবে */
+    font-size: 0.85rem; /* Compact readable title */
 }
 
 
@@ -5925,3 +5925,197 @@ select.adm-input option {
     color: #f8fafc;
 }
 /* AZ_KEY_STOCK_V12_9_END */
+
+/* AZ_UPI_QR_AUDIT_V13_0_START */
+.fsp-buy-sheet-card {
+    max-height: 90dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* Live 5-Min QR Timer Pill */
+.upi-timer-pill {
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--accent-cyan);
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid var(--neon-border);
+}
+.upi-timer-pill.warning {
+    color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.55);
+    animation: upiPulseWarn 1s infinite ease-in-out;
+}
+.upi-timer-pill.expired {
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.55);
+    background: rgba(239, 68, 68, 0.14);
+}
+@keyframes upiPulseWarn {
+    0%, 100% { box-shadow: 0 0 6px rgba(251, 191, 36, 0.25); }
+    50% { box-shadow: 0 0 16px rgba(251, 191, 36, 0.65); }
+}
+
+/* Warning Banner */
+.upi-warning-banner {
+    padding: 8px 11px;
+    border-radius: 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.4;
+    text-align: left;
+    margin-bottom: 10px;
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(245, 158, 11, 0.32);
+}
+.upi-warning-banner.urgent {
+    color: #fdba74;
+    background: rgba(249, 115, 22, 0.16);
+    border-color: rgba(249, 115, 22, 0.45);
+}
+.upi-warning-banner.expired {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.45);
+}
+
+/* QR Wrapper + Expired Blur Overlay */
+.upi-qr-wrap {
+    position: relative;
+    width: 186px;
+    height: 186px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.upi-qr-img {
+    width: 100%;
+    height: 100%;
+    border-radius: 14px;
+    padding: 6px;
+    transition: filter 0.25s ease, opacity 0.25s ease;
+}
+.upi-qr-img.expired {
+    filter: blur(7px) grayscale(0.8);
+    opacity: 0.35;
+}
+.upi-qr-expired-mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 16, 32, 0.84);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+    text-align: center;
+    gap: 5px;
+}
+.upi-exp-title {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: #f87171;
+}
+.upi-exp-sub {
+    font-size: 0.68rem;
+    color: #cbd5e1;
+    margin-bottom: 4px;
+}
+.upi-refresh-btn {
+    padding: 7px 12px !important;
+    font-size: 0.74rem !important;
+    font-weight: 800 !important;
+    border-radius: 10px !important;
+    background: var(--accent-grad) !important;
+    color: #ffffff !important;
+    border: none !important;
+    width: auto !important;
+}
+
+/* Download QR + Open UPI App Row */
+.upi-qr-btn-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.upi-dl-btn {
+    padding: 9px 10px !important;
+    font-size: 0.78rem !important;
+    font-weight: 800 !important;
+    border-radius: 11px !important;
+    color: var(--accent-cyan) !important;
+    border: 1px solid var(--neon-border) !important;
+}
+.upi-app-btn {
+    padding: 9px 10px !important;
+    font-size: 0.78rem !important;
+    font-weight: 800 !important;
+    border-radius: 11px !important;
+    background: var(--accent-grad) !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+.disabled-link {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* Supported UPI Apps Strip */
+.upi-apps-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+.upi-app-chip {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* Detailed Payment Guide Box */
+.upi-guide-box {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    text-align: left;
+    margin-bottom: 10px;
+}
+.upi-guide-title {
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.upi-guide-steps {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.upi-guide-steps strong {
+    color: var(--text-primary);
+}
+/* AZ_UPI_QR_AUDIT_V13_0_END */

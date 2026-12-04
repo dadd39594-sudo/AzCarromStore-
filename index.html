@@ -16,7 +16,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=12.9">
+    <link rel="stylesheet" href="style.css?v=13.0">
     <!-- ========================================================= -->
     <meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
     <!-- AZ_SEO_V11_4_START -->
@@ -217,23 +217,59 @@
                         <button type="button" id="btnCloseBuySheet" class="cyber-btn fsp-sheet-cancel">Cancel</button>
                     </div>
 
-                    <!-- Step 2: Manual UPI QR & UTR Verification Panel -->
+                    <!-- Step 2: Manual UPI QR & UTR Verification Panel (v13.0 Pro) -->
                     <div id="buyUpiPanel" class="buy-upi-panel hidden">
                         <div class="upi-top-row">
                             <button type="button" id="btnBackToMethods" class="upi-back-pill">← Back</button>
-                            <span class="upi-badge-live">UPI Pay</span>
+                            <span id="upiTimerPill" class="upi-timer-pill">⏱️ 05:00</span>
                         </div>
+
+                        <div id="upiWarningBanner" class="upi-warning-banner">
+                            ⚠️ Complete payment before the timer expires. Do not pay to an expired QR code.
+                        </div>
+
                         <div class="upi-qr-card">
-                            <img id="upiQrImg" src="" alt="UPI QR" class="upi-qr-img">
+                            <div class="upi-qr-wrap">
+                                <img id="upiQrImg" src="" alt="UPI QR Code" class="upi-qr-img" crossorigin="anonymous">
+                                <div id="upiQrExpiredMask" class="upi-qr-expired-mask hidden">
+                                    <div class="upi-exp-title">QR Expired</div>
+                                    <p class="upi-exp-sub">Do not scan or pay to this QR</p>
+                                    <button type="button" id="btnRefreshUpiQr" class="cyber-btn upi-refresh-btn">🔄 Generate New QR</button>
+                                </div>
+                            </div>
+
+                            <div class="upi-qr-btn-row">
+                                <button type="button" id="btnDownloadUpiQr" class="cyber-btn upi-dl-btn">⬇️ Download QR</button>
+                                <a id="btnOpenUpiApp" href="#" class="cyber-btn upi-app-btn" style="text-decoration:none;">🚀 Open UPI App</a>
+                            </div>
+
                             <div class="upi-id-row">
                                 <span id="upiIdDisplay" class="upi-id-text">upi@id</span>
                                 <button type="button" id="btnCopyUpiId" class="upi-copy-btn">Copy</button>
                             </div>
                         </div>
-                        <a id="btnOpenUpiApp" href="#" class="cyber-btn buy-auto-btn" style="margin-bottom:10px; text-decoration:none;">🚀 Open UPI App</a>
-                        <input type="text" id="upiUtrInput" class="cyber-input adm-input" placeholder="Enter 12-digit UTR / Ref No." maxlength="24" style="margin-bottom:8px;">
-                        <input type="text" id="upiBuyerContact" class="cyber-input adm-input" placeholder="Your Email or WhatsApp" style="margin-bottom:10px;">
-                        <button type="button" id="btnSubmitUpiOrder" class="cyber-btn adm-save-btn">✅ Submit Payment</button>
+
+                        <div class="upi-apps-strip" aria-label="Supported UPI Apps">
+                            <span class="upi-app-chip">PhonePe</span>
+                            <span class="upi-app-chip">GPay</span>
+                            <span class="upi-app-chip">Paytm</span>
+                            <span class="upi-app-chip">BHIM</span>
+                            <span class="upi-app-chip">Amazon Pay</span>
+                            <span class="upi-app-chip">Any UPI App</span>
+                        </div>
+
+                        <div class="upi-guide-box">
+                            <div class="upi-guide-title">How to Pay &amp; Get Instant Key</div>
+                            <ol class="upi-guide-steps">
+                                <li>Scan the QR, tap <strong>Download QR</strong> to pay from gallery, or tap <strong>Open UPI App</strong>.</li>
+                                <li>Pay the exact amount shown above before the 5-minute timer ends.</li>
+                                <li>Copy the <strong>12-digit UTR / Ref No.</strong> from your UPI receipt and submit below.</li>
+                            </ol>
+                        </div>
+
+                        <input type="text" id="upiUtrInput" class="cyber-input adm-input" placeholder="Enter 12-digit UTR / Transaction Ref No." maxlength="24" style="margin-bottom:8px;">
+                        <input type="text" id="upiBuyerContact" class="cyber-input adm-input" placeholder="Your Email or WhatsApp (for key delivery)" style="margin-bottom:10px;">
+                        <button type="button" id="btnSubmitUpiOrder" class="cyber-btn adm-save-btn">✅ Submit Payment &amp; Verify</button>
                     </div>
 
                     <!-- Step 3: Order Submitted & Live Auto Key Delivery Panel -->
@@ -308,6 +344,6 @@
     </nav>
 
     <script>window.setTimeout(function () { var list = document.getElementById("productList"); if (list && list.querySelector(".skeleton-card")) { var error = document.createElement("div"); error.className = "glass-panel"; error.setAttribute("role", "alert"); error.textContent = "Store scripts did not start. Reload the page and check the browser console."; list.replaceChildren(error); } }, 15000);</script>
-    <script type="module" src="app.js?v=12.9"></script>
+    <script type="module" src="app.js?v=13.0"></script>
 </body>
 </html>

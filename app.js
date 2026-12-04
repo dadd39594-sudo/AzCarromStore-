@@ -79,6 +79,9 @@ let myOrders = [];
 let keyStockUnsubscribe = null;
 let myOrdersUnsubscribe = null;
 let activeOrderWatchUnsub = null;
+let ordersUnsubscribe = null;
+let upiQrTimerInterval = null;
+let upiQrExpired = false;
 
 // Current Logged-In User Profile State
 let currentUserProfile = null;
@@ -203,9 +206,9 @@ function recordTimeJumpWarning(reasonText) {
     box.innerHTML =
         '<div class="az-dialog-icon az-warn-icon">⚠️</div>' +
         '<h3 class="az-dialog-title az-warn-title">Warning: Time Jump!</h3>' +
-        '<p class="az-dialog-msg">' + escapeHtml(reasonText || 'ফোনের তারিখ বা সময় পরিবর্তন ধরা পড়েছে। Automatic Date & Time চালু না করলে অ্যাড দেখলেও কোনো পয়েন্ট পাবেন না।') + '</p>' +
+        '<p class="az-dialog-msg">' + escapeHtml(reasonText || 'Device date or time tampering detected. Enable Automatic Date & Time in your phone settings to earn points.') + '</p>' +
         '<div class="az-dialog-actions">' +
-            '<button type="button" id="azDialogOkBtn" class="cyber-btn az-dialog-danger-btn">ঠিক আছে</button>' +
+            '<button type="button" id="azDialogOkBtn" class="cyber-btn az-dialog-danger-btn">OK</button>' +
         '</div>';
     overlay.classList.remove('hidden');
     document.getElementById('azDialogOkBtn')?.addEventListener('click', closeCustomDialogModal);
@@ -1123,6 +1126,7 @@ function renderSkeletons(container) {
 // 6. HISTORY API MODAL CLOSE & HARDWARE BACK BUTTON HANDLER
 // =========================================================================
 function closeProductModal(isFromPopState = false) {
+    stopUpiQrTimer();
     if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
     const buySheet = document.getElementById('buyCheckoutSheet');
     if (buySheet) buySheet.classList.add('hidden');
@@ -1443,14 +1447,6 @@ function loadDataFromFirestore() {
         renderLeaderboard(true);
     }, (error) => console.error("Error fetching users leaderboard:", error));
 
-    // 5B. Listen to Payment Orders (Owner Admin Panel)
-    onSnapshot(collection(db, "orders"), (snapshot) => {
-        const loaded = [];
-        snapshot.forEach(d => loaded.push({ id: d.id, ...d.data() }));
-        orders = loaded.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        if (document.getElementById('adminOrdersList')) renderAdminOrders();
-    }, (error) => console.warn("Orders snapshot skipped:", error.code || error.message));
-
     // 6. Listen to Social Links
     onSnapshot(collection(db, "socials"), (snapshot) => {
         socialLinks = [];
@@ -1462,6 +1458,10 @@ function loadDataFromFirestore() {
         renderFloatingSocials();
         if (document.getElementById('adminSocialList')) {
             renderAdminSocials();
+    syncPaymentGatewayInputs();
+    syncKeyStockDropdowns();
+    renderAdminKeyStock();
+    renderAdminOrders();
         }
     }, (error) => console.error("Error fetching socials snapshot:", error));
 }
@@ -2171,12 +2171,12 @@ async function triggerWatchAdFlow(rewardItem = null) {
         showCustomAlert({
             icon: '📡',
             title: 'Connection Error',
-            message: 'সার্ভারের সাথে সময় যাচাই করা যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।'
+            message: 'Could not verify server time. Please check your internet connection and try again.'
         });
         return;
     }
     if (!timeCheck.ok) {
-        recordTimeJumpWarning('আপনার ফোনের তারিখ বা সময় পরিবর্তন ধরা পড়েছে। ফোনের Settings থেকে Automatic Date & Time চালু না করলে কোনো পয়েন্ট পাবেন না।');
+        recordTimeJumpWarning('Device clock mismatch detected. Please enable Automatic Date & Time in your device settings to earn points.');
         return;
     }
 
@@ -2198,7 +2198,7 @@ async function triggerWatchAdFlow(rewardItem = null) {
         showCustomAlert({
             icon: '🎯',
             title: 'Daily Limit Reached',
-            message: 'আজকের লিমিট (' + usedToday + '/' + dailyLimit + ' Ads) পূর্ণ হয়ে গেছে। আগামীকাল আবার চেষ্টা করুন!'
+            message: 'Daily limit reached (' + usedToday + '/' + dailyLimit + ' Ads). Please come back tomorrow!'
         });
         return;
     }
@@ -2565,14 +2565,14 @@ function setupAdAntiAutoClickerListeners() {
             showCustomAlert({
                 icon: '📡',
                 title: 'Verification Failed',
-                message: 'ইন্টারনেট সমস্যার কারণে পয়েন্ট যোগ করা যায়নি।'
+                message: 'Points could not be credited due to a network error. Please try again.'
             });
             return;
         }
 
         const realElapsedMs = startedAtServer > 0 ? (verifyEnd.serverMs - startedAtServer) : 15000;
         if (!verifyEnd.ok || realElapsedMs < 12000) {
-            recordTimeJumpWarning('Time Jump ধরা পড়েছে! অ্যাড দেখলেও কোনো পয়েন্ট দেওয়া হলো না। ফোনের সময় ঠিক করুন।');
+            recordTimeJumpWarning('Time Jump detected! No points were awarded for this ad. Please set your device clock to automatic.');
             return;
         }
 
@@ -2582,7 +2582,7 @@ function setupAdAntiAutoClickerListeners() {
         const usedToday = isSameDay ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
 
         if (usedToday >= dailyLimit || serverNow < Number((currentUserProfile && currentUserProfile.adCooldownUntilServer) || 0)) {
-            recordTimeJumpWarning('ডেইলি লিমিট বা কুলডাউন বাইপাস করার চেষ্টা ধরা পড়েছে। কোনো পয়েন্ট যোগ হয়নি।');
+            recordTimeJumpWarning('Daily limit or cooldown bypass attempt detected. No points were awarded.');
             return;
         }
 
@@ -2851,11 +2851,21 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
 }
 
 /* AZ_KEY_DELIVERY_V12_9_START */
+function stopUpiQrTimer() {
+    if (upiQrTimerInterval) {
+        clearInterval(upiQrTimerInterval);
+        upiQrTimerInterval = null;
+    }
+    upiQrExpired = false;
+}
+
 function stopUserAndAdminKeyListeners() {
     if (myOrdersUnsubscribe) { myOrdersUnsubscribe(); myOrdersUnsubscribe = null; }
     if (keyStockUnsubscribe) { keyStockUnsubscribe(); keyStockUnsubscribe = null; }
+    if (ordersUnsubscribe) { ordersUnsubscribe(); ordersUnsubscribe = null; }
     myOrders = [];
     keyStock = [];
+    orders = [];
 }
 
 function startUserAndAdminKeyListeners(user) {
@@ -2872,14 +2882,22 @@ function startUserAndAdminKeyListeners(user) {
         }, (err) => console.warn('My orders listener skipped:', err.code || err.message));
     } catch (e) {}
 
-    // 2. Owner-only listener for private Key Stock collection
+    // 2. Owner-only listeners for private Key Stock & all incoming Orders
     if (isSuperAdmin(user)) {
         keyStockUnsubscribe = onSnapshot(collection(db, "keyStock"), (snap) => {
             const list = [];
             snap.forEach(d => list.push({ id: d.id, ...d.data() }));
             keyStock = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
             if (document.getElementById('adminKeyStockList')) renderAdminKeyStock();
+            if (document.getElementById('adminOrdersList')) renderAdminOrders();
         }, (err) => console.warn('Key stock listener warning:', err.code || err.message));
+
+        ordersUnsubscribe = onSnapshot(collection(db, "orders"), (snap) => {
+            const list = [];
+            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+            orders = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            if (document.getElementById('adminOrdersList')) renderAdminOrders();
+        }, (err) => console.warn('Admin orders listener warning:', err.code || err.message));
     }
 }
 
@@ -3529,10 +3547,83 @@ function extractNumericAmount(priceStr) {
     return m ? m[0] : '';
 }
 
+function downloadUpiQrCard(qrImgEl, qrUrl, storeName, upiId, priceLabel) {
+    const safeName = ('AZ-Carrom-UPI-QR-' + String(priceLabel || 'Pay').replace(/[^a-zA-Z0-9]/g, '') + '.png');
+
+    // Attempt to render a branded, scannable white-bordered QR PNG card via Canvas
+    try {
+        if (qrImgEl && qrImgEl.complete && qrImgEl.naturalWidth > 0) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 420;
+            canvas.height = 510;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Header bar
+            ctx.fillStyle = '#0b1020';
+            ctx.fillRect(0, 0, canvas.width, 74);
+            ctx.fillStyle = '#00f3ff';
+            ctx.font = 'bold 22px Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(storeName || 'AZ Carrom Store', 210, 34);
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '600 13px Arial, sans-serif';
+            ctx.fillText('Scan & Pay via PhonePe / GPay / Paytm / BHIM', 210, 56);
+
+            // QR Image
+            ctx.drawImage(qrImgEl, 70, 96, 280, 280);
+
+            // Footer details
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 24px Arial, sans-serif';
+            ctx.fillText('Amount: ' + (priceLabel || 'As per plan'), 210, 416);
+
+            ctx.fillStyle = '#334155';
+            ctx.font = '600 15px Arial, sans-serif';
+            ctx.fillText('UPI ID: ' + (upiId || ''), 210, 448);
+
+            ctx.fillStyle = '#dc2626';
+            ctx.font = '600 12px Arial, sans-serif';
+            ctx.fillText('Valid for 5 minutes • Save 12-digit UTR after payment', 210, 480);
+
+            const dataUrl = canvas.toDataURL('image/png');
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = safeName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            return true;
+        }
+    } catch (e) {
+        // Canvas tainted by custom non-CORS QR image; fall back to blob/new tab
+    }
+
+    fetch(qrUrl)
+        .then(r => r.blob())
+        .then(blob => {
+            const objUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = objUrl;
+            a.download = safeName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+        })
+        .catch(() => {
+            window.open(qrUrl, '_blank', 'noopener,noreferrer');
+        });
+    return true;
+}
+
 function openProductModal(prod) {
     const modal = document.getElementById('productModal');
     if (!modal) return;
 
+    stopUpiQrTimer();
     document.getElementById('modalImg').src = prod.img || 'images/Logo.png';
     const modalTitleEl = document.getElementById('modalTitle');
     if (modalTitleEl) {
@@ -3566,7 +3657,7 @@ function openProductModal(prod) {
     };
 
     if (tiersList.length === 0) {
-        tiersContainer.innerHTML = '<p style="grid-column: 1 / -1; color: var(--accent-red); font-size: 0.84rem; padding: 10px 0;">No plans</p>';
+        tiersContainer.innerHTML = '<p style="grid-column: 1 / -1; color: var(--accent-red); font-size: 0.84rem; padding: 10px 0;">No plans available</p>';
         syncSelectedSummary(null);
     } else {
         tiersList.forEach((tier, index) => {
@@ -3596,16 +3687,26 @@ function openProductModal(prod) {
     const btnManualUpi = document.getElementById('btnBuyManualUpi');
     const btnOpenBuySheet = document.getElementById('btnOpenBuySheet');
     const btnCloseBuySheet = document.getElementById('btnCloseBuySheet');
+    const btnBackToMethods = document.getElementById('btnBackToMethods');
+    const btnDoneBuySheet = document.getElementById('btnDoneBuySheet');
+
+    const closeBuySheetClean = () => {
+        stopUpiQrTimer();
+        if (buySheet) buySheet.classList.add('hidden');
+    };
 
     const showSheetStep = (step) => {
+        if (step !== 'upi') stopUpiQrTimer();
         if (methodsPanel) methodsPanel.classList.toggle('hidden', step !== 'methods');
         if (upiPanel) upiPanel.classList.toggle('hidden', step !== 'upi');
         if (successPanel) successPanel.classList.toggle('hidden', step !== 'success');
+        const sheetCard = buySheet ? buySheet.querySelector('.fsp-buy-sheet-card') : null;
+        if (sheetCard) sheetCard.scrollTop = 0;
     };
 
     if (btnOpenBuySheet && buySheet) {
         btnOpenBuySheet.onclick = () => {
-            if (!selectedTier) return showCustomAlert('Select a plan');
+            if (!selectedTier) return showCustomAlert('Please select a plan first.');
             const stTitle = document.getElementById('buySheetTitle');
             const stPlan = document.getElementById('buySheetPlan');
             const stPrice = document.getElementById('buySheetPrice');
@@ -3627,35 +3728,33 @@ function openProductModal(prod) {
     }
 
     if (btnCloseBuySheet && buySheet) {
-        btnCloseBuySheet.onclick = () => buySheet.classList.add('hidden');
+        btnCloseBuySheet.onclick = closeBuySheetClean;
         buySheet.onclick = (e) => {
-            if (e.target === buySheet) buySheet.classList.add('hidden');
+            if (e.target === buySheet) closeBuySheetClean();
         };
     }
-
-    document.getElementById('btnBackToMethods')?.addEventListener('click', () => showSheetStep('methods'));
-    document.getElementById('btnDoneBuySheet')?.addEventListener('click', () => buySheet && buySheet.classList.add('hidden'));
+    if (btnBackToMethods) btnBackToMethods.onclick = () => showSheetStep('methods');
+    if (btnDoneBuySheet) btnDoneBuySheet.onclick = closeBuySheetClean;
 
     // Auto Payment API Handler
     if (btnAutoApi) {
         btnAutoApi.onclick = async () => {
             if (!selectedTier) return;
             const rawApiUrl = String(storeSettings.autoPayApiUrl || '').trim();
-            if (!rawApiUrl) return showCustomAlert('Auto Payment API not configured.');
+            if (!rawApiUrl) return showCustomAlert('Auto Payment API is not configured yet.');
 
             const orderId = 'AZ' + Date.now().toString().slice(-8);
             const numAmt = extractNumericAmount(selectedTier.price) || '0';
             const buyerEmail = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || '';
             const buyerName = (currentUserProfile && currentUserProfile.name) || 'Customer';
 
-            // Support template redirect URLs directly (e.g. https://pay.site/?amount={amount}&order_id={order_id})
             if (rawApiUrl.includes('{amount}') || rawApiUrl.includes('{order_id}')) {
                 const resolvedUrl = rawApiUrl
-                    .replace(/{amount}/g, encodeURIComponent(numAmt))
-                    .replace(/{order_id}/g, encodeURIComponent(orderId))
-                    .replace(/{product}/g, encodeURIComponent(prod.name || 'Item'))
-                    .replace(/{plan}/g, encodeURIComponent(selectedTier.duration || 'Plan'))
-                    .replace(/{email}/g, encodeURIComponent(buyerEmail));
+                    .replace(/\{amount\}/g, encodeURIComponent(numAmt))
+                    .replace(/\{order_id\}/g, encodeURIComponent(orderId))
+                    .replace(/\{product\}/g, encodeURIComponent(prod.name || 'Item'))
+                    .replace(/\{plan\}/g, encodeURIComponent(selectedTier.duration || 'Plan'))
+                    .replace(/\{email\}/g, encodeURIComponent(buyerEmail));
                 window.open(resolvedUrl, '_blank');
                 return;
             }
@@ -3690,6 +3789,7 @@ function openProductModal(prod) {
                         orderId,
                         method: 'auto_api',
                         status: 'pending',
+                        productId: prod.id || '',
                         productName: prod.name || 'Item',
                         plan: selectedTier.duration || '',
                         price: selectedTier.price || '',
@@ -3701,11 +3801,11 @@ function openProductModal(prod) {
                     }).catch(() => {});
                     window.open(payUrl, '_blank');
                 } else {
-                    showCustomAlert('API responded without a payment link. Check API URL & CORS settings in Admin Panel.');
+                    showCustomAlert('Gateway did not return a payment link. Check API URL & CORS settings in Admin Panel.');
                 }
             } catch (err) {
                 console.error('Auto Payment API error:', err);
-                showCustomAlert('Could not connect to Auto Payment API (CORS or invalid endpoint). Try Manual UPI instead.');
+                showCustomAlert('Could not connect to Auto Payment API. Please use Manual UPI instead.');
             } finally {
                 btnAutoApi.disabled = false;
                 btnAutoApi.textContent = '⚡ Pay Instantly (Auto)';
@@ -3713,7 +3813,7 @@ function openProductModal(prod) {
         };
     }
 
-    // Manual UPI Panel Handler
+    // Manual UPI Panel Handler (5-Min Live Timer, Expiry Lock, Download QR & Verification)
     if (btnManualUpi) {
         btnManualUpi.onclick = () => {
             if (!selectedTier) return;
@@ -3723,29 +3823,107 @@ function openProductModal(prod) {
             const numAmt = extractNumericAmount(selectedTier.price);
             const note = (prod.name || 'Order') + ' ' + (selectedTier.duration || '');
 
-            const upiParams = new URLSearchParams({
-                pa: upiId,
-                pn: upiName,
-                cu: 'INR',
-                tn: note.slice(0, 40)
-            });
-            if (numAmt) upiParams.set('am', numAmt);
-            const upiLink = 'upi://pay?' + upiParams.toString();
-
             const qrImg = document.getElementById('upiQrImg');
+            const expiredMask = document.getElementById('upiQrExpiredMask');
+            const timerPill = document.getElementById('upiTimerPill');
+            const warnBanner = document.getElementById('upiWarningBanner');
             const idDisplay = document.getElementById('upiIdDisplay');
             const openUpiBtn = document.getElementById('btnOpenUpiApp');
+            const dlQrBtn = document.getElementById('btnDownloadUpiQr');
+            const refreshQrBtn = document.getElementById('btnRefreshUpiQr');
             const utrInput = document.getElementById('upiUtrInput');
             const contactInput = document.getElementById('upiBuyerContact');
+            const submitBtn = document.getElementById('btnSubmitUpiOrder');
 
-            if (qrImg) {
-                qrImg.src = customQr || ('https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=8&data=' + encodeURIComponent(upiLink));
-            }
+            let activeQrUrl = '';
+
+            const startFreshUpiQrSession = () => {
+                stopUpiQrTimer();
+                upiQrExpired = false;
+                const sessionRef = 'AZ' + Date.now().toString().slice(-8);
+
+                const upiParams = new URLSearchParams({
+                    pa: upiId,
+                    pn: upiName,
+                    cu: 'INR',
+                    tr: sessionRef,
+                    tn: note.slice(0, 40)
+                });
+                if (numAmt) upiParams.set('am', numAmt);
+                const upiLink = 'upi://pay?' + upiParams.toString();
+
+                activeQrUrl = customQr || ('https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=' + encodeURIComponent(upiLink));
+
+                if (qrImg) {
+                    if (!customQr) qrImg.crossOrigin = 'anonymous';
+                    else qrImg.removeAttribute('crossorigin');
+                    qrImg.src = activeQrUrl;
+                    qrImg.classList.remove('expired');
+                }
+                if (expiredMask) expiredMask.classList.add('hidden');
+                if (openUpiBtn) {
+                    openUpiBtn.href = upiLink;
+                    openUpiBtn.classList.remove('disabled-link');
+                }
+                if (dlQrBtn) dlQrBtn.disabled = false;
+                if (submitBtn) submitBtn.disabled = false;
+
+                if (warnBanner) {
+                    warnBanner.className = 'upi-warning-banner';
+                    warnBanner.textContent = '⚠️ Complete payment before the 5-minute timer expires. Do not pay to an expired QR code.';
+                }
+
+                const expiresAt = Date.now() + (5 * 60 * 1000);
+                const tickTimer = () => {
+                    const leftSec = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+                    const mins = String(Math.floor(leftSec / 60)).padStart(2, '0');
+                    const secs = String(leftSec % 60).padStart(2, '0');
+
+                    if (timerPill) {
+                        timerPill.textContent = leftSec > 0 ? ('⏱️ ' + mins + ':' + secs) : '⛔ Expired';
+                        timerPill.classList.toggle('warning', leftSec > 0 && leftSec <= 60);
+                        timerPill.classList.toggle('expired', leftSec === 0);
+                    }
+
+                    if (leftSec > 0 && leftSec <= 60 && warnBanner) {
+                        warnBanner.className = 'upi-warning-banner urgent';
+                        warnBanner.textContent = '⏳ Hurry! This QR code expires in ' + leftSec + 's. Complete payment now or refresh.';
+                    }
+
+                    if (leftSec === 0) {
+                        stopUpiQrTimer();
+                        upiQrExpired = true;
+                        if (qrImg) qrImg.classList.add('expired');
+                        if (expiredMask) expiredMask.classList.remove('hidden');
+                        if (dlQrBtn) dlQrBtn.disabled = true;
+                        if (openUpiBtn) openUpiBtn.classList.add('disabled-link');
+                        if (warnBanner) {
+                            warnBanner.className = 'upi-warning-banner expired';
+                            warnBanner.textContent = '❌ QR code expired! Do NOT pay to this expired QR. Tap "Generate New QR" above.';
+                        }
+                    }
+                };
+
+                tickTimer();
+                upiQrTimerInterval = setInterval(tickTimer, 1000);
+            };
+
             if (idDisplay) idDisplay.textContent = upiId;
-            if (openUpiBtn) openUpiBtn.href = upiLink;
             if (utrInput) utrInput.value = '';
             if (contactInput) {
                 contactInput.value = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || '';
+            }
+
+            if (refreshQrBtn) refreshQrBtn.onclick = startFreshUpiQrSession;
+
+            if (dlQrBtn) {
+                dlQrBtn.onclick = () => {
+                    if (upiQrExpired) return showCustomAlert('This QR code has expired. Tap "Generate New QR" first.');
+                    downloadUpiQrCard(qrImg, activeQrUrl, upiName, upiId, selectedTier.price || '');
+                    const prev = dlQrBtn.textContent;
+                    dlQrBtn.textContent = '✅ Saved QR';
+                    setTimeout(() => { dlQrBtn.textContent = prev; }, 1600);
+                };
             }
 
             const copyBtn = document.getElementById('btnCopyUpiId');
@@ -3757,13 +3935,16 @@ function openProductModal(prod) {
                 };
             }
 
-            const submitBtn = document.getElementById('btnSubmitUpiOrder');
             if (submitBtn) {
                 submitBtn.onclick = async () => {
-                    const utr = (utrInput ? utrInput.value : '').trim();
+                    if (upiQrExpired) {
+                        showCustomAlert('This payment session expired. Tap "Generate New QR" to start a fresh payment.');
+                        return;
+                    }
+                    const utr = (utrInput ? utrInput.value : '').trim().replace(/\s+/g, '');
                     const contact = (contactInput ? contactInput.value : '').trim();
-                    if (utr.length < 6) {
-                        showCustomAlert('সঠিক 12-digit UTR / Transaction ID দিন।');
+                    if (utr.length < 8) {
+                        showCustomAlert('Please enter a valid 12-digit UPI UTR / Transaction Reference ID.');
                         return;
                     }
                     const orderId = 'AZ' + Date.now().toString().slice(-8);
@@ -3814,7 +3995,7 @@ function openProductModal(prod) {
 
                     const summaryEl = document.getElementById('upiOrderSummaryText');
                     if (summaryEl) {
-                        summaryEl.textContent = 'Order #' + orderId + ' • UTR: ' + utr + ' — Waiting for approval...';
+                        summaryEl.textContent = 'Order #' + orderId + ' • UTR: ' + utr + ' — Waiting for verification...';
                     }
 
                     const waProofBtn = document.getElementById('btnSendUtrWhatsApp');
@@ -3826,7 +4007,6 @@ function openProductModal(prod) {
                         };
                     }
 
-                    // Watch this order in real-time if logged in -> instant key popup when Admin approves!
                     if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
                     if (createdDocRef && auth.currentUser) {
                         activeOrderWatchUnsub = onSnapshot(createdDocRef, (snap) => {
@@ -3852,7 +4032,7 @@ function openProductModal(prod) {
                                     };
                                 }
                                 if (doneDelBtn) {
-                                    doneDelBtn.onclick = () => buySheet && buySheet.classList.add('hidden');
+                                    doneDelBtn.onclick = closeBuySheetClean;
                                 }
                                 if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
                             } else if (d.status === 'rejected') {
@@ -3862,17 +4042,18 @@ function openProductModal(prod) {
                     }
 
                     submitBtn.disabled = false;
-                    submitBtn.textContent = '✅ Submit Payment';
+                    submitBtn.textContent = '✅ Submit Payment & Verify';
                     showSheetStep('success');
                 };
             }
 
             showSheetStep('upi');
+            startFreshUpiQrSession();
         };
     }
 
     document.getElementById('btnBuyWhatsApp').onclick = () => {
-        if (!selectedTier) return showCustomAlert('Select a plan');
+        if (!selectedTier) return showCustomAlert('Please select a plan first.');
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
@@ -3884,7 +4065,7 @@ function openProductModal(prod) {
     };
 
     document.getElementById('btnBuyTelegram').onclick = () => {
-        if (!selectedTier) return showCustomAlert('Select a plan');
+        if (!selectedTier) return showCustomAlert('Please select a plan first.');
         const productName = (prod.name || '').trim();
         const tierDuration = (selectedTier.duration || '').trim();
         const tierPrice = (selectedTier.price || '').trim();
@@ -3936,14 +4117,17 @@ function renderGiveawaysUser() {
 
     giveaways.forEach(give => {
         const newBadgeMarkup = isItemNew(give.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
+        const safeCol = getSafeNameColor(give.titleColor);
+        const safeImg = escapeHtml(give.img || '');
+        const safeLink = escapeHtml(give.link || '#');
         const div = document.createElement('div');
         div.className = 'tg-post glass-panel';
         div.innerHTML = `
-            ${give.img ? `<img src="${give.img}" class="tg-img" alt="Giveaway">` : ''}
+            ${safeImg ? `<img src="${safeImg}" class="tg-img" alt="Giveaway" onerror="this.style.display='none'">` : ''}
             <div class="tg-content">
-                <h3 class="tg-title${getSafeNameColor(give.titleColor) ? ' has-custom-color' : ''}"${getSafeNameColor(give.titleColor) ? ` style="--prod-name-color:${getSafeNameColor(give.titleColor)};"` : ''}>${escapeHtml(give.title)}${newBadgeMarkup}</h3>
+                <h3 class="tg-title${safeCol ? ' has-custom-color' : ''}"${safeCol ? ` style="--prod-name-color:${safeCol};"` : ''}>${escapeHtml(give.title)}${newBadgeMarkup}</h3>
                 <div class="tg-desc">${escapeHtml(give.desc)}</div>
-                <a href="${give.link}" target="_blank" rel="noopener noreferrer" class="cyber-btn tg-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Claim Drop</a>
+                <a href="${safeLink}" target="_blank" rel="noopener noreferrer" class="cyber-btn tg-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Claim Drop</a>
             </div>
         `;
         list.appendChild(div);
@@ -4241,7 +4425,7 @@ function setupKeyStockForm() {
 
         const lines = rawKeys.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
         if (!prodId || !planVal || lines.length === 0) {
-            showCustomAlert('প্রোডাক্ট, প্ল্যান এবং অন্তত ১টি Key দিন।');
+            showCustomAlert('Please select a product, plan, and enter at least 1 activation key.');
             return;
         }
 
@@ -4270,7 +4454,7 @@ function setupKeyStockForm() {
             }
         } catch (err) {
             console.error('Error adding key stock:', err);
-            showCustomAlert('Key সেভ করা যায়নি! Firebase Rules-এ keyStock যোগ করা আছে কি না চেক করুন।');
+            showCustomAlert('Could not save keys! Please verify that keyStock rules are published in Firebase Firestore Rules.');
         } finally {
             if (btn) { btn.disabled = false; btn.textContent = '+ Add Keys to Stock'; }
         }
@@ -4355,7 +4539,7 @@ function promptManualKeyOnEmptyStock(ord) {
         box.innerHTML =
             '<div class="az-dialog-icon">🔑</div>' +
             '<h3 class="distinct-title az-dialog-title">Stock Empty</h3>' +
-            '<p class="az-dialog-msg">"' + escapeHtml(ord.productName || '') + ' (' + escapeHtml(ord.plan || '') + ')"-এর কোনো Key স্টকে নেই। নিচে ১টি Key লিখুন অথবা খালি রেখে Approve করুন:</p>' +
+            '<p class="az-dialog-msg">No unused key in stock for "' + escapeHtml(ord.productName || '') + ' (' + escapeHtml(ord.plan || '') + ')". Enter a key below or leave blank to approve:</p>' +
             '<input type="text" id="azManualApproveKeyInput" class="cyber-input adm-input" placeholder="Paste activation key..." style="margin-bottom:14px;">' +
             '<div class="az-dialog-actions two-col">' +
                 '<button type="button" id="azManKeyCancel" class="cyber-btn az-dialog-cancel-btn">Cancel</button>' +
@@ -4456,7 +4640,7 @@ async function updateAdminOrderStatus(orderDocId, newStatus) {
                 showCustomAlert({
                     icon: '🔑',
                     title: 'Key Delivered!',
-                    message: 'Key "' + keyToSend + '" ইউজারের স্ক্রিন, My Keys ও জিমেইলে পাঠানো হয়েছে।'
+                    message: 'Key "' + keyToSend + '" has been delivered to the buyer screen, My Keys vault, and email.'
                 });
             }
         } else {
@@ -4848,7 +5032,7 @@ function setupBackupAndRestore() {
                     }
                 } finally {
                     btnImport.disabled = false;
-                    btnImport.textContent = "📤 Restore Database from Backup";
+                    btnImport.textContent = "📤 Restore JSON";
                 }
             };
             reader.readAsText(file);
