@@ -16,7 +16,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=13.1">
+    <link rel="stylesheet" href="style.css?v=13.2">
     <!-- ========================================================= -->
     <meta name="monetag" content="1a844c1387be903f79cdeb4e042dfa4c">
     <!-- AZ_SEO_V11_4_START -->
@@ -81,7 +81,14 @@
     <main class="main-content home-minimal-main">
         <div class="home-top-bar">
             <h2 class="home-heading">Store</h2>
-            <span class="home-live-pill"><span class="live-dot"></span>Instant</span>
+            <div class="home-top-right-pills">
+                <button type="button" id="btnOpenStoreHistory" class="home-history-pill" aria-label="Purchase History">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                    <span>Orders</span>
+                    <span id="storeHistoryCount" class="hist-count-dot hidden">0</span>
+                </button>
+                <span class="home-live-pill"><span class="live-dot"></span>Instant</span>
+            </div>
         </div>
 
         <div class="search-container home-search-wrap">
@@ -143,7 +150,7 @@
                     </svg>
                 </button>
                 <span class="fsp-topbar-label">Details</span>
-                <span class="fsp-status-pill"><span class="live-dot"></span>Available</span>
+                <span id="fspStockStatusPill" class="fsp-status-pill"><span class="live-dot"></span>Available</span>
             </div>
 
             <div class="fsp-body">
@@ -220,7 +227,13 @@
                     <!-- Step 2: Manual UPI QR & UTR Verification Panel (v13.0 Pro) -->
                     <div id="buyUpiPanel" class="buy-upi-panel hidden">
                         <div class="upi-top-row">
-                            <button type="button" id="btnBackToMethods" class="upi-back-pill">← Back</button>
+                            <button type="button" id="btnBackToMethods" class="upi-back-pill" aria-label="Back">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="19" y1="12" x2="5" y2="12"></line>
+                                    <polyline points="12 19 5 12 12 5"></polyline>
+                                </svg>
+                                <span>Back</span>
+                            </button>
                             <span id="upiTimerPill" class="upi-timer-pill">⏱️ 05:00</span>
                         </div>
 
@@ -279,6 +292,7 @@
                             <div class="upi-success-title">Payment Submitted!</div>
                             <div id="upiOrderSummaryText" class="upi-success-sub">Waiting for verification. Your key will appear here automatically.</div>
                             <button type="button" id="btnSendUtrWhatsApp" class="cyber-btn fsp-pay-btn btn-whatsapp" style="margin-bottom:8px;">Send Proof on WhatsApp</button>
+                            <button type="button" id="btnOpenHistoryFromSuccess" class="cyber-btn ref-copy-sheet-btn" style="margin-bottom:8px;">🧾 View Purchase History</button>
                             <button type="button" id="btnDoneBuySheet" class="cyber-btn fsp-sheet-cancel">Done</button>
                         </div>
 
@@ -344,6 +358,6 @@
     </nav>
 
     <script>window.setTimeout(function () { var list = document.getElementById("productList"); if (list && list.querySelector(".skeleton-card")) { var error = document.createElement("div"); error.className = "glass-panel"; error.setAttribute("role", "alert"); error.textContent = "Store scripts did not start. Reload the page and check the browser console."; list.replaceChildren(error); } }, 15000);</script>
-    <script type="module" src="app.js?v=13.1"></script>
+    <script type="module" src="app.js?v=13.2"></script>
 </body>
 </html>

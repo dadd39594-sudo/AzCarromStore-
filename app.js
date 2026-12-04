@@ -82,6 +82,9 @@ let activeOrderWatchUnsub = null;
 let ordersUnsubscribe = null;
 let upiQrTimerInterval = null;
 let upiQrExpired = false;
+let publicStockMap = { counts: {}, countsByName: {}, byProduct: {}, byProductName: {} };
+let __azLastSyncedStockJson = "";
+let __azHistoryFilter = "all";
 
 // Current Logged-In User Profile State
 let currentUserProfile = null;
@@ -122,6 +125,8 @@ function hydrateCachedState() {
     const cachedUsers = loadCache('az_cache_users');
     const cachedSocials = loadCache('az_cache_socials');
     const cachedSettings = loadCache('az_cache_settings');
+    const cachedStock = loadCache('az_cache_stock');
+    if (cachedStock && typeof cachedStock === 'object') publicStockMap = { counts: {}, countsByName: {}, byProduct: {}, byProductName: {}, ...cachedStock };
     const cachedProfile = loadCache('az_cache_user_profile');
     if (Array.isArray(cachedProducts)) { products = cachedProducts; isProductsLoaded = true; }
     if (Array.isArray(cachedGiveaways)) { giveaways = cachedGiveaways; isGiveawaysLoaded = true; }
@@ -1155,6 +1160,10 @@ window.addEventListener('popstate', () => {
     if (admModal && !admModal.classList.contains('hidden')) {
         closeAdminPanelModal(true);
     }
+    const histModal = document.getElementById('azPurchaseHistoryModal');
+    if (histModal && !histModal.classList.contains('hidden')) {
+        closePurchaseHistoryModal(true);
+    }
 });
 
 // =========================================================================
@@ -1448,6 +1457,21 @@ function loadDataFromFirestore() {
         }
     }, (error) => console.error("Error fetching settings snapshot:", error));
 
+    // 1B. Listen to Public Stock Counts (Zero Key Exposure, Instant Live Stock)
+    onSnapshot(doc(db, "settings", "stockCounts"), (docSnap) => {
+        if (docSnap.exists()) {
+            const d = docSnap.data() || {};
+            publicStockMap = {
+                counts: d.counts || {},
+                countsByName: d.countsByName || {},
+                byProduct: d.byProduct || {},
+                byProductName: d.byProductName || {}
+            };
+            saveCache('az_cache_stock', publicStockMap);
+            if (document.getElementById('productList')) renderProductsHome();
+        }
+    }, (error) => console.warn("Stock counts listener skipped:", error.code || error.message));
+
     // 2. Listen to Products
     if (!isProductsLoaded) renderSkeletons(document.getElementById('productList'));
     productLoadTimeoutId = window.setTimeout(() => {
@@ -1592,6 +1616,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initNotificationPrompt();
     setupHeaderProfileButton();
     checkUrlCopyKeyParam();
+    setupPurchaseHistoryButtons();
     setupAppPreferencesToggles();
 
     const searchInput = document.getElementById('productSearch');
@@ -2958,6 +2983,327 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
     };
 }
 
+/* AZ_STOCK_HISTORY_V13_2_START */
+function makeStockKey(idOrName, planStr) {
+    return String(idOrName || '').trim().toLowerCase() + '__' + String(planStr || '').trim().toLowerCase();
+}
+
+function getPlanStockCount(prod, planStr) {
+    if (!prod || !planStr) return 0;
+    const byIdKey = makeStockKey(prod.id, planStr);
+    if (publicStockMap.counts && typeof publicStockMap.counts[byIdKey] === 'number') {
+        return publicStockMap.counts[byIdKey];
+    }
+    const byNameKey = makeStockKey(prod.name, planStr);
+    if (publicStockMap.countsByName && typeof publicStockMap.countsByName[byNameKey] === 'number') {
+        return publicStockMap.countsByName[byNameKey];
+    }
+    return 0;
+}
+
+function getProductTotalStock(prod) {
+    if (!prod) return 0;
+    if (publicStockMap.byProduct && typeof publicStockMap.byProduct[prod.id] === 'number') {
+        return publicStockMap.byProduct[prod.id];
+    }
+    const nameKey = String(prod.name || '').trim().toLowerCase();
+    if (publicStockMap.byProductName && typeof publicStockMap.byProductName[nameKey] === 'number') {
+        return publicStockMap.byProductName[nameKey];
+    }
+    return 0;
+}
+
+async function syncPublicStockCountsToFirestore(stockList) {
+    if (!isSuperAdmin()) return;
+    const counts = {};
+    const countsByName = {};
+    const byProduct = {};
+    const byProductName = {};
+
+    (Array.isArray(stockList) ? stockList : []).forEach((k) => {
+        if (k.used) return;
+        const pid = String(k.productId || '').trim();
+        const pname = String(k.productName || '').trim().toLowerCase();
+        const plan = String(k.plan || '').trim().toLowerCase();
+
+        if (pid && plan) {
+            const k1 = pid.toLowerCase() + '__' + plan;
+            counts[k1] = (counts[k1] || 0) + 1;
+        }
+        if (pname && plan) {
+            const k2 = pname + '__' + plan;
+            countsByName[k2] = (countsByName[k2] || 0) + 1;
+        }
+        if (pid) byProduct[pid] = (byProduct[pid] || 0) + 1;
+        if (pname) byProductName[pname] = (byProductName[pname] || 0) + 1;
+    });
+
+    const payload = { counts, countsByName, byProduct, byProductName };
+    const serialized = JSON.stringify(payload);
+    if (serialized === __azLastSyncedStockJson) return;
+    __azLastSyncedStockJson = serialized;
+
+    publicStockMap = payload;
+    saveCache('az_cache_stock', publicStockMap);
+    if (document.getElementById('productList')) renderProductsHome();
+
+    try {
+        await setDoc(doc(db, "settings", "stockCounts"), {
+            ...payload,
+            updatedAt: Date.now()
+        });
+    } catch (err) {
+        console.warn('Public stock count sync warning:', err.code || err.message);
+    }
+}
+
+function getLocalSavedOrders() {
+    const arr = loadCache('az_local_orders');
+    return Array.isArray(arr) ? arr : [];
+}
+
+function saveLocalOrderRecord(orderObj) {
+    try {
+        const list = getLocalSavedOrders();
+        const filtered = list.filter(o => o.orderId !== orderObj.orderId);
+        filtered.unshift(orderObj);
+        saveCache('az_local_orders', filtered.slice(0, 40));
+        updatePurchaseHistoryBadges();
+    } catch (e) {}
+}
+
+function getCombinedUserPurchaseHistory() {
+    const map = new Map();
+    getLocalSavedOrders().forEach((o) => {
+        if (o && o.orderId) map.set(o.orderId, o);
+    });
+    // Live Firestore orders override local snapshot with real-time status & delivered key
+    myOrders.forEach((o) => {
+        const key = o.orderId || o.id;
+        if (key) map.set(key, o);
+    });
+    return Array.from(map.values()).sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+}
+
+function formatOrderDateTime(ts) {
+    if (!ts) return 'Just now';
+    try {
+        return new Date(Number(ts)).toLocaleString('en-IN', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: true
+        });
+    } catch (e) {
+        return 'Recent';
+    }
+}
+
+function updatePurchaseHistoryBadges() {
+    const total = getCombinedUserPurchaseHistory().length;
+    const storeDot = document.getElementById('storeHistoryCount');
+    if (storeDot) {
+        if (total > 0) {
+            storeDot.textContent = total > 99 ? '99+' : String(total);
+            storeDot.classList.remove('hidden');
+        } else {
+            storeDot.classList.add('hidden');
+        }
+    }
+    const settingsSub = document.getElementById('settingsHistorySub');
+    if (settingsSub) {
+        settingsSub.textContent = total > 0
+            ? (total + (total === 1 ? ' order recorded' : ' orders recorded'))
+            : 'Orders, UTR & delivered keys';
+    }
+}
+
+function ensurePurchaseHistoryModal() {
+    let modal = document.getElementById('azPurchaseHistoryModal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'azPurchaseHistoryModal';
+    modal.className = 'modal fullscreen-product-view hidden';
+    modal.innerHTML =
+        '<div class="fsp-shell">' +
+            '<div class="fsp-topbar">' +
+                '<button type="button" id="closePurchaseHistoryBtn" class="fsp-back-btn" aria-label="Back">' +
+                    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' +
+                        '<line x1="19" y1="12" x2="5" y2="12"></line>' +
+                        '<polyline points="12 19 5 12 12 5"></polyline>' +
+                    '</svg>' +
+                '</button>' +
+                '<span class="fsp-topbar-label">🧾 Purchase History</span>' +
+                '<span id="phTotalPill" class="fsp-status-pill"><span class="live-dot"></span>0 Orders</span>' +
+            '</div>' +
+            '<div class="fsp-body ph-fsp-body">' +
+                '<div id="phStatsStrip" class="ph-stats-strip"></div>' +
+                '<div id="phFilterTabs" class="filter-chips-bar ph-filter-bar">' +
+                    '<button type="button" class="filter-chip active" data-ph-filter="all">All</button>' +
+                    '<button type="button" class="filter-chip" data-ph-filter="approved">Completed</button>' +
+                    '<button type="button" class="filter-chip" data-ph-filter="pending">Pending</button>' +
+                    '<button type="button" class="filter-chip" data-ph-filter="rejected">Rejected</button>' +
+                '</div>' +
+                '<div id="phOrdersList" class="ph-orders-list"></div>' +
+            '</div>' +
+        '</div>';
+    document.body.appendChild(modal);
+
+    document.getElementById('closePurchaseHistoryBtn')?.addEventListener('click', () => closePurchaseHistoryModal(false));
+    const filterWrap = document.getElementById('phFilterTabs');
+    if (filterWrap) {
+        filterWrap.querySelectorAll('.filter-chip').forEach((chip) => {
+            chip.addEventListener('click', () => {
+                filterWrap.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+                chip.classList.add('active');
+                __azHistoryFilter = chip.dataset.phFilter || 'all';
+                renderPurchaseHistoryModal();
+            });
+        });
+    }
+    return modal;
+}
+
+function renderPurchaseHistoryModal() {
+    const listEl = document.getElementById('phOrdersList');
+    const statsEl = document.getElementById('phStatsStrip');
+    const pillEl = document.getElementById('phTotalPill');
+    if (!listEl) return;
+
+    const allList = getCombinedUserPurchaseHistory();
+    const completedCount = allList.filter(o => o.status === 'approved').length;
+    const pendingCount = allList.filter(o => !o.status || o.status === 'pending').length;
+
+    if (pillEl) {
+        pillEl.innerHTML = '<span class="live-dot"></span>' + allList.length + (allList.length === 1 ? ' Order' : ' Orders');
+    }
+
+    if (statsEl) {
+        statsEl.innerHTML =
+            '<div class="ph-stat-box"><span class="ph-stat-num cyan">' + allList.length + '</span><span class="ph-stat-lbl">Total</span></div>' +
+            '<div class="ph-stat-box"><span class="ph-stat-num green">' + completedCount + '</span><span class="ph-stat-lbl">Completed</span></div>' +
+            '<div class="ph-stat-box"><span class="ph-stat-num amber">' + pendingCount + '</span><span class="ph-stat-lbl">Pending</span></div>';
+    }
+
+    const filtered = allList.filter(o => {
+        const st = (o.status || 'pending').toLowerCase();
+        if (__azHistoryFilter === 'all') return true;
+        return st === __azHistoryFilter;
+    });
+
+    if (filtered.length === 0) {
+        const signInHint = !auth.currentUser
+            ? '<button type="button" id="phSignInSyncBtn" class="cyber-btn adm-save-btn" style="margin-top:12px; max-width:220px;">Sign In to Sync Orders</button>'
+            : '';
+        listEl.innerHTML =
+            '<div class="ph-empty-card">' +
+                '<div style="font-size:2rem; margin-bottom:6px;">🧾</div>' +
+                '<div class="ph-empty-title">No Purchases Found</div>' +
+                '<div class="ph-empty-sub">' + (__azHistoryFilter === 'all' ? 'Your purchased items, UTR numbers & activation keys will appear here.' : 'No orders match this filter.') + '</div>' +
+                signInHint +
+            '</div>';
+        document.getElementById('phSignInSyncBtn')?.addEventListener('click', () => openUniversalLoginModal());
+        return;
+    }
+
+    listEl.innerHTML = '';
+    filtered.forEach((ord) => {
+        const st = (ord.status || 'pending').toLowerCase();
+        const stLabel = st === 'approved' ? 'Completed ✓' : st === 'rejected' ? 'Rejected ✕' : 'Pending ⏳';
+        const methodLabel = ord.method === 'auto_api' ? 'Auto Payment' : 'Manual UPI';
+        const ordId = ord.orderId || (ord.id ? ord.id.slice(0, 8) : 'AZ');
+
+        const keySection = (st === 'approved' && ord.deliveredKey)
+            ? '<div class="ph-key-box">' +
+                  '<div class="ph-key-label">🔑 Activation Key</div>' +
+                  '<div class="ph-key-row">' +
+                      '<code class="ph-key-code">' + escapeHtml(ord.deliveredKey) + '</code>' +
+                      '<button type="button" class="upi-copy-btn ph-copy-key-btn" data-key="' + escapeHtml(ord.deliveredKey) + '">Copy</button>' +
+                  '</div>' +
+              '</div>'
+            : '';
+
+        const supportSection = (st !== 'approved')
+            ? '<button type="button" class="cyber-btn ph-support-btn" data-ord-id="' + escapeHtml(ordId) + '" data-prod="' + escapeHtml(ord.productName || 'Order') + '" data-utr="' + escapeHtml(ord.utr || '') + '">💬 Contact Support</button>'
+            : '';
+
+        const card = document.createElement('div');
+        card.className = 'ph-order-card status-' + st;
+        card.innerHTML =
+            '<div class="ph-card-top">' +
+                '<div class="ph-prod-wrap">' +
+                    '<div class="ph-prod-name">' + escapeHtml(ord.productName || 'Digital Order') + '</div>' +
+                    '<div class="ph-prod-plan">' + escapeHtml(ord.plan || 'Standard') + ' • ' + escapeHtml(formatOrderDateTime(ord.createdAt)) + '</div>' +
+                '</div>' +
+                '<span class="ph-status-badge ' + st + '">' + stLabel + '</span>' +
+            '</div>' +
+            '<div class="ph-meta-grid">' +
+                '<div class="ph-meta-item"><span>Order ID</span><strong>#' + escapeHtml(ordId) + '</strong></div>' +
+                '<div class="ph-meta-item"><span>Amount</span><strong class="cyan">' + escapeHtml(ord.price || (ord.amount ? ('₹' + ord.amount) : '---')) + '</strong></div>' +
+                '<div class="ph-meta-item"><span>Method</span><strong>' + escapeHtml(methodLabel) + '</strong></div>' +
+                '<div class="ph-meta-item"><span>UTR / Ref</span><strong>' + escapeHtml(ord.utr || 'N/A') + '</strong></div>' +
+            '</div>' +
+            keySection +
+            supportSection;
+
+        listEl.appendChild(card);
+    });
+
+    listEl.querySelectorAll('.ph-copy-key-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const k = btn.dataset.key || '';
+            navigator.clipboard.writeText(k).catch(() => {});
+            btn.textContent = 'Copied ✓';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+        });
+    });
+
+    listEl.querySelectorAll('.ph-support-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const msg = 'Hello AZ Carrom Store! Need help with Order #' + (btn.dataset.ordId || '') + ' (' + (btn.dataset.prod || '') + ')' + (btn.dataset.utr ? (' | UTR: ' + btn.dataset.utr) : '') + '.';
+            const cleanPhone = (storeSettings.whatsapp || '').toString().trim().replace(/[^0-9]/g, '');
+            window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank');
+        });
+    });
+}
+
+function openPurchaseHistoryModal(skipPush = false) {
+    const modal = ensurePurchaseHistoryModal();
+    renderPurchaseHistoryModal();
+    document.body.classList.add('modal-open-lock');
+    modal.classList.remove('hidden');
+    const bodyScroll = modal.querySelector('.fsp-body');
+    if (bodyScroll) bodyScroll.scrollTop = 0;
+
+    if (!skipPush && window.location.hash !== '#history_open') {
+        history.pushState({ historyOpen: true }, null, '#history_open');
+    }
+}
+
+function closePurchaseHistoryModal(isFromPopState = false) {
+    const modal = document.getElementById('azPurchaseHistoryModal');
+    if (!modal || modal.classList.contains('hidden')) return;
+    modal.classList.add('hidden');
+    document.body.classList.remove('modal-open-lock');
+
+    if (!isFromPopState && window.location.hash === '#history_open') {
+        history.back();
+    }
+}
+
+function setupPurchaseHistoryButtons() {
+    updatePurchaseHistoryBadges();
+    document.getElementById('btnOpenStoreHistory')?.addEventListener('click', () => openPurchaseHistoryModal(false));
+    document.getElementById('btnOpenSettingsHistory')?.addEventListener('click', () => openPurchaseHistoryModal(false));
+    if (window.location.hash === '#history_open') {
+        openPurchaseHistoryModal(true);
+    }
+}
+/* AZ_STOCK_HISTORY_V13_2_END */
+
 /* AZ_KEY_DELIVERY_V12_9_START */
 function stopUpiQrTimer() {
     if (upiQrTimerInterval) {
@@ -2987,6 +3333,9 @@ function startUserAndAdminKeyListeners(user) {
             const list = [];
             snap.forEach(d => list.push({ id: d.id, ...d.data() }));
             myOrders = list.sort((a, b) => (Number(b.deliveredAt || b.createdAt) || 0) - (Number(a.deliveredAt || a.createdAt) || 0));
+            updatePurchaseHistoryBadges();
+            const phModal = document.getElementById('azPurchaseHistoryModal');
+            if (phModal && !phModal.classList.contains('hidden')) renderPurchaseHistoryModal();
         }, (err) => console.warn('My orders listener skipped:', err.code || err.message));
     } catch (e) {}
 
@@ -2996,6 +3345,7 @@ function startUserAndAdminKeyListeners(user) {
             const list = [];
             snap.forEach(d => list.push({ id: d.id, ...d.data() }));
             keyStock = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            syncPublicStockCountsToFirestore(keyStock);
             if (document.getElementById('adminKeyStockList')) renderAdminKeyStock();
             if (document.getElementById('adminOrdersList')) renderAdminOrders();
         }, (err) => console.warn('Key stock listener warning:', err.code || err.message));
@@ -3242,7 +3592,11 @@ function openPlayerProfilePopup(userObj, rank) {
     }
 
     const ownEditBtnHtml = isOwnProfile
-        ? buildMyKeysVaultHtml() + '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn" style="margin-top: 14px;">✏️ Edit Profile &amp; Frame</button>'
+        ? buildMyKeysVaultHtml() +
+          '<div class="pprof-own-actions">' +
+              '<button type="button" id="azPprofHistoryBtn" class="cyber-btn ph-open-prof-btn">🧾 Purchase History (' + getCombinedUserPurchaseHistory().length + ')</button>' +
+              '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn">✏️ Edit Profile &amp; Frame</button>' +
+          '</div>'
         : '';
 
     overlay.innerHTML =
@@ -3306,6 +3660,10 @@ function openPlayerProfilePopup(userObj, rank) {
 
     const closeProfile = () => overlay.classList.add('hidden');
     document.getElementById('azPprofCloseBtn')?.addEventListener('click', closeProfile);
+    document.getElementById('azPprofHistoryBtn')?.addEventListener('click', () => {
+        closeProfile();
+        openPurchaseHistoryModal(false);
+    });
     document.getElementById('azPprofEditSelfBtn')?.addEventListener('click', () => {
         closeProfile();
         openProfileEditorModal();
@@ -3619,13 +3977,20 @@ function renderProductsHome() {
             '<div class="hpc-thumb-wrap">' +
                 '<img src="' + escapeHtml(prod.img || 'images/Logo.png') + '" class="hpc-thumb" alt="' + escapeHtml(prod.name || 'Item') + '" onerror="this.src=\'https://placehold.co/120x120/0d1428/00f3ff?text=AZ\'">' +
             '</div>' +
-            '<div class="hpc-body">' +
-                '<h3 class="' + titleClass + '"' + titleStyleAttr + '>' + escapeHtml(prod.name || 'Item') + '</h3>' +
-                '<div class="hpc-footer">' +
-                    '<span class="hpc-price">' + escapeHtml(startPrice) + '</span>' +
-                    '<span class="hpc-arrow" aria-hidden="true">' + arrowSvg + '</span>' +
-                '</div>' +
-            '</div>';
+            ((() => {
+                const totStock = getProductTotalStock(prod);
+                const stockHtml = totStock > 0
+                    ? '<div class="hpc-stock in-stock"><span class="hpc-stock-dot"></span>' + totStock + ' In Stock</div>'
+                    : '<div class="hpc-stock out-stock"><span class="hpc-stock-dot"></span>Out of Stock</div>';
+                return '<div class="hpc-body">' +
+                    '<h3 class="' + titleClass + '"' + titleStyleAttr + '>' + escapeHtml(prod.name || 'Item') + '</h3>' +
+                    stockHtml +
+                    '<div class="hpc-footer">' +
+                        '<span class="hpc-price">' + escapeHtml(startPrice) + '</span>' +
+                        '<span class="hpc-arrow" aria-hidden="true">' + arrowSvg + '</span>' +
+                    '</div>' +
+                '</div>';
+            })());
         card.addEventListener('click', () => openProductModal(prod));
         card.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -3758,10 +4123,26 @@ function openProductModal(prod) {
     let selectedTier = null;
     const tiersList = Array.isArray(prod.tiers) ? prod.tiers : [];
 
+    const fspStockPill = document.getElementById('fspStockStatusPill');
     const syncSelectedSummary = (tier) => {
         selectedTier = tier;
         if (selectedPriceEl) selectedPriceEl.textContent = tier ? (tier.price || '---') : '---';
         if (selectedDurEl) selectedDurEl.textContent = tier ? (tier.duration || '---') : '---';
+        if (fspStockPill) {
+            if (!tier) {
+                fspStockPill.innerHTML = '<span class="live-dot out"></span>Unavailable';
+                fspStockPill.classList.add('out-of-stock');
+            } else {
+                const cnt = getPlanStockCount(prod, tier.duration);
+                if (cnt > 0) {
+                    fspStockPill.innerHTML = '<span class="live-dot"></span>' + cnt + ' In Stock';
+                    fspStockPill.classList.remove('out-of-stock');
+                } else {
+                    fspStockPill.innerHTML = '<span class="live-dot out"></span>Out of Stock';
+                    fspStockPill.classList.add('out-of-stock');
+                }
+            }
+        }
     };
 
     if (tiersList.length === 0) {
@@ -3774,9 +4155,11 @@ function openProductModal(prod) {
             chip.className = 'plan-chip' + (index === 0 ? ' selected' : '');
             if (index === 0) syncSelectedSummary(tier);
 
+            const tierStock = getPlanStockCount(prod, tier.duration);
             chip.innerHTML =
                 '<span class="plan-chip-dur">' + escapeHtml(tier.duration || 'Plan') + '</span>' +
-                '<span class="plan-chip-pri">' + escapeHtml(tier.price || '') + '</span>';
+                '<span class="plan-chip-pri">' + escapeHtml(tier.price || '') + '</span>' +
+                '<span class="plan-chip-stock ' + (tierStock > 0 ? 'in' : 'out') + '">' + (tierStock > 0 ? (tierStock + ' In Stock') : 'Out of Stock') + '</span>';
 
             chip.addEventListener('click', () => {
                 tiersContainer.querySelectorAll('.plan-chip').forEach((c) => c.classList.remove('selected'));
@@ -3819,7 +4202,10 @@ function openProductModal(prod) {
             const stPlan = document.getElementById('buySheetPlan');
             const stPrice = document.getElementById('buySheetPrice');
             if (stTitle) stTitle.textContent = prod.name || 'Item';
-            if (stPlan) stPlan.textContent = selectedTier.duration || 'Plan';
+            if (stPlan) {
+                const sCnt = getPlanStockCount(prod, selectedTier.duration);
+                stPlan.textContent = (selectedTier.duration || 'Plan') + ' • ' + (sCnt > 0 ? (sCnt + ' In Stock') : 'Out of Stock');
+            }
             if (stPrice) stPrice.textContent = selectedTier.price || '---';
 
             if (btnAutoApi) {
@@ -3843,6 +4229,14 @@ function openProductModal(prod) {
     }
     if (btnBackToMethods) btnBackToMethods.onclick = () => showSheetStep('methods');
     if (btnDoneBuySheet) btnDoneBuySheet.onclick = closeBuySheetClean;
+    const btnOpenHistSucc = document.getElementById('btnOpenHistoryFromSuccess');
+    if (btnOpenHistSucc) {
+        btnOpenHistSucc.onclick = () => {
+            closeBuySheetClean();
+            closeProductModal(false);
+            setTimeout(() => openPurchaseHistoryModal(false), 120);
+        };
+    }
 
     // Auto Payment API Handler
     if (btnAutoApi) {
@@ -3893,7 +4287,7 @@ function openProductModal(prod) {
                 const data = await res.json().catch(() => ({}));
                 const payUrl = data.payment_url || data.url || data.checkout_url || (data.data && (data.data.payment_url || data.data.url));
                 if (payUrl) {
-                    addDoc(collection(db, "orders"), {
+                    const autoOrdObj = {
                         orderId,
                         method: 'auto_api',
                         status: 'pending',
@@ -3906,7 +4300,9 @@ function openProductModal(prod) {
                         buyerEmail,
                         uid: auth.currentUser ? auth.currentUser.uid : '',
                         createdAt: Date.now()
-                    }).catch(() => {});
+                    };
+                    saveLocalOrderRecord(autoOrdObj);
+                    addDoc(collection(db, "orders"), autoOrdObj).catch(() => {});
                     window.open(payUrl, '_blank');
                 } else {
                     showCustomAlert('Gateway did not return a payment link. Check API URL & CORS settings in Admin Panel.');
@@ -4076,6 +4472,7 @@ function openProductModal(prod) {
 
                     submitBtn.disabled = true;
                     submitBtn.textContent = '⏳ Submitting...';
+                    saveLocalOrderRecord(orderObj);
                     let createdDocRef = null;
                     try {
                         createdDocRef = await addDoc(collection(db, "orders"), orderObj);
