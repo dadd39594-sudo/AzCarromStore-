@@ -2206,6 +2206,186 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
     };
 }
 
+/* AZ_PLAYER_PROFILE_POPUP_V12_3_2_START */
+function openAvatarLightbox(imgSrc, playerName) {
+    let lbOverlay = document.getElementById('azAvatarLightbox');
+    if (!lbOverlay) {
+        lbOverlay = document.createElement('div');
+        lbOverlay.id = 'azAvatarLightbox';
+        lbOverlay.className = 'az-avatar-lightbox hidden';
+        document.body.appendChild(lbOverlay);
+    }
+
+    lbOverlay.innerHTML =
+        '<div class="az-lightbox-inner">' +
+            '<button type="button" id="azLightboxCloseBtn" class="az-rankup-close-red az-lb-close" aria-label="Close">✕</button>' +
+            '<div class="az-lightbox-frame">' +
+                '<img id="azLightboxImg" class="az-lightbox-img" alt="">' +
+            '</div>' +
+            '<div class="az-lightbox-caption">' + escapeHtml(playerName || 'Player') + '</div>' +
+        '</div>';
+
+    const imgEl = document.getElementById('azLightboxImg');
+    if (imgEl) {
+        imgEl.src = imgSrc || 'images/Logo.png';
+        imgEl.onerror = () => {
+            imgEl.src = 'https://placehold.co/320x320/0d1428/00f3ff?text=AZ';
+        };
+    }
+
+    const closeLightbox = () => lbOverlay.classList.add('hidden');
+    document.getElementById('azLightboxCloseBtn')?.addEventListener('click', closeLightbox);
+    lbOverlay.onclick = (e) => {
+        if (e.target === lbOverlay) closeLightbox();
+    };
+
+    lbOverlay.classList.remove('hidden');
+}
+
+function getPlayerTierInfo(rank, points) {
+    if (rank === 1) return { label: '👑 Champion', cls: 'tier-gold' };
+    if (rank <= 3) return { label: '⚡ Top 3', cls: 'tier-silver' };
+    if (points >= 200) return { label: '🔥 Pro', cls: 'tier-cyan' };
+    return { label: '🎯 Player', cls: 'tier-base' };
+}
+
+function openPlayerProfilePopup(userObj, rank) {
+    if (!userObj) return;
+
+    let overlay = document.getElementById('azPlayerProfileOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azPlayerProfileOverlay';
+        overlay.className = 'az-pprof-overlay hidden';
+        document.body.appendChild(overlay);
+    }
+
+    const name = userObj.name || 'Player';
+    const username = userObj.username || '@player';
+    const pts = Number(userObj.points) || 0;
+    const ads = Number(userObj.adsWatched) || 0;
+    const refs = Number(userObj.referralsCount) || 0;
+    const photoUrl = userObj.photoURL || 'images/Logo.png';
+    const claimedIds = Array.isArray(userObj.claimedRewards) ? userObj.claimedRewards : [];
+    const tier = getPlayerTierInfo(rank, pts);
+    const frameClass = rank === 1 ? 'frame-gold' : rank === 2 ? 'frame-silver' : rank === 3 ? 'frame-bronze' : 'frame-neon';
+
+    // Sort rewards: Collected first, Pending below
+    const sortedRewards = [...rewards].sort((a, b) => {
+        const aCol = claimedIds.includes(a.id) ? 1 : 0;
+        const bCol = claimedIds.includes(b.id) ? 1 : 0;
+        if (bCol !== aCol) return bCol - aCol;
+        return (Number(a.pointsCost) || 0) - (Number(b.pointsCost) || 0);
+    });
+
+    const collectedCount = sortedRewards.filter(r => claimedIds.includes(r.id)).length;
+    const totalRewardsCount = sortedRewards.length;
+
+    let rewardsHtml = '';
+    if (totalRewardsCount === 0) {
+        const fallbackClaims = Math.max(claimedIds.length, Number(userObj.totalClaims || 0));
+        rewardsHtml =
+            '<div class="pprof-empty-rewards">' +
+                (fallbackClaims > 0 ? ('🏆 ' + fallbackClaims + ' Reward(s) Collected') : 'No active rewards yet') +
+            '</div>';
+    } else {
+        rewardsHtml = sortedRewards.map((rew) => {
+            const isCollected = claimedIds.includes(rew.id);
+            const rTitle = escapeHtml(rew.title || 'VIP Reward');
+            const rCost = Number(rew.pointsCost) || 0;
+            const rImg = escapeHtml(rew.img || 'images/Logo.png');
+            return (
+                '<div class="pprof-rew-item ' + (isCollected ? 'collected' : 'pending') + '">' +
+                    '<img src="' + rImg + '" class="pprof-rew-img" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=VIP\'">' +
+                    '<div class="pprof-rew-meta">' +
+                        '<div class="pprof-rew-title">' + rTitle + '</div>' +
+                        '<div class="pprof-rew-cost">💎 ' + rCost + ' Pts</div>' +
+                    '</div>' +
+                    '<span class="pprof-rew-status ' + (isCollected ? 'collected' : 'pending') + '">' +
+                        (isCollected ? 'Collected ✓' : 'Pending') +
+                    '</span>' +
+                '</div>'
+            );
+        }).join('');
+    }
+
+    overlay.innerHTML =
+        '<div class="az-pprof-card">' +
+            '<button type="button" id="azPprofCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
+            '<div class="pprof-header">' +
+                '<button type="button" id="azPprofAvatarTrigger" class="pprof-avatar-btn ' + frameClass + '" aria-label="Zoom Photo">' +
+                    '<img id="azPprofAvatarImg" class="pprof-avatar-img" alt="">' +
+                    '<span class="pprof-rank-chip ' + frameClass + '">#' + rank + '</span>' +
+                    '<span class="pprof-zoom-dot" aria-hidden="true">🔍</span>' +
+                '</button>' +
+                '<div class="pprof-identity">' +
+                    '<h3 class="pprof-name">' + escapeHtml(name) + '</h3>' +
+                    '<div class="pprof-user-row">' +
+                        '<button type="button" id="azPprofCopyUser" class="pprof-user-pill" title="Copy username">' + escapeHtml(username) + ' 📋</button>' +
+                    '</div>' +
+                    '<span class="pprof-tier-badge ' + tier.cls + '">' + tier.label + '</span>' +
+                '</div>' +
+            '</div>' +
+            '<div class="pprof-stats-grid">' +
+                '<div class="pprof-stat-box">' +
+                    '<span class="pprof-stat-label">Rank</span>' +
+                    '<span class="pprof-stat-val cyan">#' + rank + '</span>' +
+                '</div>' +
+                '<div class="pprof-stat-box">' +
+                    '<span class="pprof-stat-label">Points</span>' +
+                    '<span class="pprof-stat-val cyan">💎 ' + pts + '</span>' +
+                '</div>' +
+                '<div class="pprof-stat-box">' +
+                    '<span class="pprof-stat-label">Ads</span>' +
+                    '<span class="pprof-stat-val green">' + ads + '</span>' +
+                '</div>' +
+                '<div class="pprof-stat-box">' +
+                    '<span class="pprof-stat-label">Refs</span>' +
+                    '<span class="pprof-stat-val">' + refs + '</span>' +
+                '</div>' +
+            '</div>' +
+            '<div class="pprof-rewards-section">' +
+                '<div class="pprof-rew-head">' +
+                    '<span>🏆 Rewards</span>' +
+                    '<span class="pprof-rew-count">' + collectedCount + ' / ' + totalRewardsCount + ' Collected</span>' +
+                '</div>' +
+                '<div class="pprof-rew-list">' + rewardsHtml + '</div>' +
+            '</div>' +
+        '</div>';
+
+    const avatarImg = document.getElementById('azPprofAvatarImg');
+    if (avatarImg) {
+        avatarImg.src = photoUrl;
+        avatarImg.onerror = () => {
+            avatarImg.src = 'https://placehold.co/120x120/0d1428/00f3ff?text=AZ';
+        };
+    }
+
+    document.getElementById('azPprofAvatarTrigger')?.addEventListener('click', () => {
+        const liveSrc = (avatarImg && (avatarImg.currentSrc || avatarImg.src)) || photoUrl;
+        openAvatarLightbox(liveSrc, name);
+    });
+
+    const copyBtn = document.getElementById('azPprofCopyUser');
+    if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(username).catch(() => {});
+            const original = copyBtn.textContent;
+            copyBtn.textContent = 'Copied ✓';
+            setTimeout(() => { copyBtn.textContent = original; }, 1400);
+        });
+    }
+
+    const closeProfile = () => overlay.classList.add('hidden');
+    document.getElementById('azPprofCloseBtn')?.addEventListener('click', closeProfile);
+    overlay.onclick = (e) => {
+        if (e.target === overlay) closeProfile();
+    };
+
+    overlay.classList.remove('hidden');
+}
+/* AZ_PLAYER_PROFILE_POPUP_V12_3_2_END */
+
 function renderLeaderboard(checkRankUp = false) {
     const sortedAll = [...allUsers].sort((a, b) => {
         const diff = (Number(b.points) || 0) - (Number(a.points) || 0);
@@ -2273,7 +2453,7 @@ function renderLeaderboard(checkRankUp = false) {
         return;
     }
 
-    // 2. Top 3 Animated Podium (#2 Left, #1 Center, #3 Right)
+    // 2. Top 3 Animated Podium (#2 Left, #1 Center, #3 Right) - Tap to view Carrom-style Profile
     if (podiumContainer) {
         const top3 = sortedAll.slice(0, 3);
         const order = top3.length === 3 ? [1, 0, 2] : top3.map((_, i) => i);
@@ -2291,7 +2471,9 @@ function renderLeaderboard(checkRankUp = false) {
             const isMe = myUid && uid === myUid;
 
             const card = document.createElement('div');
-            card.className = 'lb-podium-card podium-rank-' + rank + (isMe ? ' is-me' : '') + (move ? ' rank-moved-' + move.dir : '');
+            card.className = 'lb-podium-card lb-clickable podium-rank-' + rank + (isMe ? ' is-me' : '') + (move ? ' rank-moved-' + move.dir : '');
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
             card.innerHTML =
                 (rank === 1 ? '<div class="podium-crown">👑</div>' : '') +
                 moveHtml +
@@ -2301,11 +2483,19 @@ function renderLeaderboard(checkRankUp = false) {
                 '</div>' +
                 '<div class="podium-name">' + escapeHtml(u.name || 'Player') + '</div>' +
                 '<div class="podium-pts">💎 ' + (Number(u.points) || 0) + '</div>';
+
+            card.addEventListener('click', () => openPlayerProfilePopup(u, rank));
+            card.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openPlayerProfilePopup(u, rank);
+                }
+            });
             podiumContainer.appendChild(card);
         });
     }
 
-    // 3. Remaining Ranks List (#4 to #50 + Always include Current User)
+    // 3. Remaining Ranks List (#4 to #50 + Always include Current User) - Tap to view Carrom-style Profile
     const restList = sortedAll.slice(3, 50);
     if (myRankIndex >= 50) {
         restList.push(sortedAll[myRankIndex]);
@@ -2325,7 +2515,9 @@ function renderLeaderboard(checkRankUp = false) {
             : '';
 
         const row = document.createElement('div');
-        row.className = 'lb-live-row' + (isMe ? ' leader-row-me' : '') + (move ? ' rank-moved-' + move.dir : '');
+        row.className = 'lb-live-row lb-clickable' + (isMe ? ' leader-row-me' : '') + (move ? ' rank-moved-' + move.dir : '');
+        row.setAttribute('role', 'button');
+        row.setAttribute('tabindex', '0');
         row.innerHTML =
             '<div class="lb-row-left">' +
                 '<div class="lb-row-rank">#' + rank + '</div>' +
@@ -2340,6 +2532,14 @@ function renderLeaderboard(checkRankUp = false) {
                 '</div>' +
             '</div>' +
             '<div class="lb-row-pts">💎 ' + (Number(u.points) || 0) + '</div>';
+
+        row.addEventListener('click', () => openPlayerProfilePopup(u, rank));
+        row.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openPlayerProfilePopup(u, rank);
+            }
+        });
         listContainer.appendChild(row);
     });
 }
