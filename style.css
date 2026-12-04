@@ -6119,3 +6119,159 @@ select.adm-input option {
     color: var(--text-primary);
 }
 /* AZ_UPI_QR_AUDIT_V13_0_END */
+
+/* AZ_FIX_HERO_NOTIF_V13_1_START */
+/* Fix Product Details Hero Card Clipping when 5+ Plans Exist */
+.fsp-hero-card,
+.fsp-section,
+.fsp-update-btn {
+    flex-shrink: 0 !important;
+}
+.fsp-hero-card {
+    height: auto !important;
+    min-height: fit-content !important;
+    padding: 20px 16px 18px !important;
+}
+.fsp-mini-badges {
+    margin-top: 10px !important;
+    padding-bottom: 2px;
+}
+
+/* Optional Non-Intrusive Notification Permission Sheet */
+.az-notif-prompt-sheet {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 80px;
+    z-index: 4200;
+    display: flex;
+    justify-content: center;
+    animation: fspSheetUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.az-notif-prompt-sheet.closing {
+    opacity: 0;
+    transform: translateY(20px);
+}
+.az-notif-prompt-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 14px 15px;
+    border-radius: 20px;
+    background: var(--bg-surface);
+    border: 1px solid var(--neon-border);
+    box-shadow: var(--neu-shadow-out), 0 0 26px var(--accent-shadow);
+}
+.anp-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.anp-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 13px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+}
+.anp-text {
+    text-align: left;
+    min-width: 0;
+}
+.anp-title {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+.anp-sub {
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    margin-top: 2px;
+}
+.anp-actions {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 10px;
+}
+.anp-later-btn {
+    padding: 9px 12px !important;
+    font-size: 0.8rem !important;
+    color: var(--text-secondary) !important;
+}
+.anp-allow-btn {
+    padding: 9px 12px !important;
+    font-size: 0.8rem !important;
+    font-weight: 800 !important;
+    background: var(--accent-grad) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: var(--neu-shadow-out-sm), 0 0 14px var(--accent-shadow) !important;
+}
+
+/* Live In-App Top Notification Banner */
+.az-live-notif-toast {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translate(-50%, -18px);
+    opacity: 0;
+    width: calc(100vw - 28px);
+    max-width: 420px;
+    padding: 11px 13px;
+    border-radius: 16px;
+    background: var(--bg-surface);
+    border: 1px solid var(--accent-cyan);
+    box-shadow: var(--neu-shadow-out), 0 0 24px var(--accent-shadow);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    z-index: 6500;
+    transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.24s ease;
+}
+.az-live-notif-toast.show {
+    transform: translate(-50%, 0);
+    opacity: 1;
+}
+.alnt-img {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    object-fit: cover;
+    flex-shrink: 0;
+    border: 1px solid var(--neon-border);
+}
+.alnt-body {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+.alnt-title {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.alnt-sub {
+    font-size: 0.74rem;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.alnt-go {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    flex-shrink: 0;
+}
+/* AZ_FIX_HERO_NOTIF_V13_1_END */

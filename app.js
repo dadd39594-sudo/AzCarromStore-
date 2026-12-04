@@ -1205,6 +1205,112 @@ function setupNotificationBell() {
     });
 }
 
+/* AZ_NOTIF_PRO_V13_1_START */
+let __azInitialNotifHydrated = false;
+let __azLiveToastTimer = null;
+
+function showInAppNotifToast(title, body, iconSrc, href) {
+    let toast = document.getElementById('azLiveNotifToast');
+    if (!toast) {
+        toast = document.createElement('a');
+        toast.id = 'azLiveNotifToast';
+        toast.className = 'az-live-notif-toast hidden';
+        document.body.appendChild(toast);
+    }
+
+    toast.href = href || 'index.html';
+    toast.innerHTML =
+        '<img src="' + escapeHtml(iconSrc || 'images/Logo.png') + '" class="alnt-img" alt="" onerror="this.src=\'images/Logo.png\'">' +
+        '<div class="alnt-body">' +
+            '<div class="alnt-title">' + escapeHtml(title) + '</div>' +
+            '<div class="alnt-sub">' + escapeHtml(body) + '</div>' +
+        '</div>' +
+        '<span class="alnt-go">→</span>';
+
+    toast.classList.remove('hidden');
+    requestAnimationFrame(() => toast.classList.add('show'));
+
+    if (__azLiveToastTimer) clearTimeout(__azLiveToastTimer);
+    __azLiveToastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.classList.add('hidden'), 260);
+    }, 5000);
+}
+
+function dispatchStoreNotification(title, body, iconSrc, href, tagId) {
+    // 1. Always show sleek in-app live banner when user is active
+    showInAppNotifToast(title, body, iconSrc, href);
+
+    // 2. Send native System / APK Notification if user allowed permission
+    if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+            const n = new Notification(title, {
+                body: body,
+                icon: iconSrc || 'favicon-192.png',
+                badge: 'favicon-96.png',
+                tag: tagId || 'az_carrom_alert'
+            });
+            n.onclick = () => {
+                window.focus();
+                if (href) window.location.href = href;
+                n.close();
+            };
+        } catch (err) {
+            console.warn('System notification skipped:', err);
+        }
+    }
+}
+
+function initNotificationPrompt() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'default') return;
+    if (localStorage.getItem('az_notif_prompt_dismissed') === '1') return;
+
+    setTimeout(() => {
+        if (Notification.permission !== 'default') return;
+        if (document.getElementById('azNotifPromptSheet')) return;
+
+        const sheet = document.createElement('div');
+        sheet.id = 'azNotifPromptSheet';
+        sheet.className = 'az-notif-prompt-sheet';
+        sheet.innerHTML =
+            '<div class="az-notif-prompt-card">' +
+                '<div class="anp-top">' +
+                    '<div class="anp-icon">🔔</div>' +
+                    '<div class="anp-text">' +
+                        '<div class="anp-title">Enable Live Alerts?</div>' +
+                        '<div class="anp-sub">Get instant alerts for new products, free drops, VIP rewards &amp; key delivery.</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="anp-actions">' +
+                    '<button type="button" id="anpDismissBtn" class="cyber-btn anp-later-btn">Not Now</button>' +
+                    '<button type="button" id="anpAllowBtn" class="cyber-btn anp-allow-btn">Allow</button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(sheet);
+
+        const closeSheet = (remember) => {
+            if (remember) localStorage.setItem('az_notif_prompt_dismissed', '1');
+            sheet.classList.add('closing');
+            setTimeout(() => sheet.remove(), 220);
+        };
+
+        document.getElementById('anpDismissBtn')?.addEventListener('click', () => closeSheet(true));
+        document.getElementById('anpAllowBtn')?.addEventListener('click', async () => {
+            try {
+                const perm = await Notification.requestPermission();
+                const pushSwitch = document.getElementById('togglePushSwitch');
+                if (pushSwitch) pushSwitch.checked = (perm === 'granted');
+                if (perm === 'granted') {
+                    showInAppNotifToast('Notifications Enabled ✓', 'You will now receive instant store & drop alerts.', 'images/Logo.png', window.location.pathname);
+                }
+            } catch (e) {}
+            closeSheet(true);
+        });
+    }, 3200);
+}
+/* AZ_NOTIF_PRO_V13_1_END */
+
 function evaluateNotificationsAndFeed() {
     const badge = document.getElementById('notifBadge');
     const notifList = document.getElementById('notifList');
@@ -1252,18 +1358,19 @@ function evaluateNotificationsAndFeed() {
         }
     }
 
-    if ('Notification' in window && Notification.permission === 'granted') {
+    if (!__azInitialNotifHydrated) {
+        combinedItems.forEach(item => notifiedItemIds.add(item.id));
+        __azInitialNotifHydrated = true;
+    } else {
         unseenItems.forEach(item => {
             if (!notifiedItemIds.has(item.id)) {
                 notifiedItemIds.add(item.id);
-                try {
-                    new Notification("AZ Carrom Store - New Drop! 🔥", {
-                        body: item.title,
-                        icon: "images/Logo.png"
-                    });
-                } catch (err) {
-                    console.warn("System notification blocked:", err);
-                }
+                const heading = item.type === 'Product'
+                    ? '🛒 New Product Added!'
+                    : item.type === 'Giveaway'
+                        ? '🎁 New Giveaway Drop!'
+                        : '💎 New VIP Reward!';
+                dispatchStoreNotification(heading, item.title, item.img, item.href, item.id);
             }
         });
     }
@@ -1482,6 +1589,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     setupNotificationBell();
+    initNotificationPrompt();
     setupHeaderProfileButton();
     checkUrlCopyKeyParam();
     setupAppPreferencesToggles();
