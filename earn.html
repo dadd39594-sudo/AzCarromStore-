@@ -11,7 +11,7 @@
     <script src="https://5gvci.com/act/files/tag.min.js?z=11996029" data-cfasync="false" async></script>
     
     <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=13.2.1">
+    <link rel="stylesheet" href="style.css?v=13.3">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="index, follow">
@@ -29,6 +29,14 @@
     <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <!-- AZ_FAVICON_V11_5_END -->
+    <!-- AZ_PWA_APP_V13_3_START -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0b1020">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AZ Carrom">
+    <!-- AZ_PWA_APP_V13_3_END -->
 </head>
 <body>
     <!-- ================= TOP HEADER (FROSTED GLASS) ================= -->
@@ -159,7 +167,7 @@
             <div class="fsp-sheet-head">
                 <div>
                     <div class="fsp-sheet-title">Share &amp; Earn</div>
-                    <div class="fsp-sheet-plan">Invite friends to get bonus points</div>
+                    <div class="fsp-sheet-plan">Invite &amp; earn +20 Pts</div>
                 </div>
                 <div class="fsp-sheet-price">+20 Pts</div>
             </div>
@@ -178,9 +186,9 @@
         <div class="modal-content glass-panel">
             <button type="button" id="closeLoginGate" class="close-btn" aria-label="Close">&times;</button>
             <div style="font-size: 2.5rem; margin-bottom: 10px;">🎁</div>
-            <h2 class="distinct-title" style="font-size: 1.25rem; margin-bottom: 8px;">Sign In &amp; Get +10 Bonus Points!</h2>
-            <p style="font-size: 0.86rem; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.55;">
-                Sign in with your Google account to create your automatic <strong>@username</strong>, claim your <strong>+10 Welcome Points</strong>, watch 15s ads, and unlock VIP rewards!
+            <h2 class="distinct-title" style="font-size: 1.15rem; margin-bottom: 8px;">Sign In (+10 Bonus)</h2>
+            <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 18px;">
+                Sign in to earn points &amp; claim rewards.
             </p>
             <button type="button" id="gateGoogleSignInBtn" class="cyber-btn" style="background: #ffffff; color: #0f172a; font-weight: 600;">
                 <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
@@ -189,7 +197,7 @@
                     <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
                     <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
                 </svg>
-                Sign in with Google (+10 Free Points)
+                Continue with Google
             </button>
         </div>
     </div>
@@ -250,10 +258,10 @@
     <div id="floatingSocialsContainer" class="social-floating"></div>
 
     <!-- ================= LEGAL FOOTER ================= -->
-    <div class="legal-footer">
-        <a href="privacy.html">Privacy Policy</a> <span>•</span> 
-        <a href="terms.html">Terms &amp; Conditions</a> <span>•</span> 
-        <a href="refund.html">Refund Policy</a>
+    <div class="legal-footer minimal-legal-footer">
+        <a href="privacy.html">Privacy</a> <span>•</span> 
+        <a href="terms.html">Terms</a> <span>•</span> 
+        <a href="refund.html">Refund</a>
     </div>
 
     <!-- ================= STYLISH 4-TAB SVG BOTTOM NAVIGATION ================= -->
@@ -293,6 +301,6 @@
         </a>
     </nav>
 
-    <script type="module" src="app.js?v=13.2.1"></script>
+    <script type="module" src="app.js?v=13.3"></script>
 </body>
 </html>

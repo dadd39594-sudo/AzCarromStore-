@@ -6621,3 +6621,86 @@ select.adm-input option {
     box-shadow: var(--neu-shadow-in);
 }
 /* AZ_HISTORY_DELETE_V13_2_1_END */
+
+/* AZ_NATIVE_APP_FINAL_V13_3_START */
+/* Native Mobile App Shell Behavior */
+html, body {
+    overscroll-behavior-y: none;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+input, textarea, select, code, .ph-key-code, .delivered-key-code, .upi-id-text, .ks-code-mini {
+    -webkit-user-select: text;
+    user-select: text;
+}
+img, a, button {
+    -webkit-user-drag: none;
+    -webkit-tap-highlight-color: transparent;
+}
+.bottom-nav {
+    height: calc(66px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+body {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+}
+
+/* Minimal 1-Line 3-Step UPI Strip */
+.upi-mini-steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin-bottom: 10px;
+}
+.ums-arrow {
+    color: var(--accent-cyan);
+}
+
+/* Purchase History Action Row (Hint + Clear All) & Crisp Red X Delete Button */
+.ph-action-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 2px;
+    flex-shrink: 0;
+}
+.ph-action-hint {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+.ph-clear-all-btn {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: rgba(239, 68, 68, 0.14);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.42);
+    font-size: 0.7rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+.ph-clear-all-btn:active {
+    transform: scale(0.95);
+    background: #ef4444;
+    color: #ffffff;
+}
+.ph-del-card-btn {
+    width: 28px !important;
+    height: 28px !important;
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(254, 202, 202, 0.65) !important;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.45) !important;
+}
+/* AZ_NATIVE_APP_FINAL_V13_3_END */

@@ -236,6 +236,15 @@ function isSuperAdmin(user = auth.currentUser) {
 // =========================================================================
 // 0. ANTI-INSPECT & CODE PROTECTION SHIELD
 // =========================================================================
+function initNativeAppFeel() {
+    document.addEventListener('click', (e) => {
+        if (!navigator.vibrate) return;
+        if (e.target.closest('.nav-item, .cyber-btn, .filter-chip, .plan-chip, .adm-tab-btn, .ph-del-card-btn, .home-history-pill')) {
+            try { navigator.vibrate(8); } catch (err) {}
+        }
+    }, { passive: true });
+}
+
 function initSecurityShield() {
     document.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -703,7 +712,7 @@ function openUniversalLoginModal() {
             '<button type="button" id="azUniLoginClose" class="az-rankup-close-red" aria-label="Close">✕</button>' +
             '<div style="font-size:2.3rem; margin-bottom:8px;">🎮</div>' +
             '<h3 class="pprof-name" style="font-size:1.15rem; margin-bottom:6px;">Sign In</h3>' +
-            '<p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.5;">Sign in with Google to customize your avatar, Carrom frame &amp; claim +10 Bonus Points.</p>' +
+            '<p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.5;">Sign in to sync profile, points &amp; orders.</p>' +
             '<button type="button" id="azUniGoogleBtn" class="cyber-btn" style="background:#ffffff; color:#0f172a; font-weight:700;">' +
                 '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>' +
                 'Sign in with Google' +
@@ -1289,7 +1298,7 @@ function initNotificationPrompt() {
                     '<div class="anp-icon">🔔</div>' +
                     '<div class="anp-text">' +
                         '<div class="anp-title">Enable Live Alerts?</div>' +
-                        '<div class="anp-sub">Get instant alerts for new products, free drops, VIP rewards &amp; key delivery.</div>' +
+                        '<div class="anp-sub">New products, drops &amp; keys.</div>' +
                     '</div>' +
                 '</div>' +
                 '<div class="anp-actions">' +
@@ -1603,6 +1612,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 document.addEventListener('DOMContentLoaded', () => {
     initSecurityShield();
+    initNativeAppFeel();
     initThemeAndReferralCapture();
     initOnlineGuard();
     fetchRealServerTimeMs().then(() => updateAllUserUI()).catch(() => {});
@@ -2093,7 +2103,7 @@ function showCooldownModal(targetUntilMs, rewardItem = null) {
             <div id="azCooldownTimerText" class="az-cooldown-seconds">${initialLeft}s</div>
         </div>
         <h3 id="azCooldownTitle" class="distinct-title az-dialog-title">Next Ad Cooldown</h3>
-        <p id="azCooldownSub" class="az-dialog-msg">Wait for the timer to finish to watch the next ad.</p>
+        <p id="azCooldownSub" class="az-dialog-msg">Wait for timer to finish.</p>
         <div class="az-cooldown-progress-track">
             <div id="azCooldownProgressFill" class="az-cooldown-progress-fill" style="width: 0%;"></div>
         </div>
@@ -2136,7 +2146,7 @@ function showCooldownModal(targetUntilMs, rewardItem = null) {
                 timerText.classList.add('ready');
             }
             if (titleEl) titleEl.textContent = 'Ad Ready!';
-            if (subEl) subEl.textContent = 'Cooldown finished. Tap below to watch the next ad.';
+            if (subEl) subEl.textContent = 'Ready to watch.';
             if (progressFill) progressFill.style.width = '100%';
             if (watchBtn) {
                 watchBtn.disabled = false;
@@ -3080,7 +3090,6 @@ async function deletePurchaseHistoryItem(orderId, docId) {
     const idsToHide = [orderId, docId].map(v => String(v || '').trim()).filter(Boolean);
     if (idsToHide.length === 0) return;
 
-    // 1. Remove from local cached orders
     try {
         const remainingLocal = getLocalSavedOrders().filter((o) => {
             const oKey = String((o && o.orderId) || '').trim();
@@ -3090,13 +3099,38 @@ async function deletePurchaseHistoryItem(orderId, docId) {
         saveCache('az_local_orders', remainingLocal);
     } catch (e) {}
 
-    // 2. Persist hidden IDs locally so deleted cards never reappear on refresh
     const hiddenSet = getHiddenOrderIdsSet();
     idsToHide.forEach(id => hiddenSet.add(id));
-    const hiddenArr = Array.from(hiddenSet).slice(-150);
+    const hiddenArr = Array.from(hiddenSet).slice(-200);
     saveCache('az_hidden_orders', hiddenArr);
 
-    // 3. Sync hidden list to current user's profile doc in Firestore (cross-device)
+    if (auth.currentUser) {
+        if (currentUserProfile) {
+            currentUserProfile = { ...currentUserProfile, hiddenOrderIds: hiddenArr };
+            saveCache('az_cache_user_profile', currentUserProfile);
+        }
+        updateDoc(doc(db, "users", auth.currentUser.uid), {
+            hiddenOrderIds: hiddenArr
+        }).catch(() => {});
+    }
+
+    updatePurchaseHistoryBadges();
+    renderPurchaseHistoryModal();
+}
+
+async function clearAllPurchaseHistory() {
+    const allList = getCombinedUserPurchaseHistory();
+    if (allList.length === 0) return;
+
+    const hiddenSet = getHiddenOrderIdsSet();
+    allList.forEach((o) => {
+        if (o && o.orderId) hiddenSet.add(String(o.orderId).trim());
+        if (o && o.id) hiddenSet.add(String(o.id).trim());
+    });
+    const hiddenArr = Array.from(hiddenSet).slice(-250);
+    saveCache('az_local_orders', []);
+    saveCache('az_hidden_orders', hiddenArr);
+
     if (auth.currentUser) {
         if (currentUserProfile) {
             currentUserProfile = { ...currentUserProfile, hiddenOrderIds: hiddenArr };
@@ -3127,7 +3161,6 @@ function getCombinedUserPurchaseHistory() {
     getLocalSavedOrders().forEach((o) => {
         if (o && o.orderId) map.set(o.orderId, o);
     });
-    // Live Firestore orders override local snapshot with real-time status & delivered key
     myOrders.forEach((o) => {
         const key = o.orderId || o.id;
         if (key) map.set(key, o);
@@ -3171,8 +3204,8 @@ function updatePurchaseHistoryBadges() {
     const settingsSub = document.getElementById('settingsHistorySub');
     if (settingsSub) {
         settingsSub.textContent = total > 0
-            ? (total + (total === 1 ? ' order recorded' : ' orders recorded'))
-            : 'Orders, UTR & delivered keys';
+            ? (total + (total === 1 ? ' order' : ' orders'))
+            : 'Orders & keys';
     }
 }
 
@@ -3203,12 +3236,29 @@ function ensurePurchaseHistoryModal() {
                     '<button type="button" class="filter-chip" data-ph-filter="pending">Pending</button>' +
                     '<button type="button" class="filter-chip" data-ph-filter="rejected">Rejected</button>' +
                 '</div>' +
+                '<div id="phActionRow" class="ph-action-row hidden">' +
+                    '<span class="ph-action-hint">Tap ✕ to delete</span>' +
+                    '<button type="button" id="phClearAllBtn" class="ph-clear-all-btn">Clear All</button>' +
+                '</div>' +
                 '<div id="phOrdersList" class="ph-orders-list"></div>' +
             '</div>' +
         '</div>';
     document.body.appendChild(modal);
 
     document.getElementById('closePurchaseHistoryBtn')?.addEventListener('click', () => closePurchaseHistoryModal(false));
+    document.getElementById('phClearAllBtn')?.addEventListener('click', async () => {
+        const ok = await showCustomConfirm({
+            icon: '🗑️',
+            title: 'Clear History',
+            message: 'Remove all orders from Purchase History?',
+            confirmText: 'Clear All',
+            cancelText: 'Cancel',
+            danger: true
+        });
+        if (!ok) return;
+        await clearAllPurchaseHistory();
+    });
+
     const filterWrap = document.getElementById('phFilterTabs');
     if (filterWrap) {
         filterWrap.querySelectorAll('.filter-chip').forEach((chip) => {
@@ -3227,11 +3277,14 @@ function renderPurchaseHistoryModal() {
     const listEl = document.getElementById('phOrdersList');
     const statsEl = document.getElementById('phStatsStrip');
     const pillEl = document.getElementById('phTotalPill');
+    const actRow = document.getElementById('phActionRow');
     if (!listEl) return;
 
     const allList = getCombinedUserPurchaseHistory();
     const completedCount = allList.filter(o => o.status === 'approved').length;
     const pendingCount = allList.filter(o => !o.status || o.status === 'pending').length;
+
+    if (actRow) actRow.classList.toggle('hidden', allList.length === 0);
 
     if (pillEl) {
         pillEl.innerHTML = '<span class="live-dot"></span>' + allList.length + (allList.length === 1 ? ' Order' : ' Orders');
@@ -3252,13 +3305,13 @@ function renderPurchaseHistoryModal() {
 
     if (filtered.length === 0) {
         const signInHint = !auth.currentUser
-            ? '<button type="button" id="phSignInSyncBtn" class="cyber-btn adm-save-btn" style="margin-top:12px; max-width:220px;">Sign In to Sync Orders</button>'
+            ? '<button type="button" id="phSignInSyncBtn" class="cyber-btn adm-save-btn" style="margin-top:12px; max-width:210px;">Sign In</button>'
             : '';
         listEl.innerHTML =
             '<div class="ph-empty-card">' +
                 '<div style="font-size:2rem; margin-bottom:6px;">🧾</div>' +
-                '<div class="ph-empty-title">No Purchases Found</div>' +
-                '<div class="ph-empty-sub">' + (__azHistoryFilter === 'all' ? 'Your purchased items, UTR numbers & activation keys will appear here.' : 'No orders match this filter.') + '</div>' +
+                '<div class="ph-empty-title">No Orders</div>' +
+                '<div class="ph-empty-sub">' + (__azHistoryFilter === 'all' ? 'No orders yet.' : 'No orders here.') + '</div>' +
                 signInHint +
             '</div>';
         document.getElementById('phSignInSyncBtn')?.addEventListener('click', () => openUniversalLoginModal());
@@ -3269,13 +3322,13 @@ function renderPurchaseHistoryModal() {
     filtered.forEach((ord) => {
         const st = (ord.status || 'pending').toLowerCase();
         const stLabel = st === 'approved' ? 'Completed ✓' : st === 'rejected' ? 'Rejected ✕' : 'Pending ⏳';
-        const methodLabel = ord.method === 'auto_api' ? 'Auto Payment' : 'Manual UPI';
+        const methodLabel = ord.method === 'auto_api' ? 'Auto Pay' : 'UPI';
         const ordId = ord.orderId || (ord.id ? ord.id.slice(0, 8) : 'AZ');
         const rawDocId = ord.id || '';
 
         const keySection = (st === 'approved' && ord.deliveredKey)
             ? '<div class="ph-key-box">' +
-                  '<div class="ph-key-label">🔑 Activation Key</div>' +
+                  '<div class="ph-key-label">🔑 Key</div>' +
                   '<div class="ph-key-row">' +
                       '<code class="ph-key-code">' + escapeHtml(ord.deliveredKey) + '</code>' +
                       '<button type="button" class="upi-copy-btn ph-copy-key-btn" data-key="' + escapeHtml(ord.deliveredKey) + '">Copy</button>' +
@@ -3284,7 +3337,7 @@ function renderPurchaseHistoryModal() {
             : '';
 
         const supportSection = (st !== 'approved')
-            ? '<button type="button" class="cyber-btn ph-support-btn" data-ord-id="' + escapeHtml(ordId) + '" data-prod="' + escapeHtml(ord.productName || 'Order') + '" data-utr="' + escapeHtml(ord.utr || '') + '">💬 Contact Support</button>'
+            ? '<button type="button" class="cyber-btn ph-support-btn" data-ord-id="' + escapeHtml(ordId) + '" data-prod="' + escapeHtml(ord.productName || 'Order') + '" data-utr="' + escapeHtml(ord.utr || '') + '">💬 Support</button>'
             : '';
 
         const card = document.createElement('div');
@@ -3292,8 +3345,8 @@ function renderPurchaseHistoryModal() {
         card.innerHTML =
             '<div class="ph-card-top">' +
                 '<div class="ph-prod-wrap">' +
-                    '<div class="ph-prod-name">' + escapeHtml(ord.productName || 'Digital Order') + '</div>' +
-                    '<div class="ph-prod-plan">' + escapeHtml(ord.plan || 'Standard') + ' • ' + escapeHtml(formatOrderDateTime(ord.createdAt)) + '</div>' +
+                    '<div class="ph-prod-name">' + escapeHtml(ord.productName || 'Order') + '</div>' +
+                    '<div class="ph-prod-plan">' + escapeHtml(ord.plan || 'Plan') + ' • ' + escapeHtml(formatOrderDateTime(ord.createdAt)) + '</div>' +
                 '</div>' +
                 '<div class="ph-card-top-right">' +
                     '<span class="ph-status-badge ' + st + '">' + stLabel + '</span>' +
@@ -3316,8 +3369,8 @@ function renderPurchaseHistoryModal() {
         btn.addEventListener('click', async () => {
             const ok = await showCustomConfirm({
                 icon: '🗑️',
-                title: 'Delete Order Card',
-                message: 'Remove this order from your Purchase History?',
+                title: 'Delete Order',
+                message: 'Remove this card from Purchase History?',
                 confirmText: 'Delete',
                 cancelText: 'Cancel',
                 danger: true
@@ -3338,7 +3391,7 @@ function renderPurchaseHistoryModal() {
 
     listEl.querySelectorAll('.ph-support-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
-            const msg = 'Hello AZ Carrom Store! Need help with Order #' + (btn.dataset.ordId || '') + ' (' + (btn.dataset.prod || '') + ')' + (btn.dataset.utr ? (' | UTR: ' + btn.dataset.utr) : '') + '.';
+            const msg = 'Hello AZ Carrom Store! Help with Order #' + (btn.dataset.ordId || '') + ' (' + (btn.dataset.prod || '') + ')' + (btn.dataset.utr ? (' | UTR: ' + btn.dataset.utr) : '') + '.';
             const cleanPhone = (storeSettings.whatsapp || '').toString().trim().replace(/[^0-9]/g, '');
             window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank');
         });
@@ -3494,7 +3547,7 @@ function dispatchKeyDeliveredEmail(orderObj, deliveredKey) {
             '<div style="text-align:center;margin:20px 0;">' +
                 '<a href="' + copyUrl + '" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:14px;">📋 Tap to Copy Key (1-Click)</a>' +
             '</div>' +
-            '<p style="color:#64748b;font-size:12px;text-align:center;margin-top:16px;">You can also view this key anytime inside your Profile → My Keys on AZ Carrom Store.</p>' +
+            '<p style="color:#64748b;font-size:12px;text-align:center;margin-top:16px;">View your key anytime inside Store → Orders on AZ Carrom Store.</p>' +
         '</div>';
 
     triggerEmailWebhook({
@@ -3514,51 +3567,6 @@ function dispatchKeyDeliveredEmail(orderObj, deliveredKey) {
     });
 }
 
-function buildMyKeysVaultHtml() {
-    const deliveredOrders = myOrders.filter(o => o.status === 'approved' && o.deliveredKey);
-    const pendingOrders = myOrders.filter(o => o.status === 'pending');
-
-    if (deliveredOrders.length === 0 && pendingOrders.length === 0) {
-        return (
-            '<div class="pprof-keys-section">' +
-                '<div class="pprof-rew-head"><span>🔑 My Keys</span><span class="pprof-rew-count">0 Keys</span></div>' +
-                '<div class="pprof-empty-rewards">Purchased keys will appear here</div>' +
-            '</div>'
-        );
-    }
-
-    const itemsHtml = deliveredOrders.map(ord =>
-        '<div class="my-key-card">' +
-            '<div class="my-key-top">' +
-                '<span class="my-key-prod">' + escapeHtml(ord.productName || 'Key') + ' (' + escapeHtml(ord.plan || '') + ')</span>' +
-                '<span class="pprof-rew-status collected">Active ✓</span>' +
-            '</div>' +
-            '<div class="my-key-row">' +
-                '<code class="my-key-code">' + escapeHtml(ord.deliveredKey) + '</code>' +
-                '<button type="button" class="upi-copy-btn my-key-copy-btn" data-key="' + escapeHtml(ord.deliveredKey) + '">Copy</button>' +
-            '</div>' +
-        '</div>'
-    ).join('') +
-    pendingOrders.map(ord =>
-        '<div class="my-key-card pending">' +
-            '<div class="my-key-top">' +
-                '<span class="my-key-prod">' + escapeHtml(ord.productName || 'Order') + ' (' + escapeHtml(ord.plan || '') + ')</span>' +
-                '<span class="pprof-rew-status pending">Verifying</span>' +
-            '</div>' +
-            '<div class="pprof-rew-cost">Order #' + escapeHtml(ord.orderId || '') + ' • UTR: ' + escapeHtml(ord.utr || 'API') + '</div>' +
-        '</div>'
-    ).join('');
-
-    return (
-        '<div class="pprof-keys-section">' +
-            '<div class="pprof-rew-head">' +
-                '<span>🔑 My Keys</span>' +
-                '<span class="pprof-rew-count">' + deliveredOrders.length + ' Active</span>' +
-            '</div>' +
-            '<div class="pprof-rew-list">' + itemsHtml + '</div>' +
-        '</div>'
-    );
-}
 /* AZ_KEY_DELIVERY_V12_9_END */
 
 /* AZ_PLAYER_PROFILE_POPUP_V12_3_2_START */
@@ -3643,7 +3651,7 @@ function openPlayerProfilePopup(userObj, rank) {
         const fallbackClaims = Math.max(claimedIds.length, Number(userObj.totalClaims || 0));
         rewardsHtml =
             '<div class="pprof-empty-rewards">' +
-                (fallbackClaims > 0 ? ('🏆 ' + fallbackClaims + ' Reward(s) Collected') : 'No active rewards yet') +
+                (fallbackClaims > 0 ? ('🏆 ' + fallbackClaims + ' Collected') : 'No rewards') +
             '</div>';
     } else {
         rewardsHtml = sortedRewards.map((rew) => {
@@ -3667,11 +3675,7 @@ function openPlayerProfilePopup(userObj, rank) {
     }
 
     const ownEditBtnHtml = isOwnProfile
-        ? buildMyKeysVaultHtml() +
-          '<div class="pprof-own-actions">' +
-              '<button type="button" id="azPprofHistoryBtn" class="cyber-btn ph-open-prof-btn">🧾 Purchase History (' + getCombinedUserPurchaseHistory().length + ')</button>' +
-              '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn">✏️ Edit Profile &amp; Frame</button>' +
-          '</div>'
+        ? '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn" style="margin-top: 14px;">✏️ Edit Profile</button>'
         : '';
 
     overlay.innerHTML =
@@ -3712,7 +3716,7 @@ function openPlayerProfilePopup(userObj, rank) {
             '<div class="pprof-rewards-section">' +
                 '<div class="pprof-rew-head">' +
                     '<span>🏆 Rewards</span>' +
-                    '<span class="pprof-rew-count">' + collectedCount + ' / ' + totalRewardsCount + ' Collected</span>' +
+                    '<span class="pprof-rew-count">' + collectedCount + ' / ' + totalRewardsCount + '</span>' +
                 '</div>' +
                 '<div class="pprof-rew-list">' + rewardsHtml + '</div>' +
             '</div>' +
@@ -3735,21 +3739,9 @@ function openPlayerProfilePopup(userObj, rank) {
 
     const closeProfile = () => overlay.classList.add('hidden');
     document.getElementById('azPprofCloseBtn')?.addEventListener('click', closeProfile);
-    document.getElementById('azPprofHistoryBtn')?.addEventListener('click', () => {
-        closeProfile();
-        openPurchaseHistoryModal(false);
-    });
     document.getElementById('azPprofEditSelfBtn')?.addEventListener('click', () => {
         closeProfile();
         openProfileEditorModal();
-    });
-    overlay.querySelectorAll('.my-key-copy-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const k = btn.dataset.key || '';
-            navigator.clipboard.writeText(k).catch(() => {});
-            btn.textContent = 'Copied ✓';
-            setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
-        });
     });
     overlay.onclick = (e) => {
         if (e.target === overlay) closeProfile();
@@ -4308,8 +4300,11 @@ function openProductModal(prod) {
     if (btnOpenHistSucc) {
         btnOpenHistSucc.onclick = () => {
             closeBuySheetClean();
-            closeProductModal(false);
-            setTimeout(() => openPurchaseHistoryModal(false), 120);
+            if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
+            const prodModal = document.getElementById('productModal');
+            if (prodModal) prodModal.classList.add('hidden');
+            openPurchaseHistoryModal(true);
+            try { history.replaceState({ historyOpen: true }, '', '#history_open'); } catch (e) {}
         };
     }
 
@@ -4449,7 +4444,7 @@ function openProductModal(prod) {
 
                 if (warnBanner) {
                     warnBanner.className = 'upi-warning-banner';
-                    warnBanner.textContent = '⚠️ Complete payment before the 5-minute timer expires. Do not pay to an expired QR code.';
+                    warnBanner.textContent = '⚠️ Pay before timer ends';
                 }
 
                 const expiresAt = Date.now() + (5 * 60 * 1000);
@@ -4466,7 +4461,7 @@ function openProductModal(prod) {
 
                     if (leftSec > 0 && leftSec <= 60 && warnBanner) {
                         warnBanner.className = 'upi-warning-banner urgent';
-                        warnBanner.textContent = '⏳ Hurry! This QR code expires in ' + leftSec + 's. Complete payment now or refresh.';
+                        warnBanner.textContent = '⏳ Expires in ' + leftSec + 's';
                     }
 
                     if (leftSec === 0) {
@@ -4478,7 +4473,7 @@ function openProductModal(prod) {
                         if (openUpiBtn) openUpiBtn.classList.add('disabled-link');
                         if (warnBanner) {
                             warnBanner.className = 'upi-warning-banner expired';
-                            warnBanner.textContent = '❌ QR code expired! Do NOT pay to this expired QR. Tap "Generate New QR" above.';
+                            warnBanner.textContent = '❌ QR expired — Refresh to pay';
                         }
                     }
                 };
@@ -4602,7 +4597,7 @@ function openProductModal(prod) {
                                 const doneDelBtn = document.getElementById('btnDoneDeliveredKey');
 
                                 if (codeEl) codeEl.textContent = d.deliveredKey;
-                                if (metaEl) metaEl.textContent = (d.productName || 'Key') + ' (' + (d.plan || '') + ') — Saved in My Keys!';
+                                if (metaEl) metaEl.textContent = (d.productName || 'Key') + ' (' + (d.plan || '') + ') • Saved in Orders';
                                 if (mailBadge) mailBadge.classList.toggle('hidden', !d.buyerEmail);
                                 if (copyKeyBtn) {
                                     copyKeyBtn.onclick = () => {
@@ -4689,7 +4684,7 @@ function renderGiveawaysUser() {
         list.innerHTML = `
             <div class="glass-panel" style="padding: 40px 20px; text-align: center; border-radius: 14px;">
                 <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Active Giveaways</p>
-                <p style="color: var(--text-muted); font-size: 0.85rem;">New trial keys and VIP drops will appear here shortly.</p>
+                <p style="color: var(--text-muted); font-size: 0.85rem;">No drops yet.</p>
             </div>
         `;
         return;
@@ -4927,6 +4922,7 @@ function setupPaymentGatewayForm() {
             await setDoc(doc(db, "settings", "global"), updatedSettings);
             storeSettings = updatedSettings;
             saveCache('az_cache_settings', storeSettings);
+            saveCache('az_cache_settings', storeSettings);
             const msg = document.getElementById('paymentGatewaySuccess');
             if (msg) {
                 msg.classList.remove('hidden');
@@ -5157,10 +5153,10 @@ function renderAdminOrders() {
         const st = ord.status || 'pending';
         const matchedKey = st === 'pending' ? findMatchingUnusedKey(ord) : null;
         const stockHint = st === 'pending'
-            ? ('<div class="adm-item-sub" style="color:' + (matchedKey ? '#34d399' : '#fbbf24') + ';">' + (matchedKey ? '🔑 Auto Key Ready in Stock' : '⚠️ Stock Empty (Manual Key)') + '</div>')
+            ? ('<div class="adm-item-sub" style="color:' + (matchedKey ? '#34d399' : '#fbbf24') + ';">' + (matchedKey ? '🔑 Key Ready' : '⚠️ Stock Empty') + '</div>')
             : '';
         const deliveredHtml = ord.deliveredKey
-            ? '<div class="adm-item-sub" style="color:var(--accent-cyan);">🔑 Sent: ' + escapeHtml(ord.deliveredKey) + '</div>'
+            ? '<div class="adm-item-sub" style="color:var(--accent-cyan);">🔑 ' + escapeHtml(ord.deliveredKey) + '</div>'
             : '';
 
         const div = document.createElement('div');
@@ -5174,12 +5170,13 @@ function renderAdminOrders() {
             '<div class="adm-item-sub">UTR: ' + escapeHtml(ord.utr || 'API') + ' • ' + escapeHtml(ord.buyerName || 'Guest') + (ord.buyerEmail ? (' • ' + escapeHtml(ord.buyerEmail)) : '') + '</div>' +
             stockHint +
             deliveredHtml +
-            (st === 'pending'
-                ? '<div class="adm-order-actions">' +
-                    '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'approved\')" class="adm-mini-btn approve">Approve &amp; Send Key ✓</button>' +
-                    '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'rejected\')" class="adm-mini-btn del">Reject ✕</button>' +
-                  '</div>'
-                : '');
+            '<div class="adm-order-actions">' +
+                (st === 'pending'
+                    ? '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
+                      '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'rejected\')" class="adm-mini-btn del">Reject</button>'
+                    : '') +
+                '<button type="button" onclick="deleteAdminOrder(\'' + ord.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Del</button>' +
+            '</div>';
         list.appendChild(div);
     });
 }
@@ -5220,7 +5217,7 @@ async function updateAdminOrderStatus(orderDocId, newStatus) {
                 showCustomAlert({
                     icon: '🔑',
                     title: 'Key Delivered!',
-                    message: 'Key "' + keyToSend + '" has been delivered to the buyer screen, My Keys vault, and email.'
+                    message: 'Key "' + keyToSend + '" delivered to buyer Orders & email.'
                 });
             }
         } else {
@@ -5232,6 +5229,25 @@ async function updateAdminOrderStatus(orderDocId, newStatus) {
     } catch (err) {
         console.error('Error updating order status:', err);
         showCustomAlert('Could not update order status.');
+    }
+}
+
+async function deleteAdminOrder(orderDocId) {
+    if (!isSuperAdmin()) return;
+    const ok = await showCustomConfirm({
+        icon: '🗑️',
+        title: 'Delete Order',
+        message: 'Permanently delete this order?',
+        confirmText: 'Delete',
+        cancelText: 'Cancel',
+        danger: true
+    });
+    if (!ok) return;
+    try {
+        await deleteDoc(doc(db, "orders", orderDocId));
+    } catch (err) {
+        console.error('Error deleting order:', err);
+        showCustomAlert('Could not delete order.');
     }
 }
 
@@ -5396,6 +5412,7 @@ async function saveRewardData() {
         // Save global 15s Ad settings and Reward document simultaneously
         await setDoc(doc(db, "settings", "global"), updatedGlobalSettings);
         storeSettings = updatedGlobalSettings;
+        saveCache('az_cache_settings', storeSettings);
 
         if (editId) {
             const existing = rewards.find(r => r.id === editId);
@@ -6034,3 +6051,4 @@ window.editReward = editReward;
 window.deleteReward = deleteReward;
 window.updateAdminOrderStatus = updateAdminOrderStatus;
 window.deleteKeyStockItem = deleteKeyStockItem;
+window.deleteAdminOrder = deleteAdminOrder;
