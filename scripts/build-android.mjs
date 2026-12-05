@@ -106,7 +106,7 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.core:core:1.1.0'
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
 }
