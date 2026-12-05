@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/release-apk.yml'
       - 'scripts/build-android.mjs'
+      - 'version.json'
 
 permissions:
   contents: write
@@ -34,9 +35,9 @@ jobs:
       - name: Read app version
         id: ver
         run: |
-          APP_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).v)}catch(e){console.log('13.9')}")
+          APP_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).v)}catch(e){console.log('14.1')}")
           VER_CODE=$(echo "$APP_VER" | tr -cd '0-9')
-          if [ -z "$VER_CODE" ]; then VER_CODE="139"; fi
+          if [ -z "$VER_CODE" ]; then VER_CODE="141"; fi
           echo "version=$APP_VER" >> "$GITHUB_OUTPUT"
           echo "code=$VER_CODE" >> "$GITHUB_OUTPUT"
 
@@ -49,7 +50,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
             git add -f android-keys/release.keystore
-            git diff --cached --quiet || (git commit -m "Save permanent Android release keystore" && git push origin HEAD:main)
+            git diff --cached --quiet || (git commit -m "Save permanent Android release keystore [skip ci]" && git push origin HEAD:main)
           fi
           SHA1=$(keytool -list -v -keystore android-keys/release.keystore -alias azcarrom -storepass azcarromstorekey | grep -E 'SHA1:' | awk '{print $2}' | head -n 1)
           echo "sha1=$SHA1" >> "$GITHUB_OUTPUT"
@@ -65,7 +66,7 @@ jobs:
         working-directory: android-build
         run: gradle assembleRelease --no-daemon
 
-      - name: Publish APK to GitHub Releases
+      - name: Publish APK to Live Server and GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APP_VER: ${{ steps.ver.outputs.version }}
@@ -73,7 +74,17 @@ jobs:
         run: |
           TAG="v${APP_VER}"
           cp android-build/app/build/outputs/apk/release/app-release.apk AZ-Carrom-Store.apk
-          NOTES="100% Standalone Android APK (1-Tap Google Sign-In + Native Server Time Fix). SHA-1: ${APP_SHA1}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f AZ-Carrom-Store.apk
+          if ! git diff --cached --quiet; then
+            git commit -m "Deploy AZ-Carrom-Store.apk ${TAG} for In-App Auto-Updater [skip ci]"
+            git pull --rebase origin main || true
+            git push origin HEAD:main
+          fi
+
+          NOTES="100% Standalone Android APK with Built-in Force Auto-Updater. SHA-1: ${APP_SHA1}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" AZ-Carrom-Store.apk --clobber
             gh release edit "$TAG" --notes "$NOTES"

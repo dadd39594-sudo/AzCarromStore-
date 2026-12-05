@@ -1,4 +1,7 @@
 {
-  "v": "14.0",
-  "updatedAt": 1796443208929
+  "v": "14.1",
+  "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
+  "force": true,
+  "notes": "Added built-in Force Auto-Updater and performance improvements.",
+  "updatedAt": 1796443512900
 }

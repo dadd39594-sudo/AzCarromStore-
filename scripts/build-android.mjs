@@ -2,12 +2,13 @@ import fs from 'fs';
 import path from 'path';
 
 const WEB_CLIENT_ID = '329574371848-rtjk8o9geqe3d9uupa8c99cbi7htlr7p.apps.googleusercontent.com';
-const versionName = (process.env.APP_VERSION_NAME || '13.9').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '139').replace(/[^0-9]/g, '')) || 139;
+const versionName = (process.env.APP_VERSION_NAME || '14.1').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '141').replace(/[^0-9]/g, '')) || 141;
 
 const dirs = [
   'android-build/app/src/main/java/com/azcarromstore/app',
   'android-build/app/src/main/res/values',
+  'android-build/app/src/main/res/xml',
   'android-build/app/src/main/res/drawable',
   'android-build/app/src/main/res/mipmap-xxhdpi',
   'android-build/app/src/main/res/mipmap-xxxhdpi',
@@ -100,6 +101,7 @@ android {
 }
 
 dependencies {
+    implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
 }
@@ -113,6 +115,12 @@ fs.writeFileSync('android-build/app/src/main/res/values/strings.xml', `<resource
 fs.writeFileSync('android-build/app/src/main/res/values/colors.xml', `<resources>
     <color name="bg_dark">#0b1020</color>
 </resources>
+`, 'utf8');
+
+fs.writeFileSync('android-build/app/src/main/res/xml/file_paths.xml', `<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="apk_updates" path="." />
+</paths>
 `, 'utf8');
 
 fs.writeFileSync('android-build/app/src/main/res/drawable/splash_screen.xml', `<?xml version="1.0" encoding="utf-8"?>
@@ -143,6 +151,7 @@ fs.writeFileSync('android-build/app/src/main/AndroidManifest.xml', `<?xml versio
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -164,6 +173,16 @@ fs.writeFileSync('android-build/app/src/main/AndroidManifest.xml', `<?xml versio
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.azcarromstore.app.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>
 `, 'utf8');
@@ -180,16 +199,24 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Message;
+import android.provider.Settings;
+import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -199,8 +226,13 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.TextView;
+import androidx.core.content.FileProvider;
 import androidx.webkit.WebViewAssetLoader;
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
@@ -208,20 +240,38 @@ import com.google.android.gms.auth.api.signin.GoogleSignInClient;
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
 import com.google.android.gms.common.api.ApiException;
 import com.google.android.gms.tasks.Task;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Locale;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String CHANNEL_ID = "az_carrom_native_alerts";
     private static final String VIRTUAL_HOST = "azcarromstore.onrender.com";
+    private static final String UPDATE_META_URL = "https://azcarromstore.onrender.com/version.json";
+    private static final String DEFAULT_APK_URL = "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk";
     private static final String WEB_CLIENT_ID = "${WEB_CLIENT_ID}";
     private static final int RC_GOOGLE_SIGN_IN = 9001;
+    private static final int RC_UNKNOWN_SOURCES = 9002;
 
     private WebView webView;
     private ImageView splashOverlay;
     private ValueCallback<Uri[]> fileUploadCallback;
     private GoogleSignInClient googleSignInClient;
+
+    private Dialog forceUpdateDialog;
+    private ProgressBar updateProgressBar;
+    private TextView updateStatusText;
+    private Button updateActionBtn;
+    private File pendingUpdateApkFile;
+    private boolean isCheckingUpdate = false;
+    private boolean isDownloadingUpdate = false;
+    private boolean waitingForInstallPermission = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -255,7 +305,7 @@ public class MainActivity extends Activity {
         splashOverlay = new ImageView(this);
         splashOverlay.setImageResource(R.drawable.splash_logo);
         splashOverlay.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int sizePx = Math.round(168 * getResources().getDisplayMetrics().density);
+        int sizePx = dp(168);
         FrameLayout.LayoutParams splashLp = new FrameLayout.LayoutParams(sizePx, sizePx, Gravity.CENTER);
         root.addView(splashOverlay, splashLp);
 
@@ -370,6 +420,365 @@ public class MainActivity extends Activity {
 
         String startRoute = getRouteFromIntent(getIntent());
         webView.loadUrl("https://" + VIRTUAL_HOST + "/" + startRoute);
+
+        checkForServerUpdate();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (waitingForInstallPermission && pendingUpdateApkFile != null && pendingUpdateApkFile.exists()) {
+            waitingForInstallPermission = false;
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                launchApkInstaller(pendingUpdateApkFile);
+                return;
+            }
+        }
+        checkForServerUpdate();
+    }
+
+    private int dp(int val) {
+        return Math.round(val * getResources().getDisplayMetrics().density);
+    }
+
+    private String getInstalledVersionName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi != null && pi.versionName != null) return pi.versionName.trim();
+        } catch (Exception ignored) {}
+        return "0";
+    }
+
+    private boolean isRemoteVersionNewer(String remoteVer, String localVer) {
+        if (remoteVer == null || remoteVer.trim().isEmpty()) return false;
+        String[] rParts = remoteVer.replaceAll("[^0-9.]", "").split("[.]");
+        String[] lParts = (localVer != null ? localVer : "0").replaceAll("[^0-9.]", "").split("[.]");
+        int max = Math.max(rParts.length, lParts.length);
+        for (int i = 0; i < max; i++) {
+            int r = (i < rParts.length && !rParts[i].isEmpty()) ? Integer.parseInt(rParts[i]) : 0;
+            int l = (i < lParts.length && !lParts[i].isEmpty()) ? Integer.parseInt(lParts[i]) : 0;
+            if (r > l) return true;
+            if (r < l) return false;
+        }
+        return false;
+    }
+
+    private void checkForServerUpdate() {
+        if (isCheckingUpdate) return;
+        if (forceUpdateDialog != null && forceUpdateDialog.isShowing()) return;
+        isCheckingUpdate = true;
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(UPDATE_META_URL + "?_t=" + System.currentTimeMillis());
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("Cache-Control", "no-cache");
+                conn.setRequestProperty("Pragma", "no-cache");
+                conn.setRequestProperty("User-Agent", "AZCarromStore-Android");
+                conn.setUseCaches(false);
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(15000);
+                conn.setReadTimeout(15000);
+
+                if (conn.getResponseCode() == 200) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    br.close();
+
+                    JSONObject obj = new JSONObject(sb.toString());
+                    String remoteVer = obj.optString("v", "").trim();
+                    String apkUrl = obj.optString("apkUrl", DEFAULT_APK_URL).trim();
+                    if (apkUrl.isEmpty()) apkUrl = DEFAULT_APK_URL;
+                    String notes = obj.optString("notes", "A new version of AZ Carrom Store is ready. Please update to continue.").trim();
+                    if (notes.isEmpty()) notes = "A new version of AZ Carrom Store is ready. Please update to continue.";
+
+                    String localVer = getInstalledVersionName();
+                    if (isRemoteVersionNewer(remoteVer, localVer)) {
+                        final String fLocal = localVer;
+                        final String fRemote = remoteVer;
+                        final String fUrl = apkUrl;
+                        final String fNotes = notes;
+                        runOnUiThread(() -> showForceUpdateDialog(fLocal, fRemote, fUrl, fNotes));
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+                isCheckingUpdate = false;
+            }
+        }).start();
+    }
+
+    private void showForceUpdateDialog(String localVer, String remoteVer, String apkUrl, String notes) {
+        if (isFinishing() || isDestroyed()) return;
+        if (forceUpdateDialog != null && forceUpdateDialog.isShowing()) return;
+
+        forceUpdateDialog = new Dialog(this);
+        forceUpdateDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        forceUpdateDialog.setCancelable(false);
+        forceUpdateDialog.setCanceledOnTouchOutside(false);
+        forceUpdateDialog.setOnKeyListener((d, keyCode, event) -> keyCode == KeyEvent.KEYCODE_BACK);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(22), dp(24), dp(22), dp(22));
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(Color.parseColor("#0f172a"));
+        cardBg.setCornerRadius(dp(22));
+        cardBg.setStroke(dp(1), Color.parseColor("#38bdf8"));
+        card.setBackground(cardBg);
+
+        TextView badge = new TextView(this);
+        badge.setText("UPDATE REQUIRED");
+        badge.setTextColor(Color.parseColor("#38bdf8"));
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setPadding(dp(12), dp(4), dp(12), dp(4));
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setColor(Color.parseColor("#162c46"));
+        badgeBg.setCornerRadius(dp(50));
+        badge.setBackground(badgeBg);
+        card.addView(badge);
+
+        TextView title = new TextView(this);
+        title.setText("New Version Available");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        titleLp.topMargin = dp(14);
+        card.addView(title, titleLp);
+
+        TextView verText = new TextView(this);
+        verText.setText("v" + localVer + "  ->  v" + remoteVer);
+        verText.setTextColor(Color.parseColor("#7dd3fc"));
+        verText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        verText.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams verLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        verLp.topMargin = dp(6);
+        card.addView(verText, verLp);
+
+        TextView notesView = new TextView(this);
+        notesView.setText(notes);
+        notesView.setTextColor(Color.parseColor("#cbd5e1"));
+        notesView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        notesView.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams notesLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        notesLp.topMargin = dp(14);
+        card.addView(notesView, notesLp);
+
+        updateProgressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        updateProgressBar.setMax(100);
+        updateProgressBar.setProgress(0);
+        updateProgressBar.setVisibility(View.GONE);
+        LinearLayout.LayoutParams progLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(8)
+        );
+        progLp.topMargin = dp(18);
+        card.addView(updateProgressBar, progLp);
+
+        updateStatusText = new TextView(this);
+        updateStatusText.setTextColor(Color.parseColor("#94a3b8"));
+        updateStatusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        updateStatusText.setGravity(Gravity.CENTER);
+        updateStatusText.setVisibility(View.GONE);
+        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        statusLp.topMargin = dp(8);
+        card.addView(updateStatusText, statusLp);
+
+        updateActionBtn = new Button(this);
+        updateActionBtn.setText("Update Now");
+        updateActionBtn.setAllCaps(false);
+        updateActionBtn.setTextColor(Color.WHITE);
+        updateActionBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        updateActionBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable btnBg = new GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[]{Color.parseColor("#0284c7"), Color.parseColor("#0ea5e9")}
+        );
+        btnBg.setCornerRadius(dp(14));
+        updateActionBtn.setBackground(btnBg);
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(48)
+        );
+        btnLp.topMargin = dp(20);
+        card.addView(updateActionBtn, btnLp);
+
+        updateActionBtn.setOnClickListener(v -> {
+            if (isDownloadingUpdate) return;
+            if (pendingUpdateApkFile != null && pendingUpdateApkFile.exists() && pendingUpdateApkFile.length() > 50000L) {
+                launchApkInstaller(pendingUpdateApkFile);
+            } else {
+                startInAppApkDownload(apkUrl);
+            }
+        });
+
+        forceUpdateDialog.setContentView(card);
+        Window dWin = forceUpdateDialog.getWindow();
+        if (dWin != null) {
+            dWin.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int dialogWidth = Math.round(getResources().getDisplayMetrics().widthPixels * 0.88f);
+            dWin.setLayout(dialogWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+            WindowManager.LayoutParams lp = dWin.getAttributes();
+            lp.dimAmount = 0.85f;
+            dWin.setAttributes(lp);
+            dWin.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        forceUpdateDialog.show();
+    }
+
+    private void startInAppApkDownload(String apkUrl) {
+        isDownloadingUpdate = true;
+        updateActionBtn.setEnabled(false);
+        updateActionBtn.setText("Downloading...");
+        updateProgressBar.setVisibility(View.VISIBLE);
+        updateProgressBar.setIndeterminate(true);
+        updateStatusText.setVisibility(View.VISIBLE);
+        updateStatusText.setText("Connecting to server...");
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            InputStream in = null;
+            FileOutputStream out = null;
+            try {
+                String currentUrl = apkUrl + (apkUrl.contains("?") ? "&" : "?") + "_t=" + System.currentTimeMillis();
+                for (int hops = 0; hops < 5; hops++) {
+                    URL url = new URL(currentUrl);
+                    conn = (HttpURLConnection) url.openConnection();
+                    conn.setRequestMethod("GET");
+                    conn.setRequestProperty("Cache-Control", "no-cache");
+                    conn.setRequestProperty("User-Agent", "AZCarromStore-Android");
+                    conn.setUseCaches(false);
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setConnectTimeout(20000);
+                    conn.setReadTimeout(60000);
+                    int code = conn.getResponseCode();
+                    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null || loc.isEmpty()) throw new Exception("Invalid redirect");
+                        currentUrl = loc;
+                        continue;
+                    }
+                    if (code != 200) throw new Exception("Server HTTP " + code);
+                    break;
+                }
+
+                final long totalBytes = conn.getContentLengthLong();
+                File apkFile = new File(getCacheDir(), "az_carrom_update.apk");
+                if (apkFile.exists()) apkFile.delete();
+
+                in = conn.getInputStream();
+                out = new FileOutputStream(apkFile);
+                byte[] buffer = new byte[8192];
+                long downloaded = 0;
+                long lastUiUpdate = 0;
+                int read;
+
+                while ((read = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                    downloaded += read;
+                    long now = System.currentTimeMillis();
+                    if (now - lastUiUpdate >= 100) {
+                        lastUiUpdate = now;
+                        final long dNow = downloaded;
+                        runOnUiThread(() -> {
+                            if (totalBytes > 0) {
+                                int pct = (int) Math.min(100, (dNow * 100L) / totalBytes);
+                                updateProgressBar.setIndeterminate(false);
+                                updateProgressBar.setProgress(pct);
+                                updateStatusText.setText(String.format(
+                                    Locale.US,
+                                    "Downloading update... %d%% (%.1f / %.1f MB)",
+                                    pct,
+                                    dNow / 1048576.0,
+                                    totalBytes / 1048576.0
+                                ));
+                            } else {
+                                updateProgressBar.setIndeterminate(true);
+                                updateStatusText.setText(String.format(
+                                    Locale.US,
+                                    "Downloading update... %.1f MB",
+                                    dNow / 1048576.0
+                                ));
+                            }
+                        });
+                    }
+                }
+                out.flush();
+
+                if (apkFile.length() < 50000L) {
+                    throw new Exception("Incomplete APK received");
+                }
+
+                pendingUpdateApkFile = apkFile;
+                runOnUiThread(() -> {
+                    isDownloadingUpdate = false;
+                    updateProgressBar.setIndeterminate(false);
+                    updateProgressBar.setProgress(100);
+                    updateStatusText.setText("Download complete! Opening installer...");
+                    updateActionBtn.setEnabled(true);
+                    updateActionBtn.setText("Install Update");
+                    launchApkInstaller(apkFile);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    isDownloadingUpdate = false;
+                    updateProgressBar.setVisibility(View.GONE);
+                    updateStatusText.setText("Update failed (" + e.getMessage() + "). Tap Retry.");
+                    updateActionBtn.setEnabled(true);
+                    updateActionBtn.setText("Retry Update");
+                });
+            } finally {
+                try { if (out != null) out.close(); } catch (Exception ignored) {}
+                try { if (in != null) in.close(); } catch (Exception ignored) {}
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
+    private void launchApkInstaller(File apkFile) {
+        if (apkFile == null || !apkFile.exists()) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+            waitingForInstallPermission = true;
+            if (updateStatusText != null) {
+                updateStatusText.setVisibility(View.VISIBLE);
+                updateStatusText.setText("Allow 'Install unknown apps' for AZ Carrom Store, then come back.");
+            }
+            Intent permIntent = new Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + getPackageName())
+            );
+            startActivityForResult(permIntent, RC_UNKNOWN_SOURCES);
+            return;
+        }
+
+        try {
+            Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apkFile);
+            Intent installIntent = new Intent(Intent.ACTION_VIEW);
+            installIntent.setDataAndType(apkUri, "application/vnd.android.package-archive");
+            installIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(installIntent);
+        } catch (Exception e) {
+            if (updateStatusText != null) {
+                updateStatusText.setText("Could not open installer: " + e.getMessage());
+            }
+        }
     }
 
     private void deliverGoogleResultToJs(String idToken, String errMsg) {
@@ -421,6 +830,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == RC_UNKNOWN_SOURCES) {
+            if (pendingUpdateApkFile != null && pendingUpdateApkFile.exists()) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {
+                    waitingForInstallPermission = false;
+                    launchApkInstaller(pendingUpdateApkFile);
+                }
+            }
+            return;
+        }
         if (requestCode == RC_GOOGLE_SIGN_IN) {
             try {
                 Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
@@ -444,6 +862,9 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (forceUpdateDialog != null && forceUpdateDialog.isShowing()) {
+            return;
+        }
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
@@ -484,7 +905,7 @@ public class MainActivity extends Activity {
             conn.connect();
             long dateMs = conn.getDate();
             if (dateMs > 1700000000000L) return dateMs;
-            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream()));
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
             String line;
             while ((line = br.readLine()) != null) {
                 if (line.startsWith("ts=")) {
@@ -535,6 +956,11 @@ public class MainActivity extends Activity {
             t = probeHttpDate("https://azcarromstore.onrender.com/robots.txt");
             if (t > 1700000000000L) return String.valueOf(t);
             return "0";
+        }
+
+        @JavascriptInterface
+        public void checkForUpdates() {
+            runOnUiThread(() -> checkForServerUpdate());
         }
 
         @JavascriptInterface
