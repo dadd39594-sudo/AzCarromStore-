@@ -158,6 +158,25 @@ fs.writeFileSync('android-build/app/src/main/AndroidManifest.xml', `<?xml versio
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="whatsapp" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="tg" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="upi" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -386,10 +405,16 @@ public class MainActivity extends Activity {
                 popupWeb.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
-                        Uri u = req.getUrl();
-                        if (u != null && VIRTUAL_HOST.equalsIgnoreCase(u.getHost())) {
-                            popupDialog.dismiss();
-                            return true;
+                        Uri u = req != null ? req.getUrl() : null;
+                        if (u != null) {
+                            if (VIRTUAL_HOST.equalsIgnoreCase(u.getHost())) {
+                                try { popupDialog.dismiss(); } catch (Exception ignored) {}
+                                return true;
+                            }
+                            if (handleExternalUri(u)) {
+                                try { popupDialog.dismiss(); } catch (Exception ignored) {}
+                                return true;
+                            }
                         }
                         return false;
                     }
@@ -822,19 +847,57 @@ public class MainActivity extends Activity {
 
     private boolean handleExternalUri(Uri uri) {
         if (uri == null) return false;
-        String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
-        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase() : "";
+        String urlStr = uri.toString();
+        String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.US) : "";
+        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.US) : "";
 
         if (VIRTUAL_HOST.equals(host)) return false;
         if (host.contains("accounts.google.com") || host.contains("firebaseapp.com") || host.contains("googleapis.com")) {
             return false;
         }
 
+        if ("intent".equals(scheme)) {
+            try {
+                Intent parsed = Intent.parseUri(urlStr, Intent.URI_INTENT_SCHEME);
+                if (parsed != null) {
+                    parsed.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                        startActivity(parsed);
+                        return true;
+                    } catch (Exception e) {
+                        String fallbackUrl = parsed.getStringExtra("browser_fallback_url");
+                        if (fallbackUrl != null && !fallbackUrl.isEmpty()) {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fallbackUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            return true;
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+            return true;
+        }
+
         try {
             Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
             return true;
         } catch (Exception e) {
+            if ("whatsapp".equals(scheme)) {
+                try {
+                    String query = uri.getEncodedQuery();
+                    String webWa = "https://api.whatsapp.com/send" + (query != null ? "?" + query : "");
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(webWa)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ignored) {}
+                return true;
+            }
+            if ("tg".equals(scheme)) {
+                try {
+                    String query = uri.getEncodedQuery();
+                    String webTg = "https://t.me/share/url" + (query != null ? "?" + query : "");
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(webTg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (Exception ignored) {}
+                return true;
+            }
             return !"http".equals(scheme) && !"https".equals(scheme);
         }
     }
