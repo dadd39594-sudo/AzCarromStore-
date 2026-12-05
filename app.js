@@ -184,6 +184,16 @@ function getTodayDateStr() {
 async function fetchRealServerTimeMs() {
     if (isNativeAndroidApp() && typeof window.AZAndroidBridge.getServerTimeMs === 'function') {
         try {
+            const __azNativeTimeDirectHit = Number(window.AZAndroidBridge.getServerTimeMs());
+            if (Number.isFinite(__azNativeTimeDirectHit) && __azNativeTimeDirectHit > 1700000000000) {
+                if (typeof __azServerTimeOffsetMs !== 'undefined') __azServerTimeOffsetMs = __azNativeTimeDirectHit - Date.now();
+                if (typeof __azServerTimeSynced !== 'undefined') __azServerTimeSynced = true;
+                return __azNativeTimeDirectHit;
+            }
+        } catch (err) {}
+    }
+    if (isNativeAndroidApp() && typeof window.AZAndroidBridge.getServerTimeMs === 'function') {
+        try {
             const nativeMs = Number(window.AZAndroidBridge.getServerTimeMs());
             if (nativeMs > 1700000000000) {
                 __azServerTimeOffsetMs = nativeMs - Date.now();
@@ -194,7 +204,7 @@ async function fetchRealServerTimeMs() {
     }
     const bust = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     const timeProbeUrl = isNativeAndroidApp() ? ('https://www.google.com/generate_204?_t=' + bust) : (window.location.origin + '/robots.txt?_t=' + bust);
-    const res = await fetch(timeProbeUrl, {
+    const res = await __azSafeTimeFetch(timeProbeUrl, {
         method: 'GET',
         cache: 'no-store'
     });
@@ -1330,6 +1340,25 @@ function signInWithGoogleSmart(provider) {
         });
     }
     return signInWithGoogleSmart(provider);
+}
+
+
+async function __azSafeTimeFetch(url, opts) {
+    if (isNativeAndroidApp() && typeof window.AZAndroidBridge.getServerTimeMs === 'function') {
+        try {
+            const raw = window.AZAndroidBridge.getServerTimeMs();
+            const nativeMs = Number(raw);
+            if (Number.isFinite(nativeMs) && nativeMs > 1700000000000) {
+                return {
+                    ok: true,
+                    status: 200,
+                    headers: new Headers({ Date: new Date(nativeMs).toUTCString() }),
+                    text: async () => ''
+                };
+            }
+        } catch (err) {}
+    }
+    return fetch(url, opts);
 }
 
 function isNativeAndroidApp() {

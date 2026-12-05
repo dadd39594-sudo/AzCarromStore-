@@ -472,14 +472,47 @@ public class MainActivity extends Activity {
         }
     }
 
+    private long probeCloudflareTrace() {
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("https://www.cloudflare.com/cdn-cgi/trace");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            conn.setConnectTimeout(4500);
+            conn.setReadTimeout(4500);
+            conn.connect();
+            long dateMs = conn.getDate();
+            if (dateMs > 1700000000000L) return dateMs;
+            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(conn.getInputStream()));
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.startsWith("ts=")) {
+                    double sec = Double.parseDouble(line.substring(3).trim());
+                    long ms = (long) (sec * 1000.0);
+                    if (ms > 1700000000000L) {
+                        br.close();
+                        return ms;
+                    }
+                }
+            }
+            br.close();
+        } catch (Exception ignored) {
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return 0L;
+    }
+
     private long probeHttpDate(String targetUrl) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(targetUrl);
             conn = (HttpURLConnection) url.openConnection();
-            conn.setRequestMethod("HEAD");
-            conn.setConnectTimeout(4000);
-            conn.setReadTimeout(4000);
+            conn.setRequestMethod("GET");
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            conn.setConnectTimeout(4500);
+            conn.setReadTimeout(4500);
             conn.connect();
             long dateMs = conn.getDate();
             if (dateMs > 1700000000000L) return dateMs;
@@ -492,10 +525,16 @@ public class MainActivity extends Activity {
 
     public class AndroidBridge {
         @JavascriptInterface
-        public long getServerTimeMs() {
-            long t = probeHttpDate("https://www.google.com/generate_204");
-            if (t > 1700000000000L) return t;
-            return probeHttpDate("https://azcarromstore.onrender.com/robots.txt");
+        public String getServerTimeMs() {
+            long t = probeCloudflareTrace();
+            if (t > 1700000000000L) return String.valueOf(t);
+            t = probeHttpDate("https://www.google.com/generate_204");
+            if (t > 1700000000000L) return String.valueOf(t);
+            t = probeHttpDate("https://dns.google/");
+            if (t > 1700000000000L) return String.valueOf(t);
+            t = probeHttpDate("https://azcarromstore.onrender.com/robots.txt");
+            if (t > 1700000000000L) return String.valueOf(t);
+            return "0";
         }
 
         @JavascriptInterface
