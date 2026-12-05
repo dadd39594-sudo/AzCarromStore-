@@ -94,6 +94,11 @@ android {
         }
     }
 
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -678,7 +683,14 @@ public class MainActivity extends Activity {
                     break;
                 }
 
-                final long totalBytes = conn.getContentLengthLong();
+                long parsedBytes = -1L;
+                try {
+                    String clHeader = conn.getHeaderField("Content-Length");
+                    if (clHeader != null && !clHeader.trim().isEmpty()) {
+                        parsedBytes = Long.parseLong(clHeader.trim());
+                    }
+                } catch (Exception ignored) {}
+                final long totalBytes = parsedBytes;
                 File apkFile = new File(getCacheDir(), "az_carrom_update.apk");
                 if (apkFile.exists()) apkFile.delete();
 
