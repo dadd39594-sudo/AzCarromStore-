@@ -1502,7 +1502,7 @@ function evaluateNotificationsAndFeed() {
             createdAt: g.createdAt || 0,
             href: 'giveaway.html'
         })),
-        ...(Array.isArray(tournaments) ? tournaments : []).map(t => ({
+        ...(typeof tournaments !== 'undefined' && Array.isArray(tournaments) ? tournaments : []).map(t => ({
             id: `tourney_${t.id}`,
             rawId: t.id,
             type: 'Tournament',
@@ -1789,15 +1789,12 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '14.9';
+const AZ_APP_VERSION = '15.0';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
 const __azPrefetchPromises = new Map();
-let __azSpaScrollRaf = false;
-let __azSpaSettleTimer = null;
-let __azProgrammaticTargetIdx = -1;
-let __azProgrammaticClearTimer = null;
+let __azAdminPageIdx = 0;
 
 const __azRouteMeta = {
     'index.html':    { title: 'AZ Carrom Store', header: 'AZ Carrom Store', tick: true,  socials: true  },
@@ -1805,6 +1802,142 @@ const __azRouteMeta = {
     'earn.html':     { title: 'AZ Carrom Store | Tournament', header: 'AZ Carrom Arena', tick: true, socials: true },
     'admin.html':    { title: 'AZ Carrom Store | Settings', header: 'Settings & Profile', tick: false, socials: false }
 };
+
+function isEditableElement(el) {
+    if (!el || !el.tagName) return false;
+    const tag = el.tagName.toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
+
+function hasActiveTextSelection() {
+    try {
+        const s = window.getSelection();
+        return Boolean(s && s.toString().trim().length > 0);
+    } catch (e) {
+        return false;
+    }
+}
+
+function isAnyBlockingModalOpen() {
+    const ids = [
+        'adminDashboard', 'productModal', 'leaderboardModal', 'azPurchaseHistoryModal',
+        'azRecorderSettingsModal', 'tourneyMatchModal', 'tourneyJoinModal',
+        'tourneyRosterModal', 'azProfileEditorOverlay', 'azPlayerProfileOverlay',
+        'azCustomDialogOverlay', 'azAvatarLightbox', 'refShareSheet', 'loginGateModal',
+        'azUniversalLoginOverlay', 'azRecLaunchCountdownOverlay'
+    ];
+    for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) return true;
+    }
+    return false;
+}
+
+// Universal Strict 1-Page-Per-Swipe Locked Pager (Impossible to skip 2+ pages or slide while copying!)
+function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, onCommitIndex, extraBlockCheck }) {
+    if (!viewportEl || !innerEl || viewportEl.dataset.lockedPager === '1') return;
+    viewportEl.dataset.lockedPager = '1';
+
+    // Hard lock against Android WebView programmatic scrollLeft shifting on input focus / copy handles
+    viewportEl.addEventListener('scroll', () => {
+        if (viewportEl.scrollLeft !== 0) viewportEl.scrollLeft = 0;
+    }, { passive: true });
+
+    let startX = 0;
+    let startY = 0;
+    let lastDx = 0;
+    let startTime = 0;
+    let mode = 'idle'; // idle | undecided | horizontal | blocked
+
+    const shouldBlockStart = (target) => {
+        if (typeof extraBlockCheck === 'function' && extraBlockCheck()) return true;
+        if (isEditableElement(document.activeElement)) return true;
+        if (hasActiveTextSelection()) return true;
+        if (target && target.closest(
+            'input, textarea, select, [contenteditable="true"], ' +
+            '.prod-color-slider, .palette-slider-track, .filter-chips-bar, ' +
+            '.tb-stage-wrap, .adm-sub-tabs, .tourney-mode-tabs, .pe-frame-slider, .pe-avatar-grid-4, .pe-frame-grid-4'
+        )) return true;
+        return false;
+    };
+
+    viewportEl.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) {
+            mode = 'blocked';
+            return;
+        }
+        if (shouldBlockStart(e.target)) {
+            mode = 'blocked';
+            return;
+        }
+        const t = e.touches[0];
+        startX = t.clientX;
+        startY = t.clientY;
+        lastDx = 0;
+        startTime = Date.now();
+        mode = 'undecided';
+    }, { passive: true });
+
+    viewportEl.addEventListener('touchmove', (e) => {
+        if (mode === 'blocked' || mode === 'idle' || !e.touches || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - startX;
+        const dy = t.clientY - startY;
+
+        if (mode === 'undecided') {
+            if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+            // Long-press (>260ms before moving) or active selection/focus = user is selecting/copying text -> BLOCK!
+            if ((Date.now() - startTime > 260) || hasActiveTextSelection() || isEditableElement(document.activeElement)) {
+                mode = 'blocked';
+                return;
+            }
+            // Must be clearly horizontal (horizontal > 1.5x vertical)
+            if (Math.abs(dy) * 1.5 >= Math.abs(dx)) {
+                mode = 'blocked';
+                return;
+            }
+            mode = 'horizontal';
+            innerEl.classList.add('is-dragging');
+        }
+
+        if (mode === 'horizontal') {
+            if (e.cancelable) e.preventDefault();
+            const w = viewportEl.clientWidth || window.innerWidth || 1;
+            const curIdx = getIndex();
+            let clampedDx = Math.max(-w, Math.min(w, dx));
+            if ((curIdx === 0 && clampedDx > 0) || (curIdx === pageCount - 1 && clampedDx < 0)) {
+                clampedDx *= 0.22;
+            }
+            lastDx = clampedDx;
+            innerEl.style.transform = 'translate3d(' + (-curIdx * w + clampedDx) + 'px, 0, 0)';
+        }
+    }, { passive: false });
+
+    const finishDrag = () => {
+        if (mode !== 'horizontal') {
+            mode = 'idle';
+            return;
+        }
+        mode = 'idle';
+        innerEl.classList.remove('is-dragging');
+
+        const w = viewportEl.clientWidth || window.innerWidth || 1;
+        const curIdx = getIndex();
+        const dt = Math.max(1, Date.now() - startTime);
+        const velocity = Math.abs(lastDx) / dt;
+
+        let nextIdx = curIdx;
+        // STRICT 1-PAGE STEP ONLY — even a fast hard fling moves maximum +/- 1 page!
+        if (Math.abs(lastDx) > w * 0.23 || (Math.abs(lastDx) > 45 && velocity > 0.35)) {
+            const step = lastDx < 0 ? 1 : -1;
+            nextIdx = Math.max(0, Math.min(pageCount - 1, curIdx + step));
+        }
+        onCommitIndex(nextIdx, nextIdx !== curIdx);
+    };
+
+    viewportEl.addEventListener('touchend', finishDrag, { passive: true });
+    viewportEl.addEventListener('touchcancel', finishDrag, { passive: true });
+}
 
 function normalizeSpaRoute(pathOrHref) {
     if (!pathOrHref) return null;
@@ -1830,52 +1963,18 @@ function hoistAdminModalToBody(rootEl) {
     }
 }
 
-function applySpaScrollVisuals() {
+function applySpaTransform(targetIdx, instant = false) {
     const host = document.getElementById('azSpaHost');
     if (!host) return;
-    const w = host.clientWidth || window.innerWidth || 1;
-    const progress = host.scrollLeft / w;
-    const views = host.querySelectorAll(':scope > .az-spa-view');
-
-    views.forEach((v, idx) => {
-        const dist = Math.min(1, Math.abs(progress - idx));
-        const op = 1 - (dist * 0.45);
-        v.style.opacity = dist < 0.005 ? '1' : op.toFixed(3);
-        const mainEl = v.firstElementChild;
-        if (mainEl) {
-            mainEl.style.transform = dist < 0.005 ? '' : ('scale(' + (1 - dist * 0.035).toFixed(4) + ')');
-        }
-    });
-
-    const nearestIdx = Math.min(__azSpaRoutes.length - 1, Math.max(0, Math.round(progress)));
-    const nextRoute = __azSpaRoutes[nearestIdx];
-
-    if (__azProgrammaticTargetIdx !== -1 && Math.abs(progress - __azProgrammaticTargetIdx) < 0.02) {
-        __azProgrammaticTargetIdx = -1;
+    const inner = host.querySelector(':scope > .az-spa-inner');
+    if (!inner) return;
+    host.scrollLeft = 0;
+    if (instant) inner.classList.add('is-dragging');
+    inner.style.transform = 'translate3d(' + (-targetIdx * 100) + '%, 0, 0)';
+    if (instant) {
+        inner.getBoundingClientRect();
+        inner.classList.remove('is-dragging');
     }
-
-    if (nextRoute && nextRoute !== __azCurrentSpaRoute) {
-        __azCurrentSpaRoute = nextRoute;
-        syncHeaderAndNavForRoute(nextRoute);
-
-        // Keep URL updated on manual finger swipe
-        if (__azProgrammaticTargetIdx === -1) {
-            const newUrl = nextRoute === 'index.html' ? '/' : '/' + nextRoute;
-            try { history.replaceState({ spaRoute: nextRoute }, '', newUrl); } catch (e) {}
-            if (navigator.vibrate) {
-                try { navigator.vibrate(8); } catch (err) {}
-            }
-        }
-
-        if (!__azMountedRoutes.has(nextRoute)) {
-            ensureRouteMounted(nextRoute);
-        }
-    }
-
-    if (__azSpaSettleTimer) clearTimeout(__azSpaSettleTimer);
-    __azSpaSettleTimer = setTimeout(() => {
-        onSpaRouteSettled(__azCurrentSpaRoute);
-    }, 130);
 }
 
 function onSpaRouteSettled(route) {
@@ -1898,18 +1997,18 @@ function getSpaHost() {
     if (!currentMain || !currentMain.parentNode) return null;
 
     document.body.classList.add('az-spa-shell');
-
-    // Hoist #adminDashboard out of <main> onto body so fixed fullscreen overlay never clips
     hoistAdminModalToBody(currentMain);
 
     host = document.createElement('div');
     host.id = 'azSpaHost';
     host.className = 'az-spa-track';
 
-    const existingFooter = document.querySelector('body > .legal-footer');
-    const currIdx = Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute));
+    const inner = document.createElement('div');
+    inner.className = 'az-spa-inner';
+    host.appendChild(inner);
 
-    // Create all 4 side-by-side native swipe slots in exact bottom-nav order
+    const existingFooter = document.querySelector('body > .legal-footer');
+
     __azSpaRoutes.forEach((route, idx) => {
         const view = document.createElement('section');
         view.className = 'az-spa-view';
@@ -1927,7 +2026,7 @@ function getSpaHost() {
                     '<div class="skeleton" style="height:120px;width:100%;border-radius:18px;"></div>' +
                 '</div>';
         }
-        host.appendChild(view);
+        inner.appendChild(view);
     });
 
     const topHeader = document.querySelector('header.top-header');
@@ -1946,30 +2045,29 @@ function getSpaHost() {
         else document.body.appendChild(socDiv);
     }
 
-    // Snap immediately to active route with 0ms delay
-    const snapInstantToActive = () => {
-        const idx = Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute));
-        const targetX = idx * (host.clientWidth || window.innerWidth || 0);
-        host.scrollLeft = targetX;
-        applySpaScrollVisuals();
-    };
-    snapInstantToActive();
-    requestAnimationFrame(snapInstantToActive);
+    const startIdx = Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute));
+    applySpaTransform(startIdx, true);
 
-    // 60fps native scroll listener (exact same buttery pattern as Admin Panel!)
-    host.addEventListener('scroll', () => {
-        if (__azSpaScrollRaf) return;
-        __azSpaScrollRaf = true;
-        requestAnimationFrame(() => {
-            __azSpaScrollRaf = false;
-            applySpaScrollVisuals();
-        });
-    }, { passive: true });
-
-    window.addEventListener('resize', () => {
-        const idx = Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute));
-        host.scrollLeft = idx * (host.clientWidth || window.innerWidth || 0);
-    }, { passive: true });
+    attachLockedOnePagePager({
+        viewportEl: host,
+        innerEl: inner,
+        pageCount: __azSpaRoutes.length,
+        getIndex: () => Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute)),
+        extraBlockCheck: () => isAnyBlockingModalOpen(),
+        onCommitIndex: (nextIdx, changed) => {
+            const nextRoute = __azSpaRoutes[nextIdx] || 'index.html';
+            applySpaTransform(nextIdx, false);
+            if (changed) {
+                __azCurrentSpaRoute = nextRoute;
+                syncHeaderAndNavForRoute(nextRoute);
+                const newUrl = nextRoute === 'index.html' ? '/' : '/' + nextRoute;
+                try { history.replaceState({ spaRoute: nextRoute }, '', newUrl); } catch (e) {}
+                if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) {} }
+                if (!__azMountedRoutes.has(nextRoute)) ensureRouteMounted(nextRoute);
+                onSpaRouteSettled(nextRoute);
+            }
+        }
+    });
 
     __azMountedRoutes.add(__azCurrentSpaRoute);
     return host;
@@ -2039,7 +2137,7 @@ async function ensureRouteMounted(route) {
 
     const host = getSpaHost();
     if (!host) return false;
-    const slot = host.querySelector(':scope > .az-spa-view[data-route="' + route + '"]');
+    const slot = host.querySelector('.az-spa-view[data-route="' + route + '"]');
     if (!slot) return false;
 
     const p = (async () => {
@@ -2053,7 +2151,6 @@ async function ensureRouteMounted(route) {
             const newMain = docParsed.querySelector('main.main-content');
             if (!newMain) return false;
 
-            // Hoist #adminDashboard out of prefetched admin.html onto body
             const prefetchedAdminDash = newMain.querySelector('#adminDashboard');
             if (prefetchedAdminDash && !document.getElementById('adminDashboard')) {
                 document.body.appendChild(document.adoptNode(prefetchedAdminDash));
@@ -2061,7 +2158,6 @@ async function ensureRouteMounted(route) {
                 prefetchedAdminDash.remove();
             }
 
-            // Adopt static route modals onto document.body
             const modalIds = ['productModal', 'leaderboardModal', 'refShareSheet', 'loginGateModal', 'tourneyJoinModal', 'tourneyMatchModal', 'tourneyRosterModal'];
             modalIds.forEach((mid) => {
                 if (document.getElementById(mid)) return;
@@ -2079,7 +2175,6 @@ async function ensureRouteMounted(route) {
 
             __azMountedRoutes.add(route);
             initRouteOnce(route);
-            applySpaScrollVisuals();
             return true;
         } catch (err) {
             console.warn('SPA prefetch skipped for ' + route + ':', err);
@@ -2140,11 +2235,15 @@ async function switchSpaRoute(route, pushHistory = true) {
     const targetIdx = __azSpaRoutes.indexOf(route);
     if (targetIdx === -1) return;
 
+    if (isEditableElement(document.activeElement)) {
+        try { document.activeElement.blur(); } catch (e) {}
+    }
+
     const notifDd = document.getElementById('notifDropdown');
     if (notifDd) notifDd.classList.add('hidden');
 
     if (route === __azCurrentSpaRoute) {
-        const activeView = host.querySelector(':scope > .az-spa-view[data-route="' + route + '"]');
+        const activeView = host.querySelector('.az-spa-view[data-route="' + route + '"]');
         if (activeView) activeView.scrollTo({ top: 0, behavior: 'smooth' });
         return;
     }
@@ -2152,10 +2251,6 @@ async function switchSpaRoute(route, pushHistory = true) {
     if (!__azMountedRoutes.has(route)) {
         ensureRouteMounted(route);
     }
-
-    __azProgrammaticTargetIdx = targetIdx;
-    if (__azProgrammaticClearTimer) clearTimeout(__azProgrammaticClearTimer);
-    __azProgrammaticClearTimer = setTimeout(() => { __azProgrammaticTargetIdx = -1; }, 750);
 
     __azCurrentSpaRoute = route;
     syncHeaderAndNavForRoute(route);
@@ -2165,8 +2260,8 @@ async function switchSpaRoute(route, pushHistory = true) {
         try { history.pushState({ spaRoute: route }, '', newUrl); } catch (e) {}
     }
 
-    const targetLeft = targetIdx * (host.clientWidth || window.innerWidth || 0);
-    host.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    applySpaTransform(targetIdx, false);
+    onSpaRouteSettled(route);
 }
 
 function initInstantSpaRouter() {
@@ -2186,7 +2281,6 @@ function initInstantSpaRouter() {
         switchSpaRoute(targetRoute, true);
     });
 
-    // Prefetch all remaining 3 tabs immediately so swiping is 100% ready at 0ms
     const prefetchAll = () => {
         __azSpaRoutes.forEach((r) => {
             if (r !== __azCurrentSpaRoute) ensureRouteMounted(r);
@@ -5394,13 +5488,35 @@ function scrollAdminPageToTop(pageId) {
     if (page) page.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function goToAdminSwipePage(pageIdx) {
+function ensureAdminSwipeInner() {
     const track = document.getElementById('adminSwipeTrack');
+    if (!track) return null;
+    let inner = track.querySelector(':scope > .adm-swipe-inner');
+    if (!inner) {
+        inner = document.createElement('div');
+        inner.className = 'adm-swipe-inner';
+        const pages = Array.from(track.querySelectorAll(':scope > .adm-swipe-page'));
+        pages.forEach(p => inner.appendChild(p));
+        track.appendChild(inner);
+    }
+    return inner;
+}
+
+function goToAdminSwipePage(pageIdx, instant = false) {
+    const track = document.getElementById('adminSwipeTrack');
+    const inner = ensureAdminSwipeInner();
     const tabBtns = document.querySelectorAll('.adm-tab-btn');
-    if (!track) return;
-    const targetLeft = pageIdx * track.clientWidth;
-    track.scrollTo({ left: targetLeft, behavior: 'smooth' });
-    tabBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === pageIdx));
+    if (!track || !inner) return;
+    const clamped = Math.max(0, Math.min(3, Number(pageIdx) || 0));
+    __azAdminPageIdx = clamped;
+    track.scrollLeft = 0;
+    if (instant) inner.classList.add('is-dragging');
+    inner.style.transform = 'translate3d(' + (-clamped * 100) + '%, 0, 0)';
+    if (instant) {
+        inner.getBoundingClientRect();
+        inner.classList.remove('is-dragging');
+    }
+    tabBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === clamped));
 }
 
 function initSettingsAndAdminPage() {
@@ -5454,29 +5570,32 @@ function initSettingsAndAdminPage() {
         adminForm.addEventListener('submit', (e) => e.preventDefault());
     }
 
-    // 4-Page Swipeable Horizontal Pager Sync
+    // 4-Page Locked 1-Step Transform Pager (Zero accidental slide while copying URLs!)
     const track = document.getElementById('adminSwipeTrack');
+    const admInner = ensureAdminSwipeInner();
     const tabBtns = document.querySelectorAll('.adm-tab-btn');
 
     tabBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
+            if (isEditableElement(document.activeElement)) {
+                try { document.activeElement.blur(); } catch (e) {}
+            }
             const idx = Number(btn.dataset.page || 0);
-            goToAdminSwipePage(idx);
+            goToAdminSwipePage(idx, false);
         });
     });
 
-    if (track) {
-        let rafPending = false;
-        track.addEventListener('scroll', () => {
-            if (rafPending) return;
-            rafPending = true;
-            requestAnimationFrame(() => {
-                rafPending = false;
-                const w = track.clientWidth || 1;
-                const idx = Math.min(3, Math.max(0, Math.round(track.scrollLeft / w)));
-                tabBtns.forEach((btn, i) => btn.classList.toggle('active', i === idx));
-            });
-        }, { passive: true });
+    if (track && admInner) {
+        goToAdminSwipePage(__azAdminPageIdx, true);
+        attachLockedOnePagePager({
+            viewportEl: track,
+            innerEl: admInner,
+            pageCount: 4,
+            getIndex: () => __azAdminPageIdx,
+            onCommitIndex: (nextIdx) => {
+                goToAdminSwipePage(nextIdx, false);
+            }
+        });
     }
 
     setupProductForm();
@@ -9792,85 +9911,10 @@ if (!isNativeAndroidApp()) {
 }
 /* AZ_V14_6_ADMIN_BACK_END */
 
-/* AZ_SWIPE_GUARD_V14_9_START */
-(function initSwipeGuardForCopyPaste() {
-    let unlockTimer = null;
-
-    function isEditableEl(el) {
-        if (!el || !el.tagName) return false;
-        const tag = el.tagName.toUpperCase();
-        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+/* AZ_UID_BADGE_TAP_V15_0_START */
+document.addEventListener('click', (e) => {
+    if (e.target.closest('#earnUsernameBadge')) {
+        openProfileEditorModal();
     }
-
-    function setSwipeTracksLocked(locked) {
-        const admTrack = document.getElementById('adminSwipeTrack');
-        const spaTrack = document.getElementById('azSpaHost');
-        if (admTrack) admTrack.classList.toggle('swipe-locked', locked);
-        if (spaTrack) spaTrack.classList.toggle('swipe-locked', locked);
-    }
-
-    function syncSwipeLockState() {
-        const activeEditable = isEditableEl(document.activeElement);
-        let hasTextSelected = false;
-        try {
-            const sel = window.getSelection();
-            hasTextSelected = Boolean(sel && sel.toString().trim().length > 0);
-        } catch (e) {}
-
-        if (activeEditable || hasTextSelected) {
-            if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
-            setSwipeTracksLocked(true);
-        } else {
-            if (unlockTimer) clearTimeout(unlockTimer);
-            unlockTimer = setTimeout(() => setSwipeTracksLocked(false), 180);
-        }
-    }
-
-    // Lock swipe immediately when touching or focusing inside any input/textarea/selectable text
-    document.addEventListener('focusin', (e) => {
-        if (isEditableEl(e.target)) {
-            if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
-            setSwipeTracksLocked(true);
-        }
-    }, true);
-
-    document.addEventListener('focusout', () => {
-        syncSwipeLockState();
-    }, true);
-
-    document.addEventListener('selectionchange', () => {
-        syncSwipeLockState();
-    });
-
-    document.addEventListener('touchstart', (e) => {
-        const t = e.target;
-        if (isEditableEl(t)) {
-            if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
-            setSwipeTracksLocked(true);
-            e.stopPropagation();
-        }
-    }, { capture: true, passive: true });
-
-    document.addEventListener('touchmove', (e) => {
-        const t = e.target;
-        if (isEditableEl(t)) {
-            e.stopPropagation();
-        }
-    }, { capture: true, passive: true });
-
-    // Ensure tapping the 4 Admin top tabs always works cleanly even if an input was focused
-    document.addEventListener('click', (e) => {
-        if (e.target.closest('.adm-tab-btn')) {
-            if (isEditableEl(document.activeElement)) {
-                try { document.activeElement.blur(); } catch (err) {}
-            }
-            if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
-            setSwipeTracksLocked(false);
-        }
-        // Tapping the Game UID pill on Tournament page opens Edit Profile directly
-        if (e.target.closest('#earnUsernameBadge')) {
-            openProfileEditorModal();
-        }
-    }, true);
-})();
-/* AZ_SWIPE_GUARD_V14_9_END */
+}, true);
+/* AZ_UID_BADGE_TAP_V15_0_END */

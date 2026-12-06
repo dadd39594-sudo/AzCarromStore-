@@ -1,7 +1,7 @@
 {
-  "v": "14.9",
+  "v": "15.0",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Fixed Admin Panel sliding while copying URLs, moved Carrom Pool Game UID into Edit Profile, removed leftover Monetag popups, and added live Tournaments to Notification Bell.",
-  "updatedAt": 1796599000000
+  "notes": "Rebuilt sliding engine with strict 1-page-per-swipe lock (never jumps 2-3 pages) and 100% locked swipe while selecting or copying URLs/text in Admin Panel.",
+  "updatedAt": 1796608000000
 }

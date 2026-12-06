@@ -7902,19 +7902,63 @@ body.az-spa-shell {
 }
 /* AZ_ESPORTS_CARD_V14_8_END */
 
-/* AZ_AUDIT_FIX_V14_9_START */
-.adm-swipe-track.swipe-locked,
-#azSpaHost.az-spa-track.swipe-locked {
-    overflow-x: hidden !important;
+/* AZ_VIEWPAGER_V15_0_START */
+/* Strict Hardware-Accelerated 1-Page-Per-Swipe Transform Pagers (Zero Accidental Slide) */
+#azSpaHost.az-spa-track {
+    overflow: hidden !important;
     scroll-snap-type: none !important;
+    touch-action: pan-y !important;
+    display: block !important;
 }
-.adm-input,
-.cyber-input,
-.search-input,
-input[type="url"],
-input[type="text"],
-textarea {
-    touch-action: pan-x pan-y !important;
-    overscroll-behavior-x: contain !important;
+.az-spa-inner {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* AZ_AUDIT_FIX_V14_9_END */
+.az-spa-inner.is-dragging {
+    transition: none !important;
+}
+.az-spa-view {
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    height: 100% !important;
+    scroll-snap-align: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+#adminSwipeTrack.adm-swipe-track {
+    overflow: hidden !important;
+    scroll-snap-type: none !important;
+    touch-action: pan-y !important;
+    display: block !important;
+    position: relative;
+}
+.adm-swipe-inner {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 100%;
+    will-change: transform;
+    transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.adm-swipe-inner.is-dragging {
+    transition: none !important;
+}
+.adm-swipe-page {
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    height: 100% !important;
+    scroll-snap-align: none !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+/* Keep Recorder Settings Sheet cleanly above Match Room */
+#azRecorderSettingsModal {
+    z-index: 4500 !important;
+}
+/* AZ_VIEWPAGER_V15_0_END */
