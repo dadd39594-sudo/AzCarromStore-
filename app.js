@@ -718,16 +718,33 @@ function syncHeaderInstantCache(userObj, isLoggedIn) {
     } catch (e) {}
 }
 
+function getSortedTournamentChampions() {
+    return allUsers
+        .filter(u =>
+            (Number(u.tourneyPoints) || 0) > 0 ||
+            (Number(u.tournamentWins) || 0) > 0 ||
+            (Number(u.tournamentsPlayed) || 0) > 0
+        )
+        .sort((a, b) => {
+            const ptsDiff = (Number(b.tourneyPoints) || 0) - (Number(a.tourneyPoints) || 0);
+            if (ptsDiff !== 0) return ptsDiff;
+            const winsDiff = (Number(b.tournamentWins) || 0) - (Number(a.tournamentWins) || 0);
+            if (winsDiff !== 0) return winsDiff;
+            const playedDiff = (Number(b.tournamentsPlayed) || 0) - (Number(a.tournamentsPlayed) || 0);
+            if (playedDiff !== 0) return playedDiff;
+            // Earlier champion/player stays above newer tied player
+            const aTime = Number(a.firstWinAt || a.firstTourneyAt || a.createdAt || Number.MAX_SAFE_INTEGER);
+            const bTime = Number(b.firstWinAt || b.firstTourneyAt || b.createdAt || Number.MAX_SAFE_INTEGER);
+            return aTime - bTime;
+        });
+}
+
 function getMyLiveRank() {
     const myUid = auth.currentUser ? auth.currentUser.uid : null;
-    if (!myUid) return 1;
-    const sorted = [...allUsers].sort((a, b) => {
-        const diff = (Number(b.points) || 0) - (Number(a.points) || 0);
-        if (diff !== 0) return diff;
-        return (Number(b.adsWatched) || 0) - (Number(a.adsWatched) || 0);
-    });
+    if (!myUid) return 0;
+    const sorted = getSortedTournamentChampions();
     const idx = sorted.findIndex(u => (u.uid || u.id) === myUid);
-    return idx !== -1 ? (idx + 1) : 1;
+    return idx !== -1 ? (idx + 1) : 0;
 }
 
 function openUniversalLoginModal() {
@@ -3504,10 +3521,9 @@ function closeLeaderboardModal(isFromPopState = false) {
 
 function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
     if (__azRankUpShowing) return;
-    const adModal = document.getElementById('adWatchModal');
-    if (adModal && !adModal.classList.contains('hidden')) return;
-
     __azRankUpShowing = true;
+    if (typeof window.azPlaySound === 'function') window.azPlaySound('rankup');
+
     let overlay = document.getElementById('azRankUpOverlay');
     if (!overlay) {
         overlay = document.createElement('div');
@@ -3518,18 +3534,18 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
 
     const jumpCount = Math.max(1, oldRank - newRank);
     const myName = escapeHtml((meUser && meUser.name) || 'You');
-    const myPts = Number((meUser && meUser.points) || 0);
+    const myPts = Number((meUser && meUser.tourneyPoints) || 0);
     const myImg = resolveUserAvatar(meUser);
 
     const oppName = escapeHtml((overtakenUser && overtakenUser.name) || 'Player #' + newRank);
-    const oppPts = Number((overtakenUser && overtakenUser.points) || Math.max(0, myPts - 10));
+    const oppPts = Number((overtakenUser && overtakenUser.tourneyPoints) || 0);
     const oppImg = resolveUserAvatar(overtakenUser);
 
     overlay.innerHTML =
         '<div class="az-rankup-card">' +
             '<button type="button" id="azRankUpCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
             '<div class="az-rankup-crown">🏆</div>' +
-            '<h3 class="az-rankup-title">Rank Up!</h3>' +
+            '<h3 class="az-rankup-title">Champion Rank Up!</h3>' +
             '<div class="az-rankup-pill">' +
                 '<span class="ru-old">#' + oldRank + '</span>' +
                 '<span class="ru-arrow">→</span>' +
@@ -3540,21 +3556,21 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
                 '<div class="ru-row ru-row-down">' +
                     '<div class="ru-row-left">' +
                         '<span class="ru-pos down">#' + (newRank + 1) + ' ▼</span>' +
-                        '<img src="' + oppImg + '" class="ru-avatar" alt="" onerror="this.src=\'https://placehold.co/60x60/0d1428/94a3b8?text=P\'">' +
+                        '<img src="' + oppImg + '" class="ru-avatar" alt="" onerror="this.src=\'images/Logo.png\'">' +
                         '<span class="ru-name">' + oppName + '</span>' +
                     '</div>' +
-                    '<span class="ru-pts">💎 ' + oppPts + '</span>' +
+                    '<span class="ru-pts">🏆 ' + oppPts + '</span>' +
                 '</div>' +
                 '<div class="ru-row ru-row-up">' +
                     '<div class="ru-row-left">' +
                         '<span class="ru-pos up">#' + newRank + ' ▲</span>' +
-                        '<img src="' + myImg + '" class="ru-avatar" alt="" onerror="this.src=\'https://placehold.co/60x60/0d1428/00f3ff?text=AZ\'">' +
+                        '<img src="' + myImg + '" class="ru-avatar" alt="" onerror="this.src=\'images/Logo.png\'">' +
                         '<span class="ru-name">' + myName + '</span>' +
                     '</div>' +
-                    '<span class="ru-pts up">💎 ' + myPts + '</span>' +
+                    '<span class="ru-pts up">🏆 ' + myPts + '</span>' +
                 '</div>' +
             '</div>' +
-            '<button type="button" id="azRankUpViewLbBtn" class="cyber-btn az-rankup-lb-btn">🏆 View Leaderboard</button>' +
+            '<button type="button" id="azRankUpViewLbBtn" class="cyber-btn az-rankup-lb-btn">🏆 View Champions</button>' +
         '</div>';
 
     overlay.classList.remove('hidden');
@@ -4229,9 +4245,9 @@ function openPlayerProfilePopup(userObj, rank) {
 
     const name = userObj.name || 'Player';
     const username = userObj.username || '@player';
-    const pts = Number(userObj.points) || 0;
-    const ads = Number(userObj.adsWatched) || 0;
-    const refs = Number(userObj.referralsCount) || 0;
+    const pts = Number(userObj.tourneyPoints) || 0;
+    const ads = Number(userObj.tournamentWins) || 0;
+    const refs = Number(userObj.tournamentsPlayed) || 0;
     const photoUrl = resolveUserAvatar(userObj);
     const frameSrc = resolveUserFrameSrc(userObj);
     const claimedIds = Array.isArray(userObj.claimedRewards) ? userObj.claimedRewards : [];
@@ -4303,15 +4319,15 @@ function openPlayerProfilePopup(userObj, rank) {
                     '<span class="pprof-stat-val cyan">#' + rank + '</span>' +
                 '</div>' +
                 '<div class="pprof-stat-box">' +
-                    '<span class="pprof-stat-label">Points</span>' +
-                    '<span class="pprof-stat-val cyan">💎 ' + pts + '</span>' +
+                    '<span class="pprof-stat-label">T-Pts</span>' +
+                    '<span class="pprof-stat-val cyan">🏆 ' + pts + '</span>' +
                 '</div>' +
                 '<div class="pprof-stat-box">' +
-                    '<span class="pprof-stat-label">Ads</span>' +
+                    '<span class="pprof-stat-label">Wins</span>' +
                     '<span class="pprof-stat-val green">' + ads + '</span>' +
                 '</div>' +
                 '<div class="pprof-stat-box">' +
-                    '<span class="pprof-stat-label">Refs</span>' +
+                    '<span class="pprof-stat-label">Played</span>' +
                     '<span class="pprof-stat-val">' + refs + '</span>' +
                 '</div>' +
             '</div>' +
@@ -4354,13 +4370,7 @@ function openPlayerProfilePopup(userObj, rank) {
 /* AZ_PLAYER_PROFILE_POPUP_V12_3_2_END */
 
 function renderLeaderboard(checkRankUp = false) {
-    const sortedAll = [...allUsers].sort((a, b) => {
-        const diff = (Number(b.points) || 0) - (Number(a.points) || 0);
-        if (diff !== 0) return diff;
-        const adsDiff = (Number(b.adsWatched) || 0) - (Number(a.adsWatched) || 0);
-        if (adsDiff !== 0) return adsDiff;
-        return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
-    });
+    const sortedAll = getSortedTournamentChampions();
 
     const myUid = auth.currentUser ? auth.currentUser.uid : null;
     const myRankIndex = myUid ? sortedAll.findIndex(u => (u.uid || u.id) === myUid) : -1;
@@ -4391,7 +4401,7 @@ function renderLeaderboard(checkRankUp = false) {
     });
 
     if (checkRankUp && isLiveUsersLoaded && myUid && myRank > 0 && sortedAll.length > 1) {
-        const storageKey = 'az_last_rank_' + myUid;
+        const storageKey = 'az_last_trank_' + myUid;
         const savedRank = Number(localStorage.getItem(storageKey) || '0');
         if (savedRank === 0) {
             localStorage.setItem(storageKey, String(myRank));
@@ -4409,11 +4419,20 @@ function renderLeaderboard(checkRankUp = false) {
 
     const listContainer = document.getElementById('leaderboardList');
     const podiumContainer = document.getElementById('lbPodiumContainer');
+    const lbStatusPill = document.querySelector('#leaderboardModal .fsp-status-pill');
+    if (lbStatusPill) {
+        lbStatusPill.innerHTML = '<span class="live-dot"></span>' + sortedAll.length + ' Players';
+    }
     if (!listContainer) return;
 
     if (sortedAll.length === 0) {
         if (podiumContainer) podiumContainer.innerHTML = '';
-        listContainer.innerHTML = '<p style="text-align: center; color: var(--text-muted); font-size: 0.84rem; padding: 24px;">No players yet</p>';
+        listContainer.innerHTML =
+            '<div class="glass-panel" style="padding:30px 18px; text-align:center; border-radius:18px;">' +
+                '<div style="font-size:2.1rem; margin-bottom:6px;">🏆</div>' +
+                '<div style="font-weight:800; color:var(--text-primary); margin-bottom:4px;">No Tournament Champions Yet</div>' +
+                '<p style="color:var(--text-muted); font-size:0.78rem; line-height:1.5;">Join a tournament to enter the Leaderboard! Win the Final to earn <strong>+100 Pts</strong> and claim #1.</p>' +
+            '</div>';
         return;
     }
 
@@ -4432,9 +4451,12 @@ function renderLeaderboard(checkRankUp = false) {
                 ? '<span class="lb-move-chip ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + move.diff + '</span>'
                 : '';
             const isMe = myUid && uid === myUid;
-            const avatarSrc = resolveUserAvatar(u);
+            const avatarSrc = u.tourneyLogo || resolveUserAvatar(u);
             const frameSrc = resolveUserFrameSrc(u);
             const podSize = rank === 1 ? 'az-av-podium-1' : 'az-av-podium';
+            const tPts = Number(u.tourneyPoints) || 0;
+            const tWins = Number(u.tournamentWins) || 0;
+            const tPlayed = Number(u.tournamentsPlayed) || 0;
 
             const card = document.createElement('div');
             card.className = 'lb-podium-card lb-clickable podium-rank-' + rank + (isMe ? ' is-me' : '') + (move ? ' rank-moved-' + move.dir : '');
@@ -4448,7 +4470,8 @@ function renderLeaderboard(checkRankUp = false) {
                     '<span class="podium-num">#' + rank + '</span>' +
                 '</div>' +
                 '<div class="podium-name">' + escapeHtml(u.name || 'Player') + '</div>' +
-                '<div class="podium-pts">💎 ' + (Number(u.points) || 0) + '</div>';
+                '<div class="podium-pts">🏆 ' + tPts + '</div>' +
+                '<div class="podium-sub-stat">' + tWins + 'W • ' + tPlayed + 'P</div>';
 
             card.addEventListener('click', () => openPlayerProfilePopup(u, rank));
             card.addEventListener('keydown', (e) => {
@@ -4461,8 +4484,8 @@ function renderLeaderboard(checkRankUp = false) {
         });
     }
 
-    const restList = sortedAll.slice(3, 50);
-    if (myRankIndex >= 50) {
+    const restList = sortedAll.slice(3, 100);
+    if (myRankIndex >= 100) {
         restList.push(sortedAll[myRankIndex]);
     }
 
@@ -4473,12 +4496,14 @@ function renderLeaderboard(checkRankUp = false) {
         const uid = u.uid || u.id;
         const rank = sortedAll.findIndex(x => (x.uid || x.id) === uid) + 1;
         const isMe = myUid && uid === myUid;
-        const hasClaimed = (Array.isArray(u.claimedRewards) && u.claimedRewards.length > 0) || Number(u.totalClaims || 0) > 0;
+        const tPts = Number(u.tourneyPoints) || 0;
+        const tWins = Number(u.tournamentWins) || 0;
+        const tPlayed = Number(u.tournamentsPlayed) || 0;
         const move = movementMap.get(uid);
         const moveTag = move
             ? '<span class="lb-move-inline ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + '</span>'
             : '';
-        const avatarSrc = resolveUserAvatar(u);
+        const avatarSrc = u.tourneyLogo || resolveUserAvatar(u);
         const frameSrc = resolveUserFrameSrc(u);
 
         const row = document.createElement('div');
@@ -4493,12 +4518,12 @@ function renderLeaderboard(checkRankUp = false) {
                     '<div class="lb-row-name-line">' +
                         '<span class="lb-row-name">' + escapeHtml(u.name || 'Player') + '</span>' +
                         moveTag +
-                        (hasClaimed ? '<span class="lb-claimed-tag">Claimed</span>' : '') +
+                        (tWins > 0 ? '<span class="lb-wins-chip">👑 ' + tWins + ' Win' + (tWins > 1 ? 's' : '') + '</span>' : '') +
                     '</div>' +
-                    '<span class="lb-row-user">' + escapeHtml(u.username || '@player') + '</span>' +
+                    '<span class="lb-row-user">' + escapeHtml(u.carromUid || u.username || '@player') + ' • ' + tPlayed + ' Played</span>' +
                 '</div>' +
             '</div>' +
-            '<div class="lb-row-pts">💎 ' + (Number(u.points) || 0) + '</div>';
+            '<div class="lb-row-pts">🏆 ' + tPts + '</div>';
 
         row.addEventListener('click', () => openPlayerProfilePopup(u, rank));
         row.addEventListener('keydown', (e) => {
@@ -7317,10 +7342,18 @@ function initTournamentFirestoreListeners() {
                             dispatchStoreNotification('✅ Slot Approved!', 'You are now seated in the ' + (t.title || 'Tournament') + ' Bracket!', t.sponsorLogo || 'images/Logo.png', 'earn.html', 'tourney_approved_' + t.id);
                         }
                     }
+                    const oldAdvAt = Number((old.lastAdvanceEvent && old.lastAdvanceEvent.at) || 0);
+                    const newAdvAt = Number((t.lastAdvanceEvent && t.lastAdvanceEvent.at) || 0);
+                    if (newAdvAt > oldAdvAt && t.lastAdvanceEvent) {
+                        if (typeof window.azPlaySound === 'function') window.azPlaySound('advance');
+                        dispatchStoreNotification('⚡ Next Round!', (t.lastAdvanceEvent.playerName || 'Player') + ' moved to ' + (t.lastAdvanceEvent.roundName || 'Next Round') + '!', t.sponsorLogo || 'images/Logo.png', 'earn.html', 'tourney_adv_' + newAdvAt);
+                    }
                     if (old.status !== 'live' && t.status === 'live') {
+                        if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
                         dispatchStoreNotification('⚔️ Tournament Started!', (t.title || 'Tournament') + ' Round 1 is LIVE!', t.sponsorLogo || 'images/Logo.png', 'earn.html', 'tourney_live_' + t.id);
                     } else if (old.status !== 'completed' && t.status === 'completed' && t.winner) {
-                        dispatchStoreNotification('👑 Champion Crowned!', (t.winner.name || 'Winner') + ' won ' + (t.title || 'Tournament') + '!', t.winner.logo || 'images/Logo.png', 'earn.html', 'tourney_win_' + t.id);
+                        if (typeof window.azPlaySound === 'function') window.azPlaySound('champion');
+                        dispatchStoreNotification('👑 Champion Crowned! (+100 Pts)', (t.winner.name || 'Winner') + ' won ' + (t.title || 'Tournament') + '!', t.winner.logo || 'images/Logo.png', 'earn.html', 'tourney_win_' + t.id);
                     }
                 }
             });
@@ -8476,6 +8509,16 @@ async function approveJoinRequest(tourneyId, playerUid) {
             pendingRequests: remainingReqs,
             rounds: updatedRounds
         });
+        const existingUser = allUsers.find(u => (u.uid || u.id) === approvedPlayer.uid);
+        const userUpdates = {
+            tournamentsPlayed: increment(1),
+            carromUid: approvedPlayer.carromUid,
+            lastTourneyAt: Date.now()
+        };
+        if (approvedPlayer.logo) userUpdates.tourneyLogo = approvedPlayer.logo;
+        if (!existingUser || !existingUser.firstTourneyAt) userUpdates.firstTourneyAt = Date.now();
+        updateDoc(doc(db, "users", approvedPlayer.uid), userUpdates).catch(() => {});
+        if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
         showCustomAlert({ icon: '✅', title: 'Player Seated!', message: approvedPlayer.name + ' (' + approvedPlayer.carromUid + ') has been approved and seated directly into the Bracket!' });
     } catch (err) {
         console.error('Approve join request error:', err);
@@ -8697,23 +8740,40 @@ async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
     match.winnerUid = winnerUid;
     const updates = { rounds: roundsCopy };
 
-    if (rIdx + 1 < roundsCopy.length) {
+    const isFinalRound = (rIdx + 1 >= roundsCopy.length);
+    if (!isFinalRound) {
         const nextM = roundsCopy[rIdx + 1].matches[Math.floor(mIdx / 2)];
         const promotedPlayer = { ...winPlayer, promotedAt: Date.now() };
         if (mIdx % 2 === 0) nextM.p1 = promotedPlayer;
         else nextM.p2 = promotedPlayer;
+        updates.lastAdvanceEvent = {
+            playerName: winPlayer.name || 'Player',
+            roundName: getRoundName(rIdx + 1, roundsCopy.length),
+            at: Date.now()
+        };
     } else {
         updates.status = 'completed';
         updates.winner = winPlayer;
         updates.completedAt = Date.now();
-        updateDoc(doc(db, "users", winnerUid), {
-            points: increment(50),
-            tournamentWins: increment(1)
-        }).catch(() => {});
+        const existingWinner = allUsers.find(u => (u.uid || u.id) === winnerUid);
+        const winUpdates = {
+            tourneyPoints: increment(100),
+            tournamentWins: increment(1),
+            lastWinAt: Date.now()
+        };
+        if (!existingWinner || !existingWinner.firstWinAt) winUpdates.firstWinAt = Date.now();
+        if (!existingWinner || !(Number(existingWinner.tournamentsPlayed) > 0)) {
+            winUpdates.tournamentsPlayed = increment(1);
+            winUpdates.firstTourneyAt = Date.now();
+        }
+        updateDoc(doc(db, "users", winnerUid), winUpdates).catch(() => {});
     }
 
     try {
         await updateDoc(doc(db, "tournaments", tourneyId), updates);
+        if (typeof window.azPlaySound === 'function') {
+            window.azPlaySound(isFinalRound ? 'champion' : 'advance');
+        }
     } catch (err) {
         showCustomAlert('Could not advance winner.');
     }
@@ -8780,3 +8840,154 @@ window.rejectJoinRequest = rejectJoinRequest;
 window.editTourneyRule = editTourneyRule;
 window.deleteTourneyRule = deleteTourneyRule;
 /* AZ_TOURNAMENT_HUB_V14_3_END */
+
+/* AZ_PREMIUM_SOUND_ENGINE_V14_3_4_START */
+let __azAudioCtx = null;
+let __azLastSoundKey = '';
+let __azLastSoundTime = 0;
+
+function getAzAudioCtx() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!__azAudioCtx) __azAudioCtx = new AudioCtx();
+    if (__azAudioCtx.state === 'suspended') {
+        __azAudioCtx.resume().catch(() => {});
+    }
+    return __azAudioCtx;
+}
+
+// Unlock audio smoothly on first user interaction
+document.addEventListener('pointerdown', () => {
+    try { getAzAudioCtx(); } catch (e) {}
+}, { once: true, passive: true });
+
+function isAzSoundMuted() {
+    return localStorage.getItem('az_sound_muted') === '1';
+}
+
+function playToneNote(ctx, freq, startOffset, duration, type, peakGain) {
+    const now = ctx.currentTime + startOffset;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peakGain, now + 0.018);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+}
+
+window.azPlaySound = function(kind = 'tap') {
+    if (isAzSoundMuted()) return;
+    const nowMs = Date.now();
+    // Deduplicate rapid same-event triggers (e.g., Admin click + Firestore echo)
+    if (kind === __azLastSoundKey && (nowMs - __azLastSoundTime) < 600) return;
+    __azLastSoundKey = kind;
+    __azLastSoundTime = nowMs;
+
+    const ctx = getAzAudioCtx();
+    if (!ctx) return;
+
+    try {
+        if (kind === 'advance') {
+            // Premium Esports Bracket Promotion (Rising Shimmer Triad + Airy Sweep)
+            playToneNote(ctx, 523.25, 0.00, 0.20, 'triangle', 0.14); // C5
+            playToneNote(ctx, 659.25, 0.08, 0.22, 'triangle', 0.15); // E5
+            playToneNote(ctx, 783.99, 0.16, 0.26, 'sine',     0.16); // G5
+            playToneNote(ctx, 1046.5, 0.25, 0.42, 'sine',     0.18); // C6
+            playToneNote(ctx, 1567.9, 0.27, 0.36, 'sine',     0.07); // G6 harmonic shimmer
+            if (navigator.vibrate) navigator.vibrate([18, 35, 25]);
+        } else if (kind === 'champion') {
+            // Grand Champion Victory Fanfare (+100 Pts)
+            playToneNote(ctx, 261.63, 0.00, 0.55, 'triangle', 0.12); // C4 warm bass
+            playToneNote(ctx, 523.25, 0.00, 0.22, 'triangle', 0.15); // C5
+            playToneNote(ctx, 659.25, 0.11, 0.22, 'triangle', 0.15); // E5
+            playToneNote(ctx, 783.99, 0.22, 0.25, 'triangle', 0.16); // G5
+            playToneNote(ctx, 987.77, 0.34, 0.22, 'sine',     0.14); // B5
+            playToneNote(ctx, 1046.5, 0.44, 0.72, 'triangle', 0.19); // C6 peak
+            playToneNote(ctx, 1318.5, 0.46, 0.68, 'sine',     0.11); // E6 chord
+            playToneNote(ctx, 1567.9, 0.48, 0.68, 'sine',     0.09); // G6 shimmer
+            if (navigator.vibrate) navigator.vibrate([30, 40, 30, 40, 60]);
+        } else if (kind === 'rankup') {
+            // Leaderboard Overtake Power-Up Chime
+            playToneNote(ctx, 587.33, 0.00, 0.18, 'triangle', 0.13); // D5
+            playToneNote(ctx, 739.99, 0.09, 0.20, 'triangle', 0.14); // F#5
+            playToneNote(ctx, 880.00, 0.18, 0.24, 'sine',     0.15); // A5
+            playToneNote(ctx, 1174.6, 0.28, 0.44, 'sine',     0.17); // D6
+        } else if (kind === 'success') {
+            // Clean Glassy Confirmation Chime
+            playToneNote(ctx, 783.99, 0.00, 0.14, 'sine', 0.11);
+            playToneNote(ctx, 1046.5, 0.09, 0.24, 'sine', 0.13);
+        } else {
+            // Ultra-subtle tactile UI click
+            playToneNote(ctx, 640, 0.00, 0.045, 'sine', 0.05);
+        }
+    } catch (e) {}
+};
+
+function syncTourneySoundButtonUI() {
+    const btn = document.getElementById('tourneySoundToggleBtn');
+    if (!btn) return;
+    const muted = isAzSoundMuted();
+    btn.textContent = muted ? '🔇' : '🔊';
+    btn.classList.toggle('muted', muted);
+}
+
+// Bind Sound Toggle, Tab Click Sounds & Season Reset button cleanly via delegation
+document.addEventListener('click', async (e) => {
+    const soundBtn = e.target.closest('#tourneySoundToggleBtn');
+    if (soundBtn) {
+        const nextMuted = !isAzSoundMuted();
+        localStorage.setItem('az_sound_muted', nextMuted ? '1' : '0');
+        syncTourneySoundButtonUI();
+        if (!nextMuted) window.azPlaySound('advance');
+        return;
+    }
+
+    if (e.target.closest('.tourney-mode-tabs .earn-mode-btn, .tb-match-card')) {
+        window.azPlaySound('tap');
+        return;
+    }
+
+    const resetBtn = e.target.closest('#btnResetTourneyLb');
+    if (resetBtn) {
+        if (!isSuperAdmin()) return;
+        const ok = await showCustomConfirm({
+            icon: '🧹',
+            title: 'Reset Season Leaderboard',
+            message: 'Reset all tournament points, wins & played counts to 0 for a brand-new season?',
+            confirmText: 'Reset All',
+            cancelText: 'Cancel',
+            danger: true
+        });
+        if (!ok) return;
+        resetBtn.disabled = true;
+        resetBtn.textContent = '⏳ Resetting...';
+        try {
+            const participants = getSortedTournamentChampions();
+            for (const u of participants) {
+                const uid = u.uid || u.id;
+                if (!uid) continue;
+                await updateDoc(doc(db, "users", uid), {
+                    tourneyPoints: 0,
+                    tournamentWins: 0,
+                    tournamentsPlayed: 0,
+                    firstTourneyAt: 0,
+                    firstWinAt: 0
+                }).catch(() => {});
+            }
+            window.azPlaySound('success');
+            showCustomAlert({ icon: '✅', title: 'Leaderboard Reset!', message: 'Season Leaderboard is now clean and ready for the next tournament.' });
+        } finally {
+            resetBtn.disabled = false;
+            resetBtn.textContent = '🧹 Reset All Tournament Points';
+        }
+    }
+});
+
+// Sync sound button icon whenever Tournament page mounts
+setInterval(syncTourneySoundButtonUI, 1200);
+/* AZ_PREMIUM_SOUND_ENGINE_V14_3_4_END */
