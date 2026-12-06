@@ -1,7 +1,7 @@
 {
-  "v": "14.3",
+  "v": "14.4",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Carrom Tournament Arena + Built-in Pro Screen Recorder (4K/8K Auto, Floating Timer, Pause/Play, Brush Tool, Gallery/SD Save & Fair-Play Anti-Cheat).",
-  "updatedAt": 1796535000000
+  "notes": "XRecorder-style Circular Ball, Radial Arc Vector Controls, Auto Edge-Hide Fade, In-Popup Quick Settings, Clean YouTube Mode & Internal Game Audio (Zero Mic).",
+  "updatedAt": 1796548000000
 }
