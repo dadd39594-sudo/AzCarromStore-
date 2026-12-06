@@ -1,7 +1,7 @@
 {
-  "v": "14.6",
+  "v": "14.7",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Admin-only Bracket Remove button, Hardware Back button closes popups cleanly, 5s Carrom Launch Countdown, 1-Tap Floating Ball, Adaptive Anti-Hang Protection & Subtle AZ Carrom Store Video Watermark.",
-  "updatedAt": 1796574000000
+  "notes": "Fixed recorder start pulling AZ Carrom Store to the front \u2014 recording now starts seamlessly right inside Carrom Pool.",
+  "updatedAt": 1796582000000
 }

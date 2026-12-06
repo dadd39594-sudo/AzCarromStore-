@@ -1770,7 +1770,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '14.6';
+const AZ_APP_VERSION = '14.7';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
