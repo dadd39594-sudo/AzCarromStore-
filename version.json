@@ -1,7 +1,7 @@
 {
-  "v": "15.0",
+  "v": "15.1",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Rebuilt sliding engine with strict 1-page-per-swipe lock (never jumps 2-3 pages) and 100% locked swipe while selecting or copying URLs/text in Admin Panel.",
-  "updatedAt": 1796608000000
+  "notes": "Added Drops-style Tournament Card Banner/Thumbnail (keeping AZ Carrom Store logo intact), fixed bracket resize on edit, cleaned notification bell feed, and fixed profile Champions rank & JSON restore.",
+  "updatedAt": 1796617000000
 }

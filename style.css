@@ -7962,3 +7962,65 @@ body.az-spa-shell {
     z-index: 4500 !important;
 }
 /* AZ_VIEWPAGER_V15_0_END */
+
+/* AZ_TOURNEY_BANNER_V15_1_START */
+.ec-banner-wrap {
+    position: relative;
+    width: 100%;
+    height: 175px;
+    background: #0b1020;
+    overflow: hidden;
+    border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+}
+.ec-banner-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    display: block;
+}
+.ec-banner-fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 52px;
+    background: linear-gradient(180deg, transparent 0%, rgba(13, 22, 48, 0.92) 100%);
+    pointer-events: none;
+}
+:is(body.light-mode, html.light-mode body) .ec-banner-fade {
+    background: linear-gradient(180deg, transparent 0%, rgba(220, 232, 248, 0.9) 100%);
+}
+.ec-banner-overlay-top {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 2;
+}
+.ec-banner-overlay-top .ec-game-tag {
+    background: rgba(11, 16, 32, 0.78);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    color: #00f3ff;
+    border-color: rgba(0, 243, 255, 0.45);
+}
+.ec-banner-overlay-top .tc-status-pill {
+    background: rgba(11, 16, 32, 0.82);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+.ec-hero.has-banner {
+    padding-top: 11px;
+}
+.ec-hero.has-banner .ec-hero-top {
+    display: none;
+}
+.ec-hero.has-banner .ec-hero-bg-ring {
+    opacity: 0.08;
+}
+/* AZ_TOURNEY_BANNER_V15_1_END */
