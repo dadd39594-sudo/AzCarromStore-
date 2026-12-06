@@ -945,7 +945,7 @@ public class MainActivity extends Activity {
         if (requestCode == RC_SCREEN_CAPTURE) {
             if (resultCode == RESULT_OK && data != null) {
                 Intent svc = new Intent(this, ScreenRecordService.class);
-                svc.setAction(ScreenRecordService.ACTION_START);
+                svc.setAction(ScreenRecordService.ACTION_BEGIN_RECORD);
                 svc.putExtra("resultCode", resultCode);
                 svc.putExtra("resultData", data);
                 svc.putExtra("matchCode", pendMatchCode);
