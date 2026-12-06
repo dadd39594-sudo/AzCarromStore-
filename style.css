@@ -7166,68 +7166,92 @@ body.az-spa-shell {
     font-size: 0.68rem; font-weight: 700; color: var(--text-muted); text-align: center; margin-bottom: 6px;
 }
 .tb-stage-wrap {
-    overflow-x: auto; padding: 8px 4px 18px;
+    overflow-x: auto; padding: 8px 6px 18px;
     overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch;
 }
 .tb-tree {
-    display: flex; align-items: stretch; gap: 26px; min-width: max-content; padding: 4px;
+    display: flex; align-items: stretch; gap: 28px; min-width: max-content; padding: 4px 6px;
 }
-.tb-round-col {
-    display: flex; flex-direction: column; width: 214px;
+.tb-round-col,
+.tb-champ-col {
+    display: flex; flex-direction: column; width: 214px; flex-shrink: 0;
 }
+.tb-champ-col { width: 186px; }
 .tb-round-head {
-    text-align: center; padding: 6px 10px; border-radius: 999px;
+    height: 28px; line-height: 28px; text-align: center; padding: 0 10px; border-radius: 999px;
     font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
     color: var(--accent-cyan); background: var(--bg-surface); box-shadow: var(--neu-shadow-in);
     margin-bottom: 12px; flex-shrink: 0;
 }
+.tb-round-head.tb-champ-head {
+    color: #fbbf24;
+    border: 1px solid rgba(251, 191, 36, 0.3);
+}
 .tb-round-matches {
-    flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 16px;
+    flex: 1; display: flex; flex-direction: column; gap: 0;
 }
 .tb-match-wrap {
     position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    padding: 8px 0;
 }
-/* Glowing Bracket Connector Lines */
-.tb-round-col:not(.is-final) .tb-match-wrap::after {
+
+/* Seamless Auto-Scaling Rounded Bracket Connectors (Works for 4, 8 & 16 Players) */
+.tb-round-col:not(.is-final) .tb-match-wrap:nth-child(odd)::after {
     content: "";
     position: absolute;
-    right: -14px;
+    right: -15px;
     top: 50%;
+    width: 15px;
+    height: calc(50% + 1px);
+    border-top: 2px solid rgba(0, 243, 255, 0.55);
+    border-right: 2px solid rgba(0, 243, 255, 0.55);
+    border-top-right-radius: 8px;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+.tb-round-col:not(.is-final) .tb-match-wrap:nth-child(even)::after {
+    content: "";
+    position: absolute;
+    right: -15px;
+    top: 0;
+    width: 15px;
+    height: 50%;
+    border-bottom: 2px solid rgba(0, 243, 255, 0.55);
+    border-right: 2px solid rgba(0, 243, 255, 0.55);
+    border-bottom-right-radius: 8px;
+    box-sizing: border-box;
+    pointer-events: none;
+}
+.tb-round-col:not(:first-child) .tb-match-wrap::before {
+    content: "";
+    position: absolute;
+    left: -14px;
+    top: 50%;
+    transform: translateY(-50%);
     width: 14px;
     height: 2px;
-    background: rgba(0, 243, 255, 0.45);
+    background: rgba(0, 243, 255, 0.55);
+    pointer-events: none;
 }
-.tb-round-col:not(.is-final) .tb-match-wrap:nth-child(odd)::before {
+/* Final Match -> Champion Golden Connector */
+.tb-round-col.is-final .tb-match-wrap::after {
     content: "";
     position: absolute;
-    right: -14px;
+    right: -28px;
     top: 50%;
-    height: calc(50% + 16px);
-    width: 14px;
-    border-right: 2px solid rgba(0, 243, 255, 0.45);
-}
-.tb-round-col:not(.is-final) .tb-match-wrap:nth-child(even)::before {
-    content: "";
-    position: absolute;
-    right: -14px;
-    bottom: 50%;
-    height: calc(50% + 16px);
-    width: 14px;
-    border-right: 2px solid rgba(0, 243, 255, 0.45);
-}
-.tb-round-col:not(:first-child) .tb-match-card::before {
-    content: "";
-    position: absolute;
-    left: -13px;
-    top: 50%;
-    width: 12px;
+    transform: translateY(-50%);
+    width: 28px;
     height: 2px;
-    background: rgba(0, 243, 255, 0.45);
+    background: linear-gradient(90deg, rgba(0, 243, 255, 0.6), rgba(251, 191, 36, 0.85));
+    pointer-events: none;
 }
 
 .tb-match-card {
-    position: relative; padding: 8px; border-radius: 16px;
-    background: var(--bg-surface); border: 1px solid rgba(0, 243, 255, 0.24);
+    position: relative; width: 100%; padding: 8px; border-radius: 16px;
+    background: var(--bg-surface); border: 1px solid rgba(0, 243, 255, 0.26);
     box-shadow: var(--neu-shadow-out-sm); display: flex; flex-direction: column; gap: 6px;
     cursor: pointer; transition: transform 0.16s ease, border-color 0.2s ease;
 }
@@ -7278,9 +7302,8 @@ body.az-spa-shell {
 }
 .tb-slot.empty .tb-slot-uid { color: var(--text-muted); }
 
-.tb-champ-col { display: flex; flex-direction: column; justify-content: center; width: 184px; padding-top: 28px; }
 .tb-champ-card {
-    padding: 18px 12px; border-radius: 20px; background: var(--bg-surface);
+    width: 100%; padding: 18px 12px; border-radius: 20px; background: var(--bg-surface);
     border: 1.5px solid rgba(251, 191, 36, 0.6);
     box-shadow: var(--neu-shadow-out), 0 0 24px rgba(251, 191, 36, 0.25); text-align: center;
 }

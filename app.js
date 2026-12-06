@@ -8023,13 +8023,15 @@ function renderTournamentBracket() {
     const champCol = document.createElement('div');
     champCol.className = 'tb-champ-col';
     champCol.innerHTML =
-        '<div class="tb-champ-card">' +
-            '<div style="font-size:1.8rem;">👑</div>' +
-            '<div style="font-size:0.66rem; font-weight:800; color:#fbbf24; text-transform:uppercase;">Champion</div>' +
-            (tourney.winner ? ('<img src="' + escapeHtml(tourney.winner.logo || 'images/Logo.png') + '" class="tb-champ-logo" alt="" onerror="this.src=\'images/Logo.png\'">') : '') +
-            '<div style="font-size:0.9rem; font-weight:800; color:var(--text-primary); margin-top:4px;">' + escapeHtml(tourney.winner ? tourney.winner.name : 'Awaiting Final') + '</div>' +
-            (tourney.winner && tourney.winner.carromUid ? '<div style="font-size:0.68rem; font-weight:700; color:var(--accent-cyan); margin-top:2px;">' + escapeHtml(tourney.winner.carromUid) + '</div>' : '') +
-        '</div>';
+        '<div class="tb-round-head tb-champ-head">👑 Champion</div>' +
+        '<div class="tb-round-matches"><div class="tb-match-wrap">' +
+            '<div class="tb-champ-card">' +
+                '<div style="font-size:1.8rem;">🏆</div>' +
+                (tourney.winner ? ('<img src="' + escapeHtml(tourney.winner.logo || 'images/Logo.png') + '" class="tb-champ-logo" alt="" onerror="this.src=\'images/Logo.png\'">') : '') +
+                '<div style="font-size:0.9rem; font-weight:800; color:var(--text-primary); margin-top:4px;">' + escapeHtml(tourney.winner ? tourney.winner.name : 'Awaiting Final') + '</div>' +
+                (tourney.winner && tourney.winner.carromUid ? '<div style="font-size:0.68rem; font-weight:700; color:var(--accent-cyan); margin-top:2px;">' + escapeHtml(tourney.winner.carromUid) + '</div>' : '') +
+            '</div>' +
+        '</div></div>';
     tree.appendChild(champCol);
 
     stage.replaceChildren(tree);
