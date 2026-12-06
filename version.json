@@ -1,7 +1,7 @@
 {
-  "v": "14.5",
+  "v": "14.6",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "XRecorder Standby Ball (stays in Carrom Pool on stop), Symmetric Radial Arc, Vector Brush with Active Color Selector, Shake-to-Stop, Dark/Light Theme Sync & Third-Party Anti-Cheat Alerts.",
-  "updatedAt": 1796560000000
+  "notes": "Admin-only Bracket Remove button, Hardware Back button closes popups cleanly, 5s Carrom Launch Countdown, 1-Tap Floating Ball, Adaptive Anti-Hang Protection & Subtle AZ Carrom Store Video Watermark.",
+  "updatedAt": 1796574000000
 }
