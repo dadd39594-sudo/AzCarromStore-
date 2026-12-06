@@ -1,7 +1,7 @@
 {
-  "v": "14.7",
+  "v": "14.8",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Fixed recorder start pulling AZ Carrom Store to the front \u2014 recording now starts seamlessly right inside Carrom Pool.",
-  "updatedAt": 1796582000000
+  "notes": "Redesigned Pro Carrom Esports Tournament Card with visible Details & Organizer info, plus unlocked native Copy/Paste & text selection across Web and App.",
+  "updatedAt": 1796590000000
 }

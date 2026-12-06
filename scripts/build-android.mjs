@@ -360,6 +360,8 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0b1020"));
+        webView.setLongClickable(true);
+        webView.setHapticFeedbackEnabled(true);
         webView.setAlpha(0f);
         root.addView(webView, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,

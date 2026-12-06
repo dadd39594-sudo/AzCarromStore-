@@ -277,10 +277,7 @@ function initNativeAppFeel() {
 }
 
 function initSecurityShield() {
-    document.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        return false;
-    });
+    // Native contextmenu enabled so Copy/Paste/Select All works cleanly on Web & Android
 
     window.addEventListener('keydown', (e) => {
         const key = (e.key || '').toUpperCase();
@@ -1770,7 +1767,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '14.7';
+const AZ_APP_VERSION = '14.8';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -7601,6 +7598,17 @@ function renderTournamentHub() {
     }
 
     const myUid = auth.currentUser ? auth.currentUser.uid : '';
+    const strikerRingSvg =
+        '<svg class="ec-hero-bg-ring" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2.5">' +
+            '<circle cx="60" cy="60" r="52" stroke-dasharray="6 6"/>' +
+            '<circle cx="60" cy="60" r="34"/>' +
+            '<circle cx="60" cy="60" r="14"/>' +
+            '<line x1="60" y1="4" x2="60" y2="26"/>' +
+            '<line x1="60" y1="94" x2="60" y2="116"/>' +
+            '<line x1="4" y1="60" x2="26" y2="60"/>' +
+            '<line x1="94" y1="60" x2="116" y2="60"/>' +
+        '</svg>';
+
     listEl.innerHTML = '';
 
     tournaments.forEach((t) => {
@@ -7614,30 +7622,39 @@ function renderTournamentHub() {
         const st = t.status || 'open';
         const fee = parseTourneyEntryFee(t.entryFee);
         const prizes = getNormalizedPrizes(t);
+        const topPrize = prizes[0] || { rank: '1st Prize', reward: t.prizePool || 'TBA' };
+        const extraPrizes = prizes.slice(1);
+        const rawDesc = String(t.desc || '').trim();
+        const isLongDesc = rawDesc.length > 135 || rawDesc.split('\n').length > 3;
 
-        const sponsorHtml = (t.sponsorName || t.sponsorLink)
-            ? '<a class="tc-sponsor-bar" href="' + escapeHtml(t.sponsorLink || '#') + '" target="_blank" rel="noopener noreferrer">' +
-                  '<div class="tc-sponsor-left">' +
-                      '<img src="' + escapeHtml(t.sponsorLogo || 'images/Logo.png') + '" class="tc-sponsor-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
-                      '<div><span class="tc-sponsor-label">Sponsored By</span><span class="tc-sponsor-name">' + escapeHtml(t.sponsorName || 'Official Sponsor') + '</span></div>' +
-                  '</div>' +
-                  '<span class="tc-sponsor-go">Visit ↗</span>' +
+        const sponsorInlineHtml = (t.sponsorName || t.sponsorLink)
+            ? '<a class="ec-sponsor-inline" href="' + escapeHtml(t.sponsorLink || '#') + '" target="_blank" rel="noopener noreferrer">' +
+                  '<img src="' + escapeHtml(t.sponsorLogo || 'images/Logo.png') + '" alt="" onerror="this.src=\'images/Logo.png\'">' +
+                  '<span>Sponsored by <strong>' + escapeHtml(t.sponsorName || 'Official Sponsor') + '</strong> ↗</span>' +
               '</a>'
             : '';
 
-        const prizesHtml = prizes.length > 0
-            ? '<div class="tc-prizes-box">' +
-                  '<div class="tc-prizes-head">🏆 Prize Distribution</div>' +
-                  '<div class="tc-prizes-grid">' +
-                      prizes.map((p, idx) =>
-                          '<div class="tc-prize-chip' + (idx === 0 ? ' rank-1' : '') + '">' +
-                              '<span class="tc-prize-rank">' + getPrizeMedal(idx) + ' ' + escapeHtml(p.rank || getOrdinalLabel(idx + 1)) + '</span>' +
-                              '<span class="tc-prize-val">' + escapeHtml(p.reward || 'TBA') + '</span>' +
-                          '</div>'
-                      ).join('') +
-                  '</div>' +
+        const extraPrizesHtml = extraPrizes.length > 0
+            ? '<div class="ec-extra-prizes">' +
+                  extraPrizes.map((p, idx) =>
+                      '<span class="ec-extra-pill">' + getPrizeMedal(idx + 1) + ' ' + escapeHtml(p.rank || getOrdinalLabel(idx + 2)) + ': <strong>' + escapeHtml(p.reward || 'TBA') + '</strong></span>'
+                  ).join('') +
               '</div>'
             : '';
+
+        const descHtml = rawDesc
+            ? '<div class="ec-desc-wrap">' +
+                  '<div class="ec-desc-head">📋 Details &amp; Organizer Info</div>' +
+                  '<div class="tc-desc-body' + (isLongDesc ? ' clamped' : '') + '">' + escapeHtml(rawDesc) + '</div>' +
+                  (isLongDesc ? '<button type="button" class="ec-desc-toggle">Read more ▾</button>' : '') +
+              '</div>'
+            : '';
+
+        const avStackHtml = players.length > 0
+            ? '<div class="ec-av-stack">' +
+                  players.slice(0, 4).map(p => '<img src="' + escapeHtml(p.logo || 'images/Logo.png') + '" alt="" onerror="this.src=\'images/Logo.png\'">').join('') +
+              '</div>'
+            : '<span>👥</span>';
 
         const champHtml = (st === 'completed' && t.winner)
             ? '<div class="tc-champ-banner">👑 Champion: ' + escapeHtml(t.winner.name || 'Winner') + ' (' + escapeHtml(t.winner.carromUid || '') + ')</div>'
@@ -7648,7 +7665,7 @@ function renderTournamentHub() {
             if (isJoined) {
                 primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready t-open-bracket-btn" style="width:100%!important;">✅ Approved</button>';
             } else if (myPendingReq) {
-                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn task-pending t-pending-dm-btn" style="width:100%!important;">⏳ Pending • Msg Admin</button>';
+                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn task-pending t-pending-dm-btn" style="width:100%!important;">⏳ Pending • DM</button>';
             } else if (isFull) {
                 primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn" style="width:100%!important;" disabled>Slots Full</button>';
             } else {
@@ -7661,32 +7678,67 @@ function renderTournamentHub() {
         }
 
         const card = document.createElement('div');
-        card.className = 'tourney-card status-' + st;
+        card.className = 'tourney-card esports-card status-' + st;
         card.innerHTML =
-            '<div class="tc-top-row">' +
-                '<div class="tc-title">' + escapeHtml(t.title || 'Carrom Cup') + '</div>' +
-                '<div class="tc-top-right">' +
-                    '<button type="button" class="tc-share-mini" title="Share Tournament">↗</button>' +
-                    '<span class="tc-status-pill ' + st + '">' + (st === 'open' ? 'Open' : st === 'live' ? 'Live' : 'Ended') + '</span>' +
+            '<div class="ec-hero">' +
+                strikerRingSvg +
+                '<div class="ec-hero-top">' +
+                    '<span class="ec-game-tag">🎯 Carrom Pool Tournament</span>' +
+                    '<div class="tc-top-right">' +
+                        '<button type="button" class="tc-share-mini" title="Share Tournament">↗</button>' +
+                        '<span class="tc-status-pill ' + st + '">' + (st === 'open' ? '● Open' : st === 'live' ? '● Live' : 'Ended') + '</span>' +
+                    '</div>' +
                 '</div>' +
+                '<div class="ec-title">' + escapeHtml(t.title || 'Carrom Cup') + '</div>' +
+                sponsorInlineHtml +
             '</div>' +
-            sponsorHtml +
-            prizesHtml +
-            '<div class="tc-info-grid">' +
-                '<div class="tc-info-box"><span>Entry Fee</span><strong class="' + (fee.isFree ? 'green' : 'prize') + '">' + escapeHtml(fee.display) + '</strong></div>' +
-                '<div class="tc-info-box"><span>Format</span><strong>' + escapeHtml(t.format || 'Best of 5') + '</strong></div>' +
-                '<div class="tc-info-box"><span>Schedule</span><strong>' + escapeHtml(t.schedule || 'Soon') + '</strong></div>' +
-            '</div>' +
-            '<div class="tc-slots-row" title="View Approved Players">' +
-                '<div class="tc-slots-text"><span>👥 Players Registered <span class="tc-roster-link">(View)</span></span><span>' + players.length + ' / ' + maxP + (pendingReqs.length > 0 ? (' • ' + pendingReqs.length + ' Req') : '') + '</span></div>' +
-                '<div class="ecc-bar-track"><div class="ecc-bar-fill" style="width:' + filledPct + '%;"></div></div>' +
-            '</div>' +
-            champHtml +
-            '<div class="tc-actions tc-actions-3">' +
-                primaryBtn +
-                '<button type="button" class="cyber-btn ecc-action-btn t-view-bracket-btn" style="width:100%!important; border:1px solid var(--neon-border)!important; color:var(--accent-cyan)!important;">⚔️ Bracket</button>' +
-                '<button type="button" class="cyber-btn ecc-action-btn t-card-rec-btn" data-tid="' + escapeHtml(t.id) + '" style="width:100%!important;">🎬 Rec</button>' +
+            '<div class="ec-body">' +
+                '<div class="ec-spotlight">' +
+                    '<div class="ec-prize-main">' +
+                        '<span class="ec-spot-label">🥇 ' + escapeHtml(topPrize.rank || '1st Prize') + '</span>' +
+                        '<span class="ec-prize-value">' + escapeHtml(topPrize.reward || 'TBA') + '</span>' +
+                    '</div>' +
+                    '<div class="ec-entry-box">' +
+                        '<span class="ec-spot-label">Entry Fee</span>' +
+                        '<span class="ec-entry-val' + (fee.isFree ? ' free' : '') + '">' + escapeHtml(fee.display) + '</span>' +
+                    '</div>' +
+                '</div>' +
+                extraPrizesHtml +
+                '<div class="ec-meta-ribbon">' +
+                    '<span class="ec-meta-item">⚔️ ' + escapeHtml(t.format || 'Best of 5') + '</span>' +
+                    '<span class="ec-meta-sep">•</span>' +
+                    '<span class="ec-meta-item">🕒 ' + escapeHtml(t.schedule || 'Soon') + '</span>' +
+                    '<span class="ec-meta-sep">•</span>' +
+                    '<span class="ec-meta-item shield">🛡️ Fair-Play</span>' +
+                '</div>' +
+                descHtml +
+                '<div class="ec-roster-bar tc-slots-row" title="View Approved Players">' +
+                    '<div class="ec-roster-top">' +
+                        '<div class="ec-roster-left">' +
+                            avStackHtml +
+                            '<span class="ec-roster-count">' + players.length + ' / ' + maxP + ' Slots' + (pendingReqs.length > 0 ? (' • ' + pendingReqs.length + ' Req') : '') + '</span>' +
+                        '</div>' +
+                        '<span class="ec-roster-cta">Players ›</span>' +
+                    '</div>' +
+                    '<div class="ecc-bar-track"><div class="ecc-bar-fill" style="width:' + filledPct + '%;"></div></div>' +
+                '</div>' +
+                champHtml +
+                '<div class="ec-actions">' +
+                    primaryBtn +
+                    '<button type="button" class="cyber-btn ecc-action-btn ec-btn-bracket t-view-bracket-btn" style="width:100%!important;">⚔️ Bracket</button>' +
+                    '<button type="button" class="cyber-btn ecc-action-btn ec-btn-rec t-card-rec-btn" data-tid="' + escapeHtml(t.id) + '" style="width:100%!important;">🎬 Rec</button>' +
+                '</div>' +
             '</div>';
+
+        const toggleBtn = card.querySelector('.ec-desc-toggle');
+        const descBody = card.querySelector('.tc-desc-body');
+        if (toggleBtn && descBody) {
+            toggleBtn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const isClamped = descBody.classList.toggle('clamped');
+                toggleBtn.textContent = isClamped ? 'Read more ▾' : 'Show less ▴';
+            });
+        }
 
         card.querySelector('.tc-share-mini')?.addEventListener('click', () => shareSpecificTourney(t));
         card.querySelector('.tc-slots-row')?.addEventListener('click', () => openRosterModal(t));
