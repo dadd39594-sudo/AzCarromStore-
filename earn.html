@@ -8,7 +8,7 @@
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AZ Carrom Store | Tournament Arena</title>
-    <link rel="stylesheet" href="style.css?v=14.3.4">
+    <link rel="stylesheet" href="style.css?v=14.3.5">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://azcarromstore.onrender.com/earn.html">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -263,7 +263,10 @@
                     <span id="tmFpStatusBadge" class="tm-fp-pill">Ready</span>
                 </div>
                 <p id="tmFpDesc" class="tm-fp-desc">Records locally on your phone (0 MB uploaded). Checks for aim-hacks &amp; app switching automatically.</p>
-                <button type="button" id="tmStartFairPlayBtn" class="cyber-btn buy-upi-btn">🎬 Start Fair-Play Match</button>
+                <div style="display:grid; grid-template-columns:1.6fr 1fr; gap:8px;">
+                    <button type="button" id="tmStartFairPlayBtn" class="cyber-btn buy-upi-btn">🎬 Start Match Rec</button>
+                    <button type="button" id="tmRecSettingsBtn" class="cyber-btn adm-outline-btn" style="padding:10px 8px!important; font-size:0.78rem!important;">⚙️ Settings</button>
+                </div>
             </div>
 
             <div id="tmResultBox" class="tm-result-box">
@@ -385,6 +388,6 @@
         </a>
     </nav>
 
-    <script type="module" src="app.js?v=14.3.4"></script>
+    <script type="module" src="app.js?v=14.3.5"></script>
 </body>
 </html>

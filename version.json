@@ -1,7 +1,7 @@
 {
-  "v": "14.2",
+  "v": "14.3",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Fixed WhatsApp, Telegram, and external app sharing inside the app.",
-  "updatedAt": 1796445493837
+  "notes": "Carrom Tournament Arena + Built-in Pro Screen Recorder (4K/8K Auto, Floating Timer, Pause/Play, Brush Tool, Gallery/SD Save & Fair-Play Anti-Cheat).",
+  "updatedAt": 1796535000000
 }

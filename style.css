@@ -7418,3 +7418,73 @@ body.az-spa-shell {
     color: var(--text-secondary);
 }
 /* AZ_SOUND_LB_V14_3_4_END */
+
+/* AZ_RECORDER_V14_3_START */
+.tc-actions-3 {
+    grid-template-columns: 1.35fr 1fr 0.78fr !important;
+}
+.t-card-rec-btn {
+    background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: var(--neu-shadow-out-sm), 0 0 14px rgba(239, 68, 68, 0.35) !important;
+    padding: 8px 6px !important;
+    font-size: 0.75rem !important;
+}
+.rec-perm-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 12px;
+    border-radius: 14px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid var(--neon-border);
+    margin-bottom: 12px;
+}
+.rec-perm-title {
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+.rec-perm-sub {
+    font-size: 0.68rem;
+    color: var(--text-secondary);
+    margin-top: 2px;
+}
+.rec-chip-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+}
+.rec-opt-chip {
+    padding: 8px 6px;
+    border-radius: 11px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.16s ease;
+}
+.rec-opt-chip.active {
+    color: var(--accent-cyan);
+    border-color: var(--accent-cyan);
+    box-shadow: var(--neu-shadow-in), 0 0 12px var(--accent-shadow);
+}
+.rec-chip-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.rec-sd-status {
+    font-size: 0.66rem;
+    font-weight: 700;
+    color: #34d399;
+}
+.rec-sd-status.missing {
+    color: #fbbf24;
+}
+/* AZ_RECORDER_V14_3_END */

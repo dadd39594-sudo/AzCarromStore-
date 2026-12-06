@@ -1767,7 +1767,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '14.2';
+const AZ_APP_VERSION = '14.3';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -7679,9 +7679,10 @@ function renderTournamentHub() {
                 '<div class="ecc-bar-track"><div class="ecc-bar-fill" style="width:' + filledPct + '%;"></div></div>' +
             '</div>' +
             champHtml +
-            '<div class="tc-actions">' +
+            '<div class="tc-actions tc-actions-3">' +
                 primaryBtn +
                 '<button type="button" class="cyber-btn ecc-action-btn t-view-bracket-btn" style="width:100%!important; border:1px solid var(--neon-border)!important; color:var(--accent-cyan)!important;">⚔️ Bracket</button>' +
+                '<button type="button" class="cyber-btn ecc-action-btn t-card-rec-btn" data-tid="' + escapeHtml(t.id) + '" style="width:100%!important;">🎬 Rec</button>' +
             '</div>';
 
         card.querySelector('.tc-share-mini')?.addEventListener('click', () => shareSpecificTourney(t));
@@ -8991,3 +8992,293 @@ document.addEventListener('click', async (e) => {
 // Sync sound button icon whenever Tournament page mounts
 setInterval(syncTourneySoundButtonUI, 1200);
 /* AZ_PREMIUM_SOUND_ENGINE_V14_3_4_END */
+
+/* AZ_NATIVE_RECORDER_UI_V14_3_START */
+const AZ_DEFAULT_REC_SETTINGS = {
+    resolution: '1080p',
+    fps: 60,
+    bitrate: 'auto',
+    audio: 'mic',
+    storage: 'internal',
+    countdown: 3,
+    autoLaunch: true
+};
+
+function getRecorderSettings() {
+    let local = loadCache('az_rec_settings');
+    if ((!local || typeof local !== 'object') && window.AZAndroidBridge && typeof window.AZAndroidBridge.getRecorderSettingsJson === 'function') {
+        try {
+            const raw = window.AZAndroidBridge.getRecorderSettingsJson();
+            if (raw) local = JSON.parse(raw);
+        } catch (e) {}
+    }
+    return { ...AZ_DEFAULT_REC_SETTINGS, ...(local && typeof local === 'object' ? local : {}) };
+}
+
+function saveRecorderSettings(cfg) {
+    const merged = { ...AZ_DEFAULT_REC_SETTINGS, ...cfg };
+    saveCache('az_rec_settings', merged);
+    if (window.AZAndroidBridge && typeof window.AZAndroidBridge.saveRecorderSettingsJson === 'function') {
+        try { window.AZAndroidBridge.saveRecorderSettingsJson(JSON.stringify(merged)); } catch (e) {}
+    }
+    syncRecorderSettingsSubtitle();
+    return merged;
+}
+
+function syncRecorderSettingsSubtitle() {
+    const sub = document.getElementById('settingsRecorderSub');
+    if (!sub) return;
+    const cfg = getRecorderSettings();
+    const resLbl = String(cfg.resolution || '1080p').toUpperCase();
+    const stoLbl = cfg.storage === 'sd' ? 'SD Card' : 'Gallery';
+    sub.textContent = resLbl + ' • ' + cfg.fps + ' FPS • ' + stoLbl;
+}
+
+function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode = false) {
+    const cfg = getRecorderSettings();
+    saveRecorderSettings(cfg);
+
+    if (!window.AZAndroidBridge || typeof window.AZAndroidBridge.startFairPlayMatch !== 'function') {
+        showCustomAlert({
+            icon: '📱',
+            title: 'AZ Carrom APK v14.3 Required',
+            message: 'In-app XRecorder (4K/8K, Floating Timer, Brush & Gallery Save) works inside the Android APK v14.3. Open the app to auto-update!'
+        });
+        return;
+    }
+
+    // Check Floating Overlay permission first
+    if (typeof window.AZAndroidBridge.hasOverlayPermission === 'function' && !window.AZAndroidBridge.hasOverlayPermission()) {
+        showCustomConfirm({
+            icon: '🪟',
+            title: 'Screen Overlay Permission',
+            message: 'Allow "Display over other apps" so the floating timer, Pause/Play & Brush controls appear while playing Carrom Pool.',
+            confirmText: 'Allow Overlay',
+            cancelText: 'Cancel',
+            danger: false
+        }).then((ok) => {
+            if (ok && typeof window.AZAndroidBridge.requestOverlayPermission === 'function') {
+                window.AZAndroidBridge.requestOverlayPermission();
+            }
+        });
+        return;
+    }
+
+    if (isTestMode && typeof window.AZAndroidBridge.startQuickTestRecording === 'function') {
+        window.AZAndroidBridge.startQuickTestRecording();
+    } else {
+        window.AZAndroidBridge.startFairPlayMatch(
+            String(matchCode || 'TEST-MATCH'),
+            String(tourneyId || ''),
+            Number(rIdx) || 0,
+            Number(mIdx) || 0
+        );
+    }
+}
+
+function openRecorderSettingsModal() {
+    let overlay = document.getElementById('azRecorderSettingsModal');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azRecorderSettingsModal';
+        overlay.className = 'fsp-buy-sheet hidden';
+        document.body.appendChild(overlay);
+    }
+
+    const cfg = getRecorderSettings();
+    const isApk = Boolean(window.AZAndroidBridge && typeof window.AZAndroidBridge.startFairPlayMatch === 'function');
+    const hasOverlay = isApk && typeof window.AZAndroidBridge.hasOverlayPermission === 'function' ? Boolean(window.AZAndroidBridge.hasOverlayPermission()) : false;
+    const hasSd = isApk && typeof window.AZAndroidBridge.hasSdCard === 'function' ? Boolean(window.AZAndroidBridge.hasSdCard()) : false;
+    const isRecNow = isApk && typeof window.AZAndroidBridge.isRecordingActive === 'function' ? Boolean(window.AZAndroidBridge.isRecordingActive()) : false;
+
+    const draft = { ...cfg };
+
+    const resOpts = [
+        { v: '720p', label: '720p HD' },
+        { v: '1080p', label: '1080p FHD' },
+        { v: '2k', label: '2K QHD' },
+        { v: '4k', label: '4K UHD' },
+        { v: '8k', label: '8K Max*' }
+    ];
+    const fpsOpts = [
+        { v: 30, label: '30 FPS' },
+        { v: 60, label: '60 FPS' }
+    ];
+    const bitOpts = [
+        { v: 'auto', label: 'Auto High' },
+        { v: '12', label: '12 Mbps' },
+        { v: '24', label: '24 Mbps' },
+        { v: '40', label: '40 Mbps' }
+    ];
+    const audOpts = [
+        { v: 'mic', label: '🎙️ Mic + Game' },
+        { v: 'mute', label: '🔇 Mute' }
+    ];
+    const stoOpts = [
+        { v: 'internal', label: '📱 Internal Gallery' },
+        { v: 'sd', label: '💾 SD Card' }
+    ];
+    const cdOpts = [
+        { v: 3, label: '3 Sec' },
+        { v: 5, label: '5 Sec' },
+        { v: 0, label: 'Off' }
+    ];
+
+    const renderChips = (group, items, currentVal) => items.map(it =>
+        '<button type="button" class="rec-opt-chip' + (String(currentVal) === String(it.v) ? ' active' : '') + '" data-rec-grp="' + group + '" data-rec-val="' + it.v + '">' + it.label + '</button>'
+    ).join('');
+
+    overlay.innerHTML =
+        '<div class="fsp-buy-sheet-card td-sheet-card">' +
+            '<div class="fsp-sheet-handle"></div>' +
+            '<button type="button" id="recSetCloseBtn" class="az-rankup-close-red td-close-btn" aria-label="Close">✕</button>' +
+            '<div class="tj-badge">🎬 X-STYLE PRO RECORDER • 100% FREE</div>' +
+            '<h3 class="td-title" style="margin:6px 0 12px;">Screen Recorder Settings</h3>' +
+
+            '<div class="rec-perm-box">' +
+                '<div>' +
+                    '<div class="rec-perm-title">🪟 Floating Overlay &amp; Brush</div>' +
+                    '<div class="rec-perm-sub">' + (isApk ? (hasOverlay ? 'Permission Allowed ✓' : 'Required for timer, Pause & Brush') : 'Available in Android APK v14.3') + '</div>' +
+                '</div>' +
+                '<button type="button" id="recGrantOverlayBtn" class="upi-copy-btn" style="padding:7px 12px;">' + (hasOverlay ? 'Allowed ✓' : 'Allow') + '</button>' +
+            '</div>' +
+
+            '<div class="adm-field" style="margin-bottom:10px;">' +
+                '<label class="adm-label">Video Resolution (*Auto-scales to max device codec)</label>' +
+                '<div class="rec-chip-grid">' + renderChips('resolution', resOpts, draft.resolution) + '</div>' +
+            '</div>' +
+
+            '<div class="adm-row-2" style="margin-bottom:10px;">' +
+                '<div class="adm-field">' +
+                    '<label class="adm-label">Frame Rate</label>' +
+                    '<div class="rec-chip-grid rec-chip-grid-2">' + renderChips('fps', fpsOpts, draft.fps) + '</div>' +
+                '</div>' +
+                '<div class="adm-field">' +
+                    '<label class="adm-label">Countdown</label>' +
+                    '<div class="rec-chip-grid">' + renderChips('countdown', cdOpts, draft.countdown) + '</div>' +
+                '</div>' +
+            '</div>' +
+
+            '<div class="adm-field" style="margin-bottom:10px;">' +
+                '<label class="adm-label">Bitrate Quality</label>' +
+                '<div class="rec-chip-grid rec-chip-grid-2">' + renderChips('bitrate', bitOpts, draft.bitrate) + '</div>' +
+            '</div>' +
+
+            '<div class="adm-field" style="margin-bottom:10px;">' +
+                '<label class="adm-label">Audio Recording</label>' +
+                '<div class="rec-chip-grid rec-chip-grid-2">' + renderChips('audio', audOpts, draft.audio) + '</div>' +
+            '</div>' +
+
+            '<div class="adm-field" style="margin-bottom:10px;">' +
+                '<div class="adm-label-row" style="margin-bottom:5px;">' +
+                    '<label class="adm-label" style="margin-bottom:0;">Save Location</label>' +
+                    '<span class="rec-sd-status' + (hasSd ? '' : ' missing') + '">' + (isApk ? (hasSd ? '💾 SD Card Ready' : 'Internal Only') : 'Gallery / SD') + '</span>' +
+                '</div>' +
+                '<div class="rec-chip-grid rec-chip-grid-2">' + renderChips('storage', stoOpts, draft.storage) + '</div>' +
+            '</div>' +
+
+            '<div class="setting-row-item" style="padding:10px 12px; margin-bottom:12px;">' +
+                '<div class="setting-text-col">' +
+                    '<div class="setting-item-title" style="font-size:0.82rem;">Auto-Open Carrom Pool</div>' +
+                    '<div class="setting-item-sub" style="font-size:0.7rem;">Launch game when recording starts</div>' +
+                '</div>' +
+                '<label class="switch">' +
+                    '<input type="checkbox" id="recAutoLaunchChk"' + (draft.autoLaunch ? ' checked' : '') + '>' +
+                    '<span class="slider"></span>' +
+                '</label>' +
+            '</div>' +
+
+            '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
+                '<button type="button" id="recSaveCfgBtn" class="cyber-btn adm-save-btn">💾 Save</button>' +
+                (isRecNow
+                    ? '<button type="button" id="recStopNowBtn" class="cyber-btn az-dialog-danger-btn">⏹ Stop Rec</button>'
+                    : '<button type="button" id="recTestNowBtn" class="cyber-btn buy-upi-btn">🎬 Try Rec</button>') +
+            '</div>' +
+        '</div>';
+
+    const closeModal = () => overlay.classList.add('hidden');
+    document.getElementById('recSetCloseBtn')?.addEventListener('click', closeModal);
+    overlay.onclick = (e) => { if (e.target === overlay) closeModal(); };
+
+    overlay.querySelectorAll('.rec-opt-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+            const grp = chip.dataset.recGrp;
+            const val = chip.dataset.recVal;
+            overlay.querySelectorAll('.rec-opt-chip[data-rec-grp="' + grp + '"]').forEach(c => c.classList.remove('active'));
+            chip.classList.add('active');
+            if (grp === 'fps' || grp === 'countdown') draft[grp] = Number(val);
+            else draft[grp] = val;
+        });
+    });
+
+    document.getElementById('recGrantOverlayBtn')?.addEventListener('click', () => {
+        if (window.AZAndroidBridge && typeof window.AZAndroidBridge.requestOverlayPermission === 'function') {
+            window.AZAndroidBridge.requestOverlayPermission();
+        } else {
+            showCustomAlert('Overlay permission works inside Android APK v14.3.');
+        }
+    });
+
+    document.getElementById('recSaveCfgBtn')?.addEventListener('click', () => {
+        draft.autoLaunch = Boolean(document.getElementById('recAutoLaunchChk')?.checked);
+        saveRecorderSettings(draft);
+        if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+        closeModal();
+        showInAppNotifToast('🎬 Recorder Settings Saved', String(draft.resolution).toUpperCase() + ' • ' + draft.fps + ' FPS • ' + (draft.storage === 'sd' ? 'SD Card' : 'Gallery'), 'images/Logo.png', 'admin.html');
+    });
+
+    document.getElementById('recTestNowBtn')?.addEventListener('click', () => {
+        draft.autoLaunch = Boolean(document.getElementById('recAutoLaunchChk')?.checked);
+        saveRecorderSettings(draft);
+        closeModal();
+        launchNativeScreenRecorder('TEST-REC', '', 0, 0, true);
+    });
+
+    document.getElementById('recStopNowBtn')?.addEventListener('click', () => {
+        if (window.AZAndroidBridge && typeof window.AZAndroidBridge.stopRecordingNow === 'function') {
+            window.AZAndroidBridge.stopRecordingNow();
+        }
+        closeModal();
+    });
+
+    overlay.classList.remove('hidden');
+}
+
+window.__azOnRecorderState = function(isRunning, infoText) {
+    if (infoText) {
+        showInAppNotifToast(isRunning ? '🔴 Recording Active' : '🎬 Recorder Update', String(infoText), 'images/Logo.png', 'earn.html');
+    }
+};
+
+// Delegate clicks for Settings Recorder button, Match Room Settings button & Tournament Card direct Rec button
+document.addEventListener('click', (e) => {
+    if (e.target.closest('#btnOpenRecorderSettings') || e.target.closest('#tmRecSettingsBtn')) {
+        openRecorderSettingsModal();
+        return;
+    }
+
+    const cardRecBtn = e.target.closest('.t-card-rec-btn');
+    if (cardRecBtn) {
+        const tid = cardRecBtn.dataset.tid || '';
+        const t = tournaments.find(x => x.id === tid);
+        const myUid = auth.currentUser ? auth.currentUser.uid : '';
+        if (t && myUid && Array.isArray(t.rounds)) {
+            for (let r = 0; r < t.rounds.length; r++) {
+                const ms = t.rounds[r].matches || [];
+                for (let m = 0; m < ms.length; m++) {
+                    const match = ms[m];
+                    if (!match.winnerUid && ((match.p1 && match.p1.uid === myUid) || (match.p2 && match.p2.uid === myUid))) {
+                        const code = (t.id.slice(0, 5) + '-R' + (r + 1) + 'M' + (m + 1)).toUpperCase();
+                        launchNativeScreenRecorder(code, t.id, r, m, false);
+                        return;
+                    }
+                }
+            }
+        }
+        // Not in an active match yet -> allow instant Test Recording right from the card!
+        launchNativeScreenRecorder((tid ? tid.slice(0, 5).toUpperCase() : 'ARENA') + '-TEST', tid, 0, 0, true);
+    }
+});
+
+setInterval(syncRecorderSettingsSubtitle, 1500);
+/* AZ_NATIVE_RECORDER_UI_V14_3_END */
