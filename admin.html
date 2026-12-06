@@ -13,7 +13,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=14.3">
+    <link rel="stylesheet" href="style.css?v=14.3.2">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -442,18 +442,22 @@
                         <div id="adminGiveawayList" class="adm-items-list"></div>
                     </section>
 
-                                        <!-- ========== PAGE 3: TOURNAMENT MANAGER, MATCHES & LIVE RULES (v14.3) ========== -->
+                                                            <!-- ========== PAGE 3: TOURNAMENT MANAGER, REQUESTS, MATCHES & RULES (v14.3.2) ========== -->
                     <section id="adminPageRewards" class="adm-swipe-page" data-page-index="2">
-                        <div id="admTourneySubTabs" class="adm-sub-tabs" role="tablist">
-                            <button type="button" id="admTSubTourneys" class="adm-sub-tab-btn active" data-tsub="tourneys">🏆 Tourneys</button>
+                        <div id="admTourneySubTabs" class="adm-sub-tabs adm-sub-tabs-4" role="tablist">
+                            <button type="button" id="admTSubTourneys" class="adm-sub-tab-btn active" data-tsub="tourneys">🏆 Cups</button>
+                            <button type="button" id="admTSubRequests" class="adm-sub-tab-btn" data-tsub="requests">
+                                <span>📥 Reqs</span>
+                                <span id="admReqPendingDot" class="adm-sub-dot hidden">0</span>
+                            </button>
                             <button type="button" id="admTSubMatches" class="adm-sub-tab-btn" data-tsub="matches">
-                                <span>⚔️ Matches</span>
+                                <span>⚔️ Match</span>
                                 <span id="admMatchPendingDot" class="adm-sub-dot hidden">0</span>
                             </button>
                             <button type="button" id="admTSubRules" class="adm-sub-tab-btn" data-tsub="rules">📜 Rules</button>
                         </div>
 
-                        <!-- SUB-PANEL 1: CREATE & MANAGE TOURNAMENTS -->
+                        <!-- SUB-PANEL 1: CREATE & MANAGE TOURNAMENTS WITH MULTI-PRIZE BUILDER -->
                         <div id="admTourneyPanelList" class="adm-sub-panel">
                             <div class="adm-card">
                                 <div class="adm-card-head">
@@ -464,12 +468,12 @@
                                     <input type="hidden" id="tEditId" value="">
                                     <div class="adm-field">
                                         <label class="adm-label">Tournament Title</label>
-                                        <input type="text" id="tFormTitleInput" class="cyber-input adm-input" placeholder="e.g. AZ Sunday Carrom Cup" required>
+                                        <input type="text" id="tFormTitleInput" class="cyber-input adm-input" placeholder="e.g. Immortal League" required>
                                     </div>
                                     <div class="adm-row-2">
                                         <div class="adm-field">
-                                            <label class="adm-label">Prize Pool</label>
-                                            <input type="text" id="tPrizePool" class="cyber-input adm-input" placeholder="e.g. Carrom Pass / ₹500" required>
+                                            <label class="adm-label">Entry Fee (0 / Free / ₹30)</label>
+                                            <input type="text" id="tEntryFee" class="cyber-input adm-input" value="Free" placeholder="Free or ₹30">
                                         </div>
                                         <div class="adm-field">
                                             <label class="adm-label">Max Players</label>
@@ -490,6 +494,16 @@
                                             <input type="text" id="tSchedule" class="cyber-input adm-input" placeholder="Tonight 8:00 PM">
                                         </div>
                                     </div>
+
+                                    <!-- MULTI-TIER PRIZE BUILDER (1st, 2nd, 3rd, 4th, 5th...) -->
+                                    <div class="adm-tiers-box">
+                                        <div class="adm-label-row" style="margin-bottom:8px;">
+                                            <span class="adm-label" style="margin-bottom:0;">🏆 Prizes (1st, 2nd, 3rd...)</span>
+                                            <button type="button" id="addTourneyPrizeBtn" class="adm-mini-add-btn">+ Prize</button>
+                                        </div>
+                                        <div id="adminTourneyPrizesContainer"></div>
+                                    </div>
+
                                     <div class="adm-divider"></div>
                                     <div class="adm-row-2">
                                         <div class="adm-field">
@@ -497,19 +511,13 @@
                                             <input type="text" id="tSponsorName" class="cyber-input adm-input" placeholder="AZ Carrom Store">
                                         </div>
                                         <div class="adm-field">
-                                            <label class="adm-label">Entry Fee</label>
-                                            <input type="text" id="tEntryFee" class="cyber-input adm-input" value="Free" placeholder="Free">
-                                        </div>
-                                    </div>
-                                    <div class="adm-row-2">
-                                        <div class="adm-field">
                                             <label class="adm-label">Sponsor Logo URL</label>
                                             <input type="url" id="tSponsorLogo" class="cyber-input adm-input" placeholder="Optional PNG URL">
                                         </div>
-                                        <div class="adm-field">
-                                            <label class="adm-label">Sponsor Link URL</label>
-                                            <input type="url" id="tSponsorLink" class="cyber-input adm-input" placeholder="https://youtube.com/...">
-                                        </div>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Sponsor Link URL</label>
+                                        <input type="url" id="tSponsorLink" class="cyber-input adm-input" placeholder="https://youtube.com/...">
                                     </div>
                                     <div class="adm-field">
                                         <label class="adm-label">Details</label>
@@ -530,7 +538,18 @@
                             <div id="adminTourneyList" class="adm-items-list"></div>
                         </div>
 
-                        <!-- SUB-PANEL 2: LIVE MATCHES, FAIR-PLAY REPORTS & AUTO ADVANCE -->
+                        <!-- SUB-PANEL 2: JOIN REQUESTS (APPROVE -> AUTO-SEATS IN BRACKET!) -->
+                        <div id="admTourneyPanelRequests" class="adm-sub-panel hidden">
+                            <div class="adm-list-head">
+                                <span>Pending Join Requests</span>
+                                <span id="admReqCountPill" class="adm-count-pill">0</span>
+                            </div>
+                            <div id="adminJoinRequestsList" class="adm-items-list">
+                                <div class="adm-empty-note">No pending join requests yet.</div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-PANEL 3: LIVE MATCHES, FAIR-PLAY REPORTS & AUTO ADVANCE -->
                         <div id="admTourneyPanelMatches" class="adm-sub-panel hidden">
                             <div class="adm-card">
                                 <div class="adm-card-head">
@@ -543,12 +562,29 @@
                                 </div>
                             </div>
                             <div id="adminMatchesList" class="adm-items-list">
-                                <div class="adm-empty-note">Start a tournament bracket to manage matches.</div>
+                                <div class="adm-empty-note">Approve players or start a bracket to manage matches.</div>
                             </div>
                         </div>
 
-                        <!-- SUB-PANEL 3: LIVE RULES (AUTO PUSH NOTIFICATION ON EVERY CHANGE) -->
+                        <!-- SUB-PANEL 4: LIVE RULES & LIVE ANNOUNCEMENT BROADCAST -->
                         <div id="admTourneyPanelRules" class="adm-sub-panel hidden">
+                            <!-- Live Announcement Card -->
+                            <div class="adm-card">
+                                <div class="adm-card-head">
+                                    <h3 class="adm-card-title">📢 Live Arena Alert</h3>
+                                    <span class="adm-mini-badge">Banner + Push</span>
+                                </div>
+                                <form id="arenaAnnounceForm" class="adm-form">
+                                    <div class="adm-field">
+                                        <input type="text" id="arenaAnnounceInput" class="cyber-input adm-input" placeholder="e.g. Round 1 starts at 8:15 PM! Be ready!" maxlength="140">
+                                    </div>
+                                    <div class="adm-row-2">
+                                        <button type="submit" class="cyber-btn adm-save-btn">📢 Broadcast</button>
+                                        <button type="button" id="arenaAnnounceClearBtn" class="cyber-btn adm-cancel-btn">Clear Banner</button>
+                                    </div>
+                                </form>
+                            </div>
+
                             <div class="adm-card">
                                 <div class="adm-card-head">
                                     <h3 id="trFormHeading" class="adm-card-title">Add / Update Rule</h3>
@@ -805,6 +841,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=14.3"></script>
+    <script type="module" src="app.js?v=14.3.2"></script>
 </body>
 </html>
