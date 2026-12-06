@@ -1233,6 +1233,9 @@ window.addEventListener('popstate', () => {
         closePurchaseHistoryModal(true);
         return;
     }
+    if (typeof window.__azCloseTopSheetOnly === 'function' && window.__azCloseTopSheetOnly()) {
+        return;
+    }
     const targetRoute = normalizeSpaRoute(window.location.pathname);
     if (targetRoute && targetRoute !== __azCurrentSpaRoute) {
         switchSpaRoute(targetRoute, false);
@@ -1767,7 +1770,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '14.5';
+const AZ_APP_VERSION = '14.6';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -8008,7 +8011,8 @@ function renderTournamentBracket() {
             const p1Win = m.winnerUid && m.p1 && m.winnerUid === m.p1.uid;
             const p2Win = m.winnerUid && m.p2 && m.winnerUid === m.p2.uid;
 
-            const buildSlotHtml = (pObj, isWin, isPromo, slotNum) => {
+            const ownerCanDel = isSuperAdmin();
+            const buildSlotHtml = (pObj, isWin, isPromo, slotNum, slotKey) => {
                 if (!pObj) {
                     return '<div class="tb-slot empty">' +
                         '<img src="images/Logo.png" class="tb-slot-logo" alt="">' +
@@ -8018,6 +8022,9 @@ function renderTournamentBracket() {
                         '</div>' +
                     '</div>';
                 }
+                const delBtn = (ownerCanDel && pObj.uid)
+                    ? '<button type="button" class="tb-slot-del-btn" data-slot="' + slotKey + '" data-uid="' + escapeHtml(pObj.uid) + '" title="Remove from Bracket">✕</button>'
+                    : '';
                 return '<div class="tb-slot' + (isWin ? ' winner' : '') + (isPromo ? ' promoted' : '') + '">' +
                     '<img src="' + escapeHtml(pObj.logo || 'images/Logo.png') + '" class="tb-slot-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
                     '<div class="tb-slot-meta">' +
@@ -8025,6 +8032,7 @@ function renderTournamentBracket() {
                         '<span class="tb-slot-uid">' + escapeHtml(pObj.carromUid || 'UID') + '</span>' +
                     '</div>' +
                     (isWin ? '<span>👑</span>' : '') +
+                    delBtn +
                 '</div>';
             };
 
@@ -8035,8 +8043,17 @@ function renderTournamentBracket() {
             mCard.className = 'tb-match-card' + (isMine ? ' my-match' : '');
             mCard.innerHTML =
                 '<div class="tb-match-top"><span>Match #' + (mIdx + 1) + '</span><span>' + (m.winnerUid ? '✅ Done' : isMine ? '⚡ Your Match' : (m.p1 && m.p2 ? '⚔️ Live' : '⏳ Open')) + '</span></div>' +
-                buildSlotHtml(m.p1, p1Win, recentPromo1, mIdx * 2 + 1) +
-                buildSlotHtml(m.p2, p2Win, recentPromo2, mIdx * 2 + 2);
+                buildSlotHtml(m.p1, p1Win, recentPromo1, mIdx * 2 + 1, 'p1') +
+                buildSlotHtml(m.p2, p2Win, recentPromo2, mIdx * 2 + 2, 'p2');
+
+            mCard.querySelectorAll('.tb-slot-del-btn').forEach(delEl => {
+                delEl.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    const sk = delEl.dataset.slot;
+                    const targetP = sk === 'p1' ? m.p1 : m.p2;
+                    adminRemovePlayerFromBracket(tourney.id, rIdx, mIdx, sk, targetP, false);
+                });
+            });
 
             mCard.addEventListener('click', () => {
                 if (!m.p1 && !m.p2) {
@@ -8084,18 +8101,23 @@ function openMatchRoomModal(tourney, rIdx, mIdx, match) {
     const p2 = match.p2 || { name: 'Waiting...', carromUid: 'TBD', uid: '', logo: 'images/Logo.png' };
 
     const vsBox = document.getElementById('tmVsBox');
+    const ownerDel = isSuperAdmin();
     if (vsBox) {
+        const p1Del = (ownerDel && p1.uid) ? '<button type="button" class="tm-admin-del-btn" data-slot="p1">✕ Remove</button>' : '';
+        const p2Del = (ownerDel && p2.uid) ? '<button type="button" class="tm-admin-del-btn" data-slot="p2">✕ Remove</button>' : '';
         vsBox.innerHTML =
             '<div class="tm-player-box">' +
                 '<img src="' + escapeHtml(p1.logo || 'images/Logo.png') + '" class="tm-p-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
                 '<div class="tm-p-name">' + escapeHtml(p1.name) + '</div>' +
                 '<div class="tm-p-uid" data-copy="' + escapeHtml(p1.carromUid || '') + '">📋 ' + escapeHtml(p1.carromUid || 'TBD') + '</div>' +
+                p1Del +
             '</div>' +
             '<div class="tm-vs-pill">VS</div>' +
             '<div class="tm-player-box">' +
                 '<img src="' + escapeHtml(p2.logo || 'images/Logo.png') + '" class="tm-p-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
                 '<div class="tm-p-name">' + escapeHtml(p2.name) + '</div>' +
                 '<div class="tm-p-uid" data-copy="' + escapeHtml(p2.carromUid || '') + '">📋 ' + escapeHtml(p2.carromUid || 'TBD') + '</div>' +
+                p2Del +
             '</div>';
         vsBox.querySelectorAll('.tm-p-uid').forEach(el => {
             el.addEventListener('click', () => {
@@ -8106,6 +8128,14 @@ function openMatchRoomModal(tourney, rIdx, mIdx, match) {
                     el.textContent = '✅ Copied!';
                     setTimeout(() => { el.textContent = old; }, 1200);
                 }
+            });
+        });
+        vsBox.querySelectorAll('.tm-admin-del-btn').forEach(btn => {
+            btn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                const sk = btn.dataset.slot;
+                const targetP = sk === 'p1' ? match.p1 : match.p2;
+                adminRemovePlayerFromBracket(tourney.id, rIdx, mIdx, sk, targetP, true);
             });
         });
     }
@@ -8129,15 +8159,8 @@ function openMatchRoomModal(tourney, rIdx, mIdx, match) {
         startFpBtn.onclick = () => {
             if (!auth.currentUser) return openUniversalLoginModal();
             const matchCode = (tourney.id.slice(0, 5) + '-R' + (rIdx + 1) + 'M' + (mIdx + 1)).toUpperCase();
-            if (window.AZAndroidBridge && typeof window.AZAndroidBridge.startFairPlayMatch === 'function') {
-                window.AZAndroidBridge.startFairPlayMatch(matchCode, tourney.id, rIdx, mIdx);
-            } else {
-                showCustomAlert({
-                    icon: '🛡️',
-                    title: 'Fair-Play Recorder (APK v14.3)',
-                    message: 'Native on-device screen recorder activates automatically in APK v14.3. Copy your opponent UID above, play in Carrom Pool, and submit the match result here.'
-                });
-            }
+            modal.classList.add('hidden');
+            launchNativeScreenRecorder(matchCode, tourney.id, rIdx, mIdx, false);
         };
     }
 
@@ -9056,6 +9079,17 @@ function syncRecorderSettingsSubtitle() {
     sub.textContent = resLbl + ' • ' + cfg.fps + ' FPS • ' + audLbl + ' • ' + stoLbl;
 }
 
+let __azLaunchCountdownTimer = null;
+
+function closeLaunchCountdownOverlay() {
+    if (__azLaunchCountdownTimer) {
+        clearInterval(__azLaunchCountdownTimer);
+        __azLaunchCountdownTimer = null;
+    }
+    const ov = document.getElementById('azRecLaunchCountdownOverlay');
+    if (ov) ov.classList.add('hidden');
+}
+
 function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode = false) {
     const cfg = getRecorderSettings();
     saveRecorderSettings(cfg);
@@ -9063,8 +9097,8 @@ function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode
     if (!window.AZAndroidBridge || typeof window.AZAndroidBridge.startFairPlayMatch !== 'function') {
         showCustomAlert({
             icon: '📱',
-            title: 'AZ Carrom APK v14.5 Required',
-            message: 'Pro X-Style Floating Ball (Standby Mode, Vector Brush, Shake-to-Stop, Internal Audio & Anti-Cheat) works inside Android APK v14.5.'
+            title: 'AZ Carrom APK v14.6 Required',
+            message: 'Pro X-Style Floating Ball (5s Carrom Launch, Adaptive Anti-Lag, Subtle Watermark & Internal Audio) works inside Android APK v14.6.'
         });
         return;
     }
@@ -9085,16 +9119,70 @@ function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode
         return;
     }
 
-    if (isTestMode && typeof window.AZAndroidBridge.startQuickTestRecording === 'function') {
-        window.AZAndroidBridge.startQuickTestRecording();
-    } else {
-        window.AZAndroidBridge.startFairPlayMatch(
-            String(matchCode || 'ARENA'),
-            String(tourneyId || ''),
-            Number(rIdx) || 0,
-            Number(mIdx) || 0
-        );
+    closeLaunchCountdownOverlay();
+    let overlay = document.getElementById('azRecLaunchCountdownOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azRecLaunchCountdownOverlay';
+        overlay.className = 'modal az-dialog-overlay hidden';
+        document.body.appendChild(overlay);
     }
+
+    let secLeft = 5;
+    const executeNativeLaunch = () => {
+        closeLaunchCountdownOverlay();
+        try {
+            if (isTestMode && typeof window.AZAndroidBridge.startQuickTestRecording === 'function') {
+                window.AZAndroidBridge.startQuickTestRecording();
+            } else {
+                window.AZAndroidBridge.startFairPlayMatch(
+                    String(matchCode || 'ARENA'),
+                    String(tourneyId || ''),
+                    Number(rIdx) || 0,
+                    Number(mIdx) || 0
+                );
+            }
+        } catch (err) {
+            console.error('Native recorder launch error:', err);
+        }
+    };
+
+    overlay.innerHTML =
+        '<div class="modal-content glass-panel az-dialog-box">' +
+            '<div id="azLaunchCdNum" class="az-launch-cd-ring">5</div>' +
+            '<h3 class="distinct-title az-dialog-title">Opening Carrom Pool</h3>' +
+            '<p class="az-dialog-msg">Preparing Fair-Play Floating Ball &amp; launching Carrom Pool in <strong id="azLaunchCdInline">5s</strong>...</p>' +
+            '<div class="az-cooldown-progress-track">' +
+                '<div id="azLaunchCdBar" class="az-cooldown-progress-fill" style="width:0%;"></div>' +
+            '</div>' +
+            '<div class="az-dialog-actions two-col">' +
+                '<button type="button" id="azLaunchCdCancel" class="cyber-btn az-dialog-cancel-btn">Cancel</button>' +
+                '<button type="button" id="azLaunchCdNow" class="cyber-btn az-dialog-primary-btn">⚡ Open Now</button>' +
+            '</div>' +
+        '</div>';
+
+    overlay.classList.remove('hidden');
+    document.getElementById('azLaunchCdCancel')?.addEventListener('click', closeLaunchCountdownOverlay);
+    document.getElementById('azLaunchCdNow')?.addEventListener('click', executeNativeLaunch);
+
+    const numEl = document.getElementById('azLaunchCdNum');
+    const inlineEl = document.getElementById('azLaunchCdInline');
+    const barEl = document.getElementById('azLaunchCdBar');
+    if (barEl) {
+        requestAnimationFrame(() => { barEl.style.width = '20%'; });
+    }
+
+    __azLaunchCountdownTimer = setInterval(() => {
+        secLeft -= 1;
+        if (secLeft > 0) {
+            if (numEl) numEl.textContent = String(secLeft);
+            if (inlineEl) inlineEl.textContent = secLeft + 's';
+            if (barEl) barEl.style.width = ((6 - secLeft) * 20) + '%';
+        } else {
+            if (barEl) barEl.style.width = '100%';
+            executeNativeLaunch();
+        }
+    }, 1000);
 }
 
 function openRecorderSettingsModal() {
@@ -9457,3 +9545,171 @@ setInterval(() => {
     }
 }, 2000);
 /* AZ_NATIVE_RECORDER_UI_V14_3_END */
+
+/* AZ_V14_6_ADMIN_BACK_START */
+async function adminRemovePlayerFromBracket(tourneyId, rIdx, mIdx, slotKey, playerObj, closeMatchRoom = false) {
+    if (!isSuperAdmin() || !playerObj || !playerObj.uid) return;
+    const ok = await showCustomConfirm({
+        icon: '🗑️',
+        title: 'Remove Player',
+        message: 'Remove ' + (playerObj.name || 'this player') + ' (' + (playerObj.carromUid || '') + ') from the bracket? They can join again later if they want.',
+        confirmText: 'Remove',
+        cancelText: 'Cancel',
+        danger: true
+    });
+    if (!ok) return;
+
+    const t = tournaments.find(x => x.id === tourneyId);
+    if (!t) return;
+
+    const targetUid = playerObj.uid;
+    const roundsCopy = (Array.isArray(t.rounds) && t.rounds.length > 0)
+        ? JSON.parse(JSON.stringify(t.rounds))
+        : buildEmptyBracketRounds(t.maxPlayers || 8, t.players || []);
+
+    // Clear player from all bracket slots cleanly
+    roundsCopy.forEach(round => {
+        (round.matches || []).forEach(m => {
+            if (m.p1 && m.p1.uid === targetUid) m.p1 = null;
+            if (m.p2 && m.p2.uid === targetUid) m.p2 = null;
+            if (m.winnerUid === targetUid) m.winnerUid = '';
+            if (m.claimedWinnerUid === targetUid) m.claimedWinnerUid = '';
+        });
+    });
+
+    // Also remove from players & pendingRequests so player can re-join if desired
+    const remainingPlayers = (Array.isArray(t.players) ? t.players : []).filter(p => p.uid !== targetUid);
+    const remainingReqs = (Array.isArray(t.pendingRequests) ? t.pendingRequests : []).filter(r => r.uid !== targetUid);
+    const updates = {
+        rounds: roundsCopy,
+        players: remainingPlayers,
+        pendingRequests: remainingReqs
+    };
+    if (t.winner && t.winner.uid === targetUid) {
+        updates.winner = null;
+        if (t.status === 'completed') updates.status = 'live';
+    }
+
+    try {
+        await updateDoc(doc(db, "tournaments", tourneyId), updates);
+        if (closeMatchRoom) {
+            document.getElementById('tourneyMatchModal')?.classList.add('hidden');
+        }
+        if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+        showInAppNotifToast('🗑️ Removed from Bracket', (playerObj.name || 'Player') + ' removed. Slot is now open.', 'images/Logo.png', 'earn.html');
+    } catch (err) {
+        console.error('Error removing player from bracket:', err);
+        showCustomAlert('Could not remove player. Please try again.');
+    }
+}
+window.adminRemovePlayerFromBracket = adminRemovePlayerFromBracket;
+
+// Closes ONLY top-level floating sheets/overlays (returns true if one was closed)
+window.__azCloseTopSheetOnly = function() {
+    const simpleIds = [
+        'azAvatarLightbox',
+        'azRecLaunchCountdownOverlay',
+        'azCustomDialogOverlay',
+        'azProfileEditorOverlay',
+        'azPlayerProfileOverlay',
+        'azUniversalLoginOverlay',
+        'azRecorderSettingsModal',
+        'tourneyMatchModal',
+        'tourneyJoinModal',
+        'tourneyRosterModal',
+        'refShareSheet',
+        'loginGateModal'
+    ];
+    for (const id of simpleIds) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) {
+            if (id === 'azRecLaunchCountdownOverlay') closeLaunchCountdownOverlay();
+            else if (id === 'azCustomDialogOverlay') closeCustomDialogModal();
+            else el.classList.add('hidden');
+            return true;
+        }
+    }
+
+    const buySheet = document.getElementById('buyCheckoutSheet');
+    if (buySheet && !buySheet.classList.contains('hidden')) {
+        stopUpiQrTimer();
+        buySheet.classList.add('hidden');
+        return true;
+    }
+
+    const notifDd = document.getElementById('notifDropdown');
+    if (notifDd && !notifDd.classList.contains('hidden')) {
+        notifDd.classList.add('hidden');
+        return true;
+    }
+
+    return false;
+};
+
+// Master Hardware Phone Back Button Handler (Called natively by MainActivity.onBackPressed)
+window.__azHandleHardwareBack = function() {
+    // 1. Close topmost sheet / dialog / popup first
+    if (window.__azCloseTopSheetOnly()) return true;
+
+    // 2. Close full-screen views without jumping back to Home unexpectedly
+    const histModal = document.getElementById('azPurchaseHistoryModal');
+    if (histModal && !histModal.classList.contains('hidden')) {
+        closePurchaseHistoryModal(true);
+        try { if (window.location.hash === '#history_open') history.replaceState(null, '', window.location.pathname); } catch (e) {}
+        return true;
+    }
+
+    const lbModal = document.getElementById('leaderboardModal');
+    if (lbModal && !lbModal.classList.contains('hidden')) {
+        closeLeaderboardModal(true);
+        try { if (window.location.hash === '#leaderboard_open') history.replaceState(null, '', window.location.pathname); } catch (e) {}
+        return true;
+    }
+
+    const admModal = document.getElementById('adminDashboard');
+    if (admModal && !admModal.classList.contains('hidden')) {
+        closeAdminPanelModal(true);
+        try { if (window.location.hash === '#admin_open') history.replaceState(null, '', window.location.pathname); } catch (e) {}
+        return true;
+    }
+
+    const prodModal = document.getElementById('productModal');
+    if (prodModal && !prodModal.classList.contains('hidden')) {
+        closeProductModal(true);
+        try { if (window.location.hash === '#modal_open') history.replaceState(null, '', window.location.pathname); } catch (e) {}
+        return true;
+    }
+
+    // 3. No popup open: if on another tab, return smoothly to Store tab; if already on Store, exit app
+    if (__azCurrentSpaRoute && __azCurrentSpaRoute !== 'index.html') {
+        switchSpaRoute('index.html', false);
+        return true;
+    }
+    return false;
+};
+
+// For Web Chrome users (non-APK), push a lightweight hash when opening sheets so phone Back closes the sheet
+if (!isNativeAndroidApp()) {
+    const watchSheetIds = ['azRecorderSettingsModal', 'tourneyMatchModal', 'tourneyJoinModal', 'tourneyRosterModal'];
+    const obs = new MutationObserver((muts) => {
+        muts.forEach(m => {
+            const el = m.target;
+            if (el && watchSheetIds.includes(el.id) && !el.classList.contains('hidden')) {
+                if (window.location.hash !== '#sheet_open') {
+                    try { history.pushState({ sheetOpen: true }, '', '#sheet_open'); } catch (e) {}
+                }
+            }
+        });
+    });
+    const bindObservers = () => {
+        watchSheetIds.forEach(id => {
+            const el = document.getElementById(id);
+            if (el && !el.dataset.backWatched) {
+                el.dataset.backWatched = '1';
+                obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+            }
+        });
+    };
+    setInterval(bindObservers, 1500);
+}
+/* AZ_V14_6_ADMIN_BACK_END */
