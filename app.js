@@ -1339,7 +1339,7 @@ function signInWithGoogleSmart(provider) {
             }
         });
     }
-    return signInWithGoogleSmart(provider);
+    return signInWithPopup(auth, provider);
 }
 
 
@@ -1726,6 +1726,8 @@ function loadDataFromFirestore() {
         renderLeaderboard(true);
     }, (error) => console.error("Error fetching users leaderboard:", error));
 
+    initTournamentFirestoreListeners();
+
     // 6. Listen to Social Links
     onSnapshot(collection(db, "socials"), (snapshot) => {
         socialLinks = [];
@@ -1761,7 +1763,7 @@ let __azProgrammaticClearTimer = null;
 const __azRouteMeta = {
     'index.html':    { title: 'AZ Carrom Store', header: 'AZ Carrom Store', tick: true,  socials: true  },
     'giveaway.html': { title: 'AZ Carrom Store | Drops', header: 'AZ Carrom Store', tick: true, socials: true },
-    'earn.html':     { title: 'AZ Carrom Store | Earn', header: 'AZ Carrom Store', tick: true, socials: true },
+    'earn.html':     { title: 'AZ Carrom Store | Tournament', header: 'AZ Carrom Arena', tick: true, socials: true },
     'admin.html':    { title: 'AZ Carrom Store | Settings', header: 'Settings & Profile', tick: false, socials: false }
 };
 
@@ -1972,9 +1974,7 @@ function initRouteOnce(route) {
         renderGiveawaysUser();
     } else if (route === 'earn.html') {
         initEarnPage();
-        setupEarnSubTabs();
-        renderEarnTasks();
-        renderEarnRewards();
+        initTournamentHubPage();
         renderLeaderboard(false);
         updateAllUserUI();
     } else if (route === 'admin.html') {
@@ -2023,7 +2023,7 @@ async function ensureRouteMounted(route) {
             }
 
             // Adopt static route modals onto document.body
-            const modalIds = ['productModal', 'leaderboardModal', 'refShareSheet', 'loginGateModal', 'adWatchModal', 'rewardClaimModal', 'taskDetailModal'];
+            const modalIds = ['productModal', 'leaderboardModal', 'refShareSheet', 'loginGateModal', 'tourneyJoinModal', 'tourneyMatchModal'];
             modalIds.forEach((mid) => {
                 if (document.getElementById(mid)) return;
                 const mEl = docParsed.getElementById(mid);
@@ -5432,8 +5432,7 @@ function initSettingsAndAdminPage() {
 
     setupProductForm();
     setupGiveawayForm();
-    setupTaskForm();
-    setupRewardsAndAdForm();
+    setupAdminTournamentManager();
     setupKeyStockForm();
     setupPaymentGatewayForm();
     setupSettingsForm();
@@ -5445,7 +5444,7 @@ function renderAdminData() {
     if (!isSuperAdmin()) return;
     renderAdminProducts();
     renderAdminGiveaways();
-    renderAdminRewards();
+    renderAdminTournamentAll();
     renderAdminSocials(); 
     
     if (document.getElementById('setWhatsapp')) {
@@ -7171,3 +7170,1014 @@ window.editTask = editTask;
 window.deleteTask = deleteTask;
 window.updateAdminTaskSubStatus = updateAdminTaskSubStatus;
 window.deleteAdminTaskSub = deleteAdminTaskSub;
+
+
+/* AZ_TOURNAMENT_HUB_V14_3_START */
+let tournaments = [];
+let tourneyRulesDoc = { version: 0, rules: [], lastChangeSummary: '', updatedAt: 0 };
+let __azTourneyInitHydrated = false;
+let __azRulesInitHydrated = false;
+let __azActiveBracketTourneyId = '';
+let __azActiveMatchCtx = null;
+
+function initTournamentFirestoreListeners() {
+    const cachedT = loadCache('az_cache_tournaments');
+    if (Array.isArray(cachedT)) tournaments = cachedT;
+    const cachedR = loadCache('az_cache_tourney_rules');
+    if (cachedR && typeof cachedR === 'object') tourneyRulesDoc = cachedR;
+
+    // 1. Live Tournaments Listener
+    onSnapshot(collection(db, "tournaments"), (snap) => {
+        const list = [];
+        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        const prevMap = new Map(tournaments.map(t => [t.id, t]));
+        tournaments = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        saveCache('az_cache_tournaments', tournaments);
+
+        if (!__azTourneyInitHydrated) {
+            __azTourneyInitHydrated = true;
+        } else {
+            tournaments.forEach(t => {
+                const old = prevMap.get(t.id);
+                if (!old) {
+                    dispatchStoreNotification('🏆 New Tournament Open!', (t.title || 'Carrom Cup') + ' • Prize: ' + (t.prizePool || 'TBA'), t.sponsorLogo || 'images/Logo.png', 'earn.html', 'tourney_new_' + t.id);
+                } else if (old.status !== 'live' && t.status === 'live') {
+                    dispatchStoreNotification('⚔️ Tournament Bracket Live!', (t.title || 'Tournament') + ' Round 1 has started!', t.sponsorLogo || 'images/Logo.png', 'earn.html', 'tourney_live_' + t.id);
+                } else if (old.status !== 'completed' && t.status === 'completed' && t.winner) {
+                    dispatchStoreNotification('👑 Champion Crowned!', (t.winner.name || 'Winner') + ' won ' + (t.title || 'Tournament') + '!', t.sponsorLogo || 'images/Logo.png', 'earn.html', 'tourney_win_' + t.id);
+                }
+            });
+        }
+
+        renderTournamentHub();
+        renderAdminTournamentAll();
+    }, (err) => console.warn('Tournaments listener warning:', err.code || err.message));
+
+    // 2. Live Rules Listener (Instant Push Notification on any Rule Add/Edit)
+    onSnapshot(doc(db, "settings", "tournamentRules"), (snap) => {
+        if (!snap.exists()) return;
+        const nextDoc = snap.data() || { version: 0, rules: [] };
+        const prevVer = Number(tourneyRulesDoc.version || 0);
+        const nextVer = Number(nextDoc.version || 0);
+        tourneyRulesDoc = {
+            version: nextVer,
+            rules: Array.isArray(nextDoc.rules) ? nextDoc.rules : [],
+            lastChangeSummary: nextDoc.lastChangeSummary || 'Tournament rules updated',
+            updatedAt: Number(nextDoc.updatedAt) || 0
+        };
+        saveCache('az_cache_tourney_rules', tourneyRulesDoc);
+
+        const seenVer = Number(localStorage.getItem('az_seen_rules_ver') || '0');
+        const rulesDot = document.getElementById('tRulesDot');
+        if (rulesDot) rulesDot.classList.toggle('hidden', nextVer <= seenVer || nextVer === 0);
+
+        if (!__azRulesInitHydrated) {
+            __azRulesInitHydrated = true;
+        } else if (nextVer > prevVer) {
+            dispatchStoreNotification('📜 Tournament Rules Updated!', tourneyRulesDoc.lastChangeSummary || 'Check the latest tournament rules.', 'images/Logo.png', 'earn.html', 'rules_v_' + nextVer);
+        }
+
+        renderTournamentRules();
+        renderAdminRulesList();
+    }, (err) => console.warn('Tournament rules listener warning:', err.code || err.message));
+}
+
+function initTournamentHubPage() {
+    const tabBtns = document.querySelectorAll('.tourney-mode-tabs .earn-mode-btn');
+    const panels = {
+        list: document.getElementById('tourneyListPanel'),
+        bracket: document.getElementById('tourneyBracketPanel'),
+        rules: document.getElementById('tourneyRulesPanel')
+    };
+
+    window.switchTourneyTab = (key) => {
+        tabBtns.forEach(b => b.classList.toggle('active', b.dataset.tTab === key));
+        Object.entries(panels).forEach(([k, el]) => {
+            if (el) el.classList.toggle('hidden', k !== key);
+        });
+        if (key === 'rules' && tourneyRulesDoc.version > 0) {
+            localStorage.setItem('az_seen_rules_ver', String(tourneyRulesDoc.version));
+            document.getElementById('tRulesDot')?.classList.add('hidden');
+        }
+        if (key === 'bracket') renderTournamentBracket();
+    };
+
+    tabBtns.forEach(btn => {
+        btn.onclick = () => window.switchTourneyTab(btn.dataset.tTab || 'list');
+    });
+
+    document.getElementById('tourneyUidPill')?.addEventListener('click', promptSetCarromUid);
+    document.getElementById('bracketTourneySelect')?.addEventListener('change', (e) => {
+        __azActiveBracketTourneyId = e.target.value;
+        renderTournamentBracket();
+    });
+
+    document.getElementById('tjCloseBtn')?.addEventListener('click', () => {
+        document.getElementById('tourneyJoinModal')?.classList.add('hidden');
+    });
+    document.getElementById('tmCloseBtn')?.addEventListener('click', () => {
+        document.getElementById('tourneyMatchModal')?.classList.add('hidden');
+    });
+
+    renderTournamentHub();
+    renderTournamentRules();
+}
+
+function syncCarromUidPill() {
+    const pill = document.getElementById('tourneyUidPill');
+    if (!pill) return;
+    const uid = (currentUserProfile && currentUserProfile.carromUid) ? currentUserProfile.carromUid : '';
+    pill.textContent = uid ? ('🎯 ' + uid) : '🎯 Set Carrom UID';
+}
+
+function promptSetCarromUid() {
+    if (!auth.currentUser || !currentUserProfile) {
+        openUniversalLoginModal();
+        return;
+    }
+    const overlay = ensureCustomDialogModal();
+    const box = document.getElementById('azCustomDialogBox');
+    closeCustomDialogModal();
+    const existingUid = currentUserProfile.carromUid || '';
+    box.innerHTML =
+        '<div class="az-dialog-icon">🎯</div>' +
+        '<h3 class="distinct-title az-dialog-title">Carrom Pool UID</h3>' +
+        '<p class="az-dialog-msg">Save your Carrom Pool UID for instant 1-tap tournament registration.</p>' +
+        '<input type="text" id="azSetCarromUidInput" class="cyber-input adm-input" value="' + escapeHtml(existingUid) + '" placeholder="e.g. Rakesh_198923" maxlength="32" style="margin-bottom:14px;">' +
+        '<div class="az-dialog-actions two-col">' +
+            '<button type="button" id="azUidCancel" class="cyber-btn az-dialog-cancel-btn">Cancel</button>' +
+            '<button type="button" id="azUidSave" class="cyber-btn az-dialog-primary-btn">Save UID</button>' +
+        '</div>';
+    overlay.classList.remove('hidden');
+    document.getElementById('azUidCancel')?.addEventListener('click', closeCustomDialogModal);
+    document.getElementById('azUidSave')?.addEventListener('click', async () => {
+        const val = (document.getElementById('azSetCarromUidInput')?.value || '').trim();
+        if (!val) return;
+        try {
+            await updateDoc(doc(db, "users", auth.currentUser.uid), { carromUid: val });
+            currentUserProfile.carromUid = val;
+            saveCache('az_cache_user_profile', currentUserProfile);
+            syncCarromUidPill();
+            closeCustomDialogModal();
+        } catch (err) {
+            showCustomAlert('Could not save UID. Try again.');
+        }
+    });
+}
+
+function renderTournamentHub() {
+    syncCarromUidPill();
+    const listEl = document.getElementById('tourneyCardsList');
+    const countBadge = document.getElementById('tCountBadge');
+    if (countBadge) {
+        if (tournaments.length > 0) {
+            countBadge.textContent = String(tournaments.length);
+            countBadge.classList.remove('hidden');
+        } else {
+            countBadge.classList.add('hidden');
+        }
+    }
+    if (!listEl) return;
+
+    if (tournaments.length === 0) {
+        listEl.innerHTML =
+            '<div class="glass-panel" style="padding:32px 18px; text-align:center; border-radius:18px;">' +
+                '<div style="font-size:2rem; margin-bottom:6px;">🏆</div>' +
+                '<p style="color:var(--title-accent); font-weight:800;">No Active Tournaments Yet</p>' +
+                '<p style="color:var(--text-muted); font-size:0.78rem; margin-top:4px;">Next Carrom Pool Cup is coming soon!</p>' +
+            '</div>';
+        renderTournamentBracket();
+        return;
+    }
+
+    const myUid = auth.currentUser ? auth.currentUser.uid : '';
+    listEl.innerHTML = '';
+
+    tournaments.forEach((t) => {
+        const players = Array.isArray(t.players) ? t.players : [];
+        const maxP = Number(t.maxPlayers) || 8;
+        const filledPct = Math.min(100, Math.round((players.length / maxP) * 100));
+        const isJoined = Boolean(myUid && players.some(p => p.uid === myUid));
+        const isFull = players.length >= maxP;
+        const st = t.status || 'open';
+
+        const sponsorHtml = (t.sponsorName || t.sponsorLink)
+            ? '<a class="tc-sponsor-bar" href="' + escapeHtml(t.sponsorLink || '#') + '" target="_blank" rel="noopener noreferrer">' +
+                  '<div class="tc-sponsor-left">' +
+                      '<img src="' + escapeHtml(t.sponsorLogo || 'images/Logo.png') + '" class="tc-sponsor-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
+                      '<div><span class="tc-sponsor-label">Sponsored By</span><span class="tc-sponsor-name">' + escapeHtml(t.sponsorName || 'Official Sponsor') + '</span></div>' +
+                  '</div>' +
+                  '<span class="tc-sponsor-go">Visit ↗</span>' +
+              '</a>'
+            : '';
+
+        const champHtml = (st === 'completed' && t.winner)
+            ? '<div class="tc-champ-banner">👑 Champion: ' + escapeHtml(t.winner.name || 'Winner') + ' (' + escapeHtml(t.winner.carromUid || '') + ')</div>'
+            : '';
+
+        let primaryBtn = '';
+        if (st === 'open') {
+            if (isJoined) {
+                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready" style="width:100%!important;" disabled>✅ Joined</button>';
+            } else if (isFull) {
+                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn" style="width:100%!important;" disabled>Full</button>';
+            } else {
+                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn watch-ad t-join-trigger" style="width:100%!important;">⚡ Join Free</button>';
+            }
+        } else if (st === 'live') {
+            primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready t-open-bracket-btn" style="width:100%!important;">⚔️ Play Live</button>';
+        } else {
+            primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn t-open-bracket-btn" style="width:100%!important;">🏆 Results</button>';
+        }
+
+        const card = document.createElement('div');
+        card.className = 'tourney-card status-' + st;
+        card.innerHTML =
+            '<div class="tc-top-row">' +
+                '<div class="tc-title">' + escapeHtml(t.title || 'Carrom Cup') + '</div>' +
+                '<span class="tc-status-pill ' + st + '">' + (st === 'open' ? 'Open' : st === 'live' ? 'Live' : 'Ended') + '</span>' +
+            '</div>' +
+            sponsorHtml +
+            '<div class="tc-info-grid">' +
+                '<div class="tc-info-box"><span>Prize Pool</span><strong class="prize">' + escapeHtml(t.prizePool || 'TBA') + '</strong></div>' +
+                '<div class="tc-info-box"><span>Format</span><strong>' + escapeHtml(t.format || 'Best of 5') + '</strong></div>' +
+                '<div class="tc-info-box"><span>Entry</span><strong class="green">' + escapeHtml(t.entryFee || 'Free') + '</strong></div>' +
+            '</div>' +
+            (t.schedule ? '<div style="font-size:0.74rem; color:var(--text-secondary); font-weight:700;">🕒 ' + escapeHtml(t.schedule) + '</div>' : '') +
+            '<div class="tc-slots-row">' +
+                '<div class="tc-slots-text"><span>Players Registered</span><span>' + players.length + ' / ' + maxP + '</span></div>' +
+                '<div class="ecc-bar-track"><div class="ecc-bar-fill" style="width:' + filledPct + '%;"></div></div>' +
+            '</div>' +
+            champHtml +
+            '<div class="tc-actions">' +
+                primaryBtn +
+                '<button type="button" class="cyber-btn ecc-action-btn t-view-bracket-btn" style="width:100%!important; border:1px solid var(--neon-border)!important; color:var(--accent-cyan)!important;">⚔️ Bracket</button>' +
+            '</div>';
+
+        card.querySelector('.t-join-trigger')?.addEventListener('click', () => openJoinTournamentModal(t));
+        card.querySelectorAll('.t-view-bracket-btn, .t-open-bracket-btn').forEach(b => {
+            b.addEventListener('click', () => {
+                __azActiveBracketTourneyId = t.id;
+                if (typeof window.switchTourneyTab === 'function') window.switchTourneyTab('bracket');
+            });
+        });
+
+        listEl.appendChild(card);
+    });
+
+    renderTournamentBracket();
+}
+
+function openJoinTournamentModal(t) {
+    if (!auth.currentUser || !currentUserProfile) {
+        openUniversalLoginModal();
+        return;
+    }
+    const modal = document.getElementById('tourneyJoinModal');
+    if (!modal) return;
+
+    document.getElementById('tjTitle').textContent = t.title || 'Join Tournament';
+    document.getElementById('tjMeta').textContent = 'Prize: ' + (t.prizePool || 'TBA') + ' • ' + (t.format || 'Best of 5');
+    const ignInput = document.getElementById('tjIgnInput');
+    const uidInput = document.getElementById('tjUidInput');
+    if (ignInput) ignInput.value = currentUserProfile.name || '';
+    if (uidInput) uidInput.value = currentUserProfile.carromUid || '';
+
+    const confirmBtn = document.getElementById('tjConfirmBtn');
+    if (confirmBtn) {
+        confirmBtn.onclick = async () => {
+            const ign = (ignInput?.value || '').trim();
+            const cuid = (uidInput?.value || '').trim();
+            if (!ign || !cuid) {
+                showCustomAlert('Please enter both your In-Game Name and Carrom Pool UID.');
+                return;
+            }
+            const latest = tournaments.find(x => x.id === t.id) || t;
+            const curPlayers = Array.isArray(latest.players) ? [...latest.players] : [];
+            const maxP = Number(latest.maxPlayers) || 8;
+            if (curPlayers.some(p => p.uid === auth.currentUser.uid)) {
+                modal.classList.add('hidden');
+                return;
+            }
+            if (curPlayers.length >= maxP) {
+                showCustomAlert('Sorry! This tournament is already full.');
+                modal.classList.add('hidden');
+                return;
+            }
+
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '⏳ Joining...';
+            try {
+                curPlayers.push({
+                    uid: auth.currentUser.uid,
+                    name: ign,
+                    username: currentUserProfile.username || '@player',
+                    carromUid: cuid,
+                    joinedAt: Date.now()
+                });
+                await updateDoc(doc(db, "tournaments", t.id), { players: curPlayers });
+                await updateDoc(doc(db, "users", auth.currentUser.uid), { carromUid: cuid }).catch(() => {});
+                currentUserProfile.carromUid = cuid;
+                saveCache('az_cache_user_profile', currentUserProfile);
+                syncCarromUidPill();
+                modal.classList.add('hidden');
+                showCustomAlert({ icon: '🏆', title: 'Registered!', message: 'You are in ' + (t.title || 'the tournament') + '! Keep Fair-Play enabled when the bracket goes live.' });
+            } catch (err) {
+                console.error('Join tournament error:', err);
+                showCustomAlert('Could not register. Please verify Firestore rules allow tournament joins.');
+            } finally {
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = '✅ Confirm Registration';
+            }
+        };
+    }
+    modal.classList.remove('hidden');
+}
+
+function getRoundName(roundIdx, totalRounds) {
+    const remaining = totalRounds - roundIdx;
+    if (remaining === 1) return '🏆 Final';
+    if (remaining === 2) return '🔥 Semi-Finals';
+    if (remaining === 3) return '⚔️ Quarter-Finals';
+    return 'Round ' + (roundIdx + 1);
+}
+
+function renderTournamentBracket() {
+    const sel = document.getElementById('bracketTourneySelect');
+    const stage = document.getElementById('tourneyBracketStage');
+    const metaBar = document.getElementById('bracketMetaBar');
+    if (!sel || !stage) return;
+
+    sel.innerHTML = '';
+    if (tournaments.length === 0) {
+        sel.innerHTML = '<option value="">No Tournaments</option>';
+        if (metaBar) metaBar.classList.add('hidden');
+        stage.innerHTML = '<div class="adm-empty-note">No tournament brackets available yet.</div>';
+        return;
+    }
+
+    tournaments.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = (t.title || 'Tournament') + ' (' + (t.status || 'open').toUpperCase() + ')';
+        sel.appendChild(opt);
+    });
+
+    if (!__azActiveBracketTourneyId || !tournaments.some(t => t.id === __azActiveBracketTourneyId)) {
+        const liveOne = tournaments.find(t => t.status === 'live') || tournaments[0];
+        __azActiveBracketTourneyId = liveOne.id;
+    }
+    sel.value = __azActiveBracketTourneyId;
+
+    const tourney = tournaments.find(t => t.id === __azActiveBracketTourneyId);
+    if (!tourney) return;
+
+    if (metaBar) {
+        metaBar.classList.remove('hidden');
+        metaBar.innerHTML = '<span>🏆 ' + escapeHtml(tourney.prizePool || 'Prize') + '</span><span>' + escapeHtml(tourney.format || 'Best of 5') + ' • ' + (tourney.players ? tourney.players.length : 0) + '/' + (tourney.maxPlayers || 8) + '</span>';
+    }
+
+    const rounds = Array.isArray(tourney.rounds) ? tourney.rounds : [];
+    if (rounds.length === 0) {
+        const players = Array.isArray(tourney.players) ? tourney.players : [];
+        const listHtml = players.length > 0
+            ? '<div style="margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; justify-content:center;">' +
+              players.map((p, i) => '<span class="ks-chip">#' + (i + 1) + ' ' + escapeHtml(p.name) + ' (' + escapeHtml(p.carromUid) + ')</span>').join('') +
+              '</div>'
+            : '';
+        stage.innerHTML = '<div class="adm-empty-note">⏳ Waiting for Admin to generate Round 1 bracket (' + players.length + '/' + (tourney.maxPlayers || 8) + ' joined).' + listHtml + '</div>';
+        return;
+    }
+
+    const myUid = auth.currentUser ? auth.currentUser.uid : '';
+    const tree = document.createElement('div');
+    tree.className = 'tb-tree';
+
+    rounds.forEach((round, rIdx) => {
+        const col = document.createElement('div');
+        col.className = 'tb-round-col';
+
+        const head = document.createElement('div');
+        head.className = 'tb-round-head';
+        head.textContent = getRoundName(rIdx, rounds.length);
+        col.appendChild(head);
+
+        const matches = Array.isArray(round.matches) ? round.matches : [];
+        matches.forEach((m, mIdx) => {
+            const isMine = Boolean(myUid && ((m.p1 && m.p1.uid === myUid) || (m.p2 && m.p2.uid === myUid)));
+            const recentPromo1 = m.p1 && m.p1.promotedAt && (Date.now() - m.p1.promotedAt < 15000);
+            const recentPromo2 = m.p2 && m.p2.promotedAt && (Date.now() - m.p2.promotedAt < 15000);
+
+            const mCard = document.createElement('div');
+            mCard.className = 'tb-match-card' + (isMine ? ' my-match' : '');
+            const p1Win = m.winnerUid && m.p1 && m.winnerUid === m.p1.uid;
+            const p2Win = m.winnerUid && m.p2 && m.winnerUid === m.p2.uid;
+
+            mCard.innerHTML =
+                '<div class="tb-match-top"><span>Match #' + (mIdx + 1) + '</span><span>' + (m.winnerUid ? '✅ Done' : isMine ? '⚡ Your Match' : '⚔️ Tap') + '</span></div>' +
+                '<div class="tb-slot' + (!m.p1 ? ' empty' : '') + (p1Win ? ' winner' : '') + (recentPromo1 ? ' promoted' : '') + '">' +
+                    '<span class="tb-slot-name">' + escapeHtml(m.p1 ? m.p1.name : 'TBD') + '</span>' +
+                    '<span>' + (p1Win ? '👑' : '') + '</span>' +
+                '</div>' +
+                '<div class="tb-slot' + (!m.p2 ? ' empty' : '') + (p2Win ? ' winner' : '') + (recentPromo2 ? ' promoted' : '') + '">' +
+                    '<span class="tb-slot-name">' + escapeHtml(m.p2 ? m.p2.name : 'TBD') + '</span>' +
+                    '<span>' + (p2Win ? '👑' : '') + '</span>' +
+                '</div>';
+
+            mCard.addEventListener('click', () => openMatchRoomModal(tourney, rIdx, mIdx, m));
+            col.appendChild(mCard);
+        });
+        tree.appendChild(col);
+    });
+
+    // Champion Column
+    const champCol = document.createElement('div');
+    champCol.className = 'tb-champ-col';
+    champCol.innerHTML =
+        '<div class="tb-champ-card">' +
+            '<div style="font-size:2rem; margin-bottom:4px;">👑</div>' +
+            '<div style="font-size:0.68rem; font-weight:800; color:#fbbf24; text-transform:uppercase;">Champion</div>' +
+            '<div style="font-size:0.95rem; font-weight:800; color:var(--text-primary); margin-top:4px;">' + escapeHtml(tourney.winner ? tourney.winner.name : 'Awaiting Final') + '</div>' +
+            (tourney.winner && tourney.winner.carromUid ? '<div style="font-size:0.7rem; color:var(--accent-cyan); margin-top:2px;">' + escapeHtml(tourney.winner.carromUid) + '</div>' : '') +
+        '</div>';
+    tree.appendChild(champCol);
+
+    stage.replaceChildren(tree);
+}
+
+function openMatchRoomModal(tourney, rIdx, mIdx, match) {
+    const modal = document.getElementById('tourneyMatchModal');
+    if (!modal) return;
+    __azActiveMatchCtx = { tourneyId: tourney.id, rIdx, mIdx };
+
+    document.getElementById('tmRoundLabel').textContent = getRoundName(rIdx, (tourney.rounds || []).length) + ' • MATCH #' + (mIdx + 1);
+    document.getElementById('tmTourneyTitle').textContent = tourney.title || 'Match Room';
+
+    const p1 = match.p1 || { name: 'Waiting...', carromUid: 'TBD', uid: '' };
+    const p2 = match.p2 || { name: 'Waiting...', carromUid: 'TBD', uid: '' };
+
+    const vsBox = document.getElementById('tmVsBox');
+    if (vsBox) {
+        vsBox.innerHTML =
+            '<div class="tm-player-box">' +
+                '<div class="tm-p-name">' + escapeHtml(p1.name) + '</div>' +
+                '<div class="tm-p-uid" data-copy="' + escapeHtml(p1.carromUid || '') + '">📋 ' + escapeHtml(p1.carromUid || 'TBD') + '</div>' +
+            '</div>' +
+            '<div class="tm-vs-pill">VS</div>' +
+            '<div class="tm-player-box">' +
+                '<div class="tm-p-name">' + escapeHtml(p2.name) + '</div>' +
+                '<div class="tm-p-uid" data-copy="' + escapeHtml(p2.carromUid || '') + '">📋 ' + escapeHtml(p2.carromUid || 'TBD') + '</div>' +
+            '</div>';
+        vsBox.querySelectorAll('.tm-p-uid').forEach(el => {
+            el.addEventListener('click', () => {
+                const v = el.dataset.copy;
+                if (v && v !== 'TBD') {
+                    navigator.clipboard.writeText(v).catch(() => {});
+                    const old = el.textContent;
+                    el.textContent = '✅ Copied!';
+                    setTimeout(() => { el.textContent = old; }, 1200);
+                }
+            });
+        });
+    }
+
+    const myUid = auth.currentUser ? auth.currentUser.uid : '';
+    const isParticipant = Boolean(myUid && (p1.uid === myUid || p2.uid === myUid));
+    const fpStatus = document.getElementById('tmFpStatusBadge');
+    const myReport = (match.antiCheat && myUid) ? match.antiCheat[myUid] : null;
+    if (fpStatus) {
+        if (myReport) {
+            fpStatus.textContent = myReport.status === 'fair' ? '✅ Fair Verified' : '⚠️ Alert Flagged';
+            fpStatus.classList.toggle('alert', myReport.status !== 'fair');
+        } else {
+            fpStatus.textContent = 'Ready';
+            fpStatus.classList.remove('alert');
+        }
+    }
+
+    const startFpBtn = document.getElementById('tmStartFairPlayBtn');
+    if (startFpBtn) {
+        startFpBtn.onclick = () => {
+            if (!auth.currentUser) return openUniversalLoginModal();
+            const matchCode = (tourney.id.slice(0, 5) + '-R' + (rIdx + 1) + 'M' + (mIdx + 1)).toUpperCase();
+            if (window.AZAndroidBridge && typeof window.AZAndroidBridge.startFairPlayMatch === 'function') {
+                window.AZAndroidBridge.startFairPlayMatch(matchCode, tourney.id, rIdx, mIdx);
+            } else {
+                showCustomAlert({
+                    icon: '🛡️',
+                    title: 'Fair-Play Recorder (APK v14.3)',
+                    message: 'Native on-device screen recorder activates automatically in APK v14.3. Copy your opponent UID above, play in Carrom Pool, and submit the match result here.'
+                });
+            }
+        };
+    }
+
+    const resultBox = document.getElementById('tmResultBox');
+    const winSel = document.getElementById('tmWinnerSelect');
+    const noteInp = document.getElementById('tmScoreNote');
+    const submitBtn = document.getElementById('tmSubmitResultBtn');
+
+    if (resultBox && winSel && submitBtn) {
+        const canSubmit = isParticipant && !match.winnerUid && p1.uid && p2.uid;
+        resultBox.classList.toggle('hidden', !canSubmit);
+        if (canSubmit) {
+            winSel.innerHTML =
+                '<option value="' + escapeHtml(p1.uid) + '">Winner: ' + escapeHtml(p1.name) + '</option>' +
+                '<option value="' + escapeHtml(p2.uid) + '">Winner: ' + escapeHtml(p2.name) + '</option>';
+            if (noteInp) noteInp.value = '';
+            submitBtn.onclick = async () => {
+                submitBtn.disabled = true;
+                submitBtn.textContent = '⏳ Submitting...';
+                try {
+                    const fresh = tournaments.find(x => x.id === tourney.id);
+                    const roundsCopy = JSON.parse(JSON.stringify(fresh.rounds || []));
+                    const targetM = roundsCopy[rIdx].matches[mIdx];
+                    targetM.claimedWinnerUid = winSel.value;
+                    targetM.claimedBy = currentUserProfile ? currentUserProfile.name : 'Player';
+                    targetM.scoreNote = (noteInp?.value || '').trim();
+                    targetM.claimedAt = Date.now();
+                    await updateDoc(doc(db, "tournaments", tourney.id), { rounds: roundsCopy });
+                    modal.classList.add('hidden');
+                    showCustomAlert({ icon: '✅', title: 'Result Sent!', message: 'Admin will verify Fair-Play status and advance the winner automatically.' });
+                } catch (err) {
+                    showCustomAlert('Could not submit result. Try again.');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '📩 Submit Match Result';
+                }
+            };
+        }
+    }
+
+    modal.classList.remove('hidden');
+}
+
+// Native On-Device Anti-Cheat Callback (Wired for Phase 2 APK v14.3)
+window.__azOnFairPlayReport = async function(reportJsonStr) {
+    try {
+        const rep = typeof reportJsonStr === 'string' ? JSON.parse(reportJsonStr) : reportJsonStr;
+        if (!rep || !rep.tourneyId || !auth.currentUser) return;
+        const fresh = tournaments.find(x => x.id === rep.tourneyId);
+        if (!fresh || !Array.isArray(fresh.rounds)) return;
+        const roundsCopy = JSON.parse(JSON.stringify(fresh.rounds));
+        const m = roundsCopy[rep.rIdx] && roundsCopy[rep.rIdx].matches && roundsCopy[rep.rIdx].matches[rep.mIdx];
+        if (!m) return;
+        if (!m.antiCheat) m.antiCheat = {};
+        m.antiCheat[auth.currentUser.uid] = {
+            status: rep.status || 'fair',
+            flags: Array.isArray(rep.flags) ? rep.flags : [],
+            switches: Number(rep.switches) || 0,
+            durationSec: Number(rep.durationSec) || 0,
+            savedFile: rep.savedFile || '',
+            updatedAt: Date.now()
+        };
+        await updateDoc(doc(db, "tournaments", rep.tourneyId), { rounds: roundsCopy });
+        showInAppNotifToast('🛡️ Fair-Play Report Synced', rep.status === 'fair' ? 'Clean match verified locally!' : 'Warning flags logged for Admin review.', 'images/Logo.png', 'earn.html');
+    } catch (e) {
+        console.warn('FairPlay report sync warning:', e);
+    }
+};
+
+function renderTournamentRules() {
+    const list = document.getElementById('tourneyRulesList');
+    const meta = document.getElementById('rulesUpdatedMeta');
+    if (meta && tourneyRulesDoc.updatedAt) {
+        meta.textContent = 'Updated ' + formatRelativeTime(tourneyRulesDoc.updatedAt);
+    }
+    if (!list) return;
+    const rules = Array.isArray(tourneyRulesDoc.rules) ? tourneyRulesDoc.rules : [];
+    if (rules.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No tournament rules published yet.</div>';
+        return;
+    }
+    list.innerHTML = '';
+    rules.forEach((r, idx) => {
+        const card = document.createElement('div');
+        card.className = 'tr-rule-card';
+        card.innerHTML =
+            '<div class="tr-rule-head">' +
+                '<span class="tr-rule-num">' + (idx + 1) + '</span>' +
+                '<span class="tr-rule-title">' + escapeHtml(r.title || 'Rule') + '</span>' +
+            '</div>' +
+            '<div class="tr-rule-desc">' + escapeHtml(r.desc || '') + '</div>';
+        list.appendChild(card);
+    });
+}
+
+// ================= ADMIN TOURNAMENT MANAGER =================
+function switchAdminTourneySubTab(key) {
+    const map = {
+        tourneys: { btn: 'admTSubTourneys', panel: 'admTourneyPanelList' },
+        matches:  { btn: 'admTSubMatches',  panel: 'admTourneyPanelMatches' },
+        rules:    { btn: 'admTSubRules',    panel: 'admTourneyPanelRules' }
+    };
+    Object.entries(map).forEach(([k, ids]) => {
+        document.getElementById(ids.btn)?.classList.toggle('active', k === key);
+        document.getElementById(ids.panel)?.classList.toggle('hidden', k !== key);
+    });
+    if (key === 'matches') renderAdminMatches();
+    if (key === 'rules') renderAdminRulesList();
+}
+
+function setupAdminTournamentManager() {
+    const subWrap = document.getElementById('admTourneySubTabs');
+    if (subWrap) {
+        subWrap.querySelectorAll('.adm-sub-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchAdminTourneySubTab(btn.dataset.tsub || 'tourneys'));
+        });
+    }
+
+    const tForm = document.getElementById('tourneyForm');
+    if (tForm) {
+        tForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isSuperAdmin()) return;
+            const editId = document.getElementById('tEditId')?.value || '';
+            const payload = {
+                title: (document.getElementById('tFormTitleInput')?.value || '').trim(),
+                prizePool: (document.getElementById('tPrizePool')?.value || '').trim(),
+                maxPlayers: Number(document.getElementById('tMaxPlayers')?.value) || 8,
+                format: (document.getElementById('tFormat')?.value || 'Best of 5').trim(),
+                schedule: (document.getElementById('tSchedule')?.value || '').trim(),
+                sponsorName: (document.getElementById('tSponsorName')?.value || '').trim(),
+                entryFee: (document.getElementById('tEntryFee')?.value || 'Free').trim(),
+                sponsorLogo: (document.getElementById('tSponsorLogo')?.value || '').trim(),
+                sponsorLink: (document.getElementById('tSponsorLink')?.value || '').trim(),
+                desc: (document.getElementById('tDesc')?.value || '').trim()
+            };
+            try {
+                if (editId) {
+                    await updateDoc(doc(db, "tournaments", editId), payload);
+                } else {
+                    payload.status = 'open';
+                    payload.players = [];
+                    payload.rounds = [];
+                    payload.winner = null;
+                    payload.createdAt = Date.now();
+                    await addDoc(collection(db, "tournaments"), payload);
+                }
+                const toast = document.getElementById('tSaveToast');
+                if (toast) { toast.classList.remove('hidden'); setTimeout(() => toast.classList.add('hidden'), 2600); }
+                resetTourneyForm();
+            } catch (err) {
+                console.error('Save tournament error:', err);
+                showCustomAlert('Could not save tournament. Please update Firestore Rules for tournaments.');
+            }
+        });
+    }
+    document.getElementById('tCancelBtn')?.addEventListener('click', resetTourneyForm);
+
+    document.getElementById('admMatchTourneySelect')?.addEventListener('change', renderAdminMatches);
+
+    const ruleForm = document.getElementById('tourneyRuleForm');
+    if (ruleForm) {
+        ruleForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isSuperAdmin()) return;
+            const editId = document.getElementById('trEditId')?.value || '';
+            const rTitle = (document.getElementById('trTitle')?.value || '').trim();
+            const rDesc = (document.getElementById('trDesc')?.value || '').trim();
+            if (!rTitle || !rDesc) return;
+
+            const rulesCopy = Array.isArray(tourneyRulesDoc.rules) ? [...tourneyRulesDoc.rules] : [];
+            let summary = '';
+            if (editId) {
+                const idx = rulesCopy.findIndex(r => r.id === editId);
+                if (idx !== -1) rulesCopy[idx] = { ...rulesCopy[idx], title: rTitle, desc: rDesc, updatedAt: Date.now() };
+                summary = 'Rule updated: ' + rTitle;
+            } else {
+                rulesCopy.push({ id: 'r_' + Date.now(), title: rTitle, desc: rDesc, updatedAt: Date.now() });
+                summary = 'New rule added: ' + rTitle;
+            }
+            try {
+                await setDoc(doc(db, "settings", "tournamentRules"), {
+                    version: (Number(tourneyRulesDoc.version) || 0) + 1,
+                    rules: rulesCopy,
+                    lastChangeSummary: summary,
+                    updatedAt: Date.now()
+                });
+                const toast = document.getElementById('trSaveToast');
+                if (toast) { toast.classList.remove('hidden'); setTimeout(() => toast.classList.add('hidden'), 2600); }
+                resetRuleForm();
+            } catch (err) {
+                showCustomAlert('Could not save rule. Check Firestore rules.');
+            }
+        });
+    }
+    document.getElementById('trCancelBtn')?.addEventListener('click', resetRuleForm);
+    renderAdminTournamentAll();
+}
+
+function resetTourneyForm() {
+    document.getElementById('tourneyForm')?.reset();
+    if (document.getElementById('tEditId')) document.getElementById('tEditId').value = '';
+    if (document.getElementById('tFormHeading')) document.getElementById('tFormHeading').textContent = 'Create Tournament';
+    if (document.getElementById('tSubmitBtn')) document.getElementById('tSubmitBtn').textContent = '🏆 Publish Tournament';
+    document.getElementById('tCancelBtn')?.classList.add('hidden');
+}
+
+function resetRuleForm() {
+    document.getElementById('tourneyRuleForm')?.reset();
+    if (document.getElementById('trEditId')) document.getElementById('trEditId').value = '';
+    if (document.getElementById('trFormHeading')) document.getElementById('trFormHeading').textContent = 'Add / Update Rule';
+    if (document.getElementById('trSubmitBtn')) document.getElementById('trSubmitBtn').textContent = '🔔 Save Rule & Notify All';
+    document.getElementById('trCancelBtn')?.classList.add('hidden');
+}
+
+function renderAdminTournamentAll() {
+    if (!isSuperAdmin()) return;
+    renderAdminTourneysList();
+    renderAdminMatches();
+    renderAdminRulesList();
+}
+
+function renderAdminTourneysList() {
+    const list = document.getElementById('adminTourneyList');
+    const countEl = document.getElementById('admTourneyCount');
+    if (countEl) countEl.textContent = String(tournaments.length);
+    if (!list) return;
+    if (tournaments.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No tournaments created yet</div>';
+        return;
+    }
+    list.innerHTML = '';
+    tournaments.forEach(t => {
+        const pCount = (t.players || []).length;
+        const div = document.createElement('div');
+        div.className = 'adm-order-card';
+        div.innerHTML =
+            '<div class="adm-order-top">' +
+                '<span class="adm-order-id">' + escapeHtml(t.prizePool || 'Prize') + ' • ' + pCount + '/' + (t.maxPlayers || 8) + ' Players</span>' +
+                '<span class="adm-order-status ' + (t.status === 'live' ? 'approved' : t.status === 'completed' ? 'rejected' : 'pending') + '">' + escapeHtml(t.status || 'open') + '</span>' +
+            '</div>' +
+            '<div class="adm-item-title">' + escapeHtml(t.title || 'Tournament') + '</div>' +
+            '<div class="adm-item-sub">Sponsor: ' + escapeHtml(t.sponsorName || 'None') + ' • ' + escapeHtml(t.format || 'Best of 5') + '</div>' +
+            '<div class="adm-order-actions">' +
+                '<button type="button" onclick="generateTournamentBracket(\'' + t.id + '\')" class="adm-mini-btn approve">⚡ Start Bracket</button>' +
+                '<button type="button" onclick="editTournament(\'' + t.id + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteTournament(\'' + t.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
+            '</div>';
+        list.appendChild(div);
+    });
+}
+
+function editTournament(id) {
+    const t = tournaments.find(x => x.id === id);
+    if (!t) return;
+    document.getElementById('tEditId').value = t.id;
+    document.getElementById('tFormTitleInput').value = t.title || '';
+    document.getElementById('tPrizePool').value = t.prizePool || '';
+    document.getElementById('tMaxPlayers').value = String(t.maxPlayers || 8);
+    document.getElementById('tFormat').value = t.format || 'Best of 5';
+    document.getElementById('tSchedule').value = t.schedule || '';
+    document.getElementById('tSponsorName').value = t.sponsorName || '';
+    document.getElementById('tEntryFee').value = t.entryFee || 'Free';
+    document.getElementById('tSponsorLogo').value = t.sponsorLogo || '';
+    document.getElementById('tSponsorLink').value = t.sponsorLink || '';
+    document.getElementById('tDesc').value = t.desc || '';
+    document.getElementById('tFormHeading').textContent = 'Edit Tournament';
+    document.getElementById('tSubmitBtn').textContent = 'Update Tournament';
+    document.getElementById('tCancelBtn')?.classList.remove('hidden');
+    scrollAdminPageToTop('adminPageRewards');
+}
+
+async function deleteTournament(id) {
+    if (!isSuperAdmin()) return;
+    const ok = await showCustomConfirm({ icon: '🗑️', title: 'Delete Tournament', message: 'Permanently delete this tournament and its bracket?', confirmText: 'Delete', cancelText: 'Cancel', danger: true });
+    if (!ok) return;
+    await deleteDoc(doc(db, "tournaments", id)).catch(() => {});
+}
+
+async function generateTournamentBracket(id) {
+    if (!isSuperAdmin()) return;
+    const t = tournaments.find(x => x.id === id);
+    if (!t) return;
+    const players = Array.isArray(t.players) ? [...t.players] : [];
+    if (players.length < 2) {
+        showCustomAlert('Need at least 2 registered players to start the bracket!');
+        return;
+    }
+
+    // Determine power-of-2 bracket size (4, 8, or 16)
+    let size = 4;
+    if (players.length > 8) size = 16;
+    else if (players.length > 4) size = 8;
+
+    // Shuffle players fairly
+    for (let i = players.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [players[i], players[j]] = [players[j], players[i]];
+    }
+
+    const totalRounds = Math.log2(size);
+    const rounds = [];
+    for (let r = 0; r < totalRounds; r++) {
+        const matchCount = size / Math.pow(2, r + 1);
+        const matches = [];
+        for (let m = 0; m < matchCount; m++) {
+            if (r === 0) {
+                const p1 = players[m * 2] || null;
+                const p2 = players[m * 2 + 1] || null;
+                matches.push({
+                    id: 'r' + r + '_m' + m,
+                    p1,
+                    p2,
+                    winnerUid: (p1 && !p2) ? p1.uid : '',
+                    antiCheat: {}
+                });
+            } else {
+                matches.push({ id: 'r' + r + '_m' + m, p1: null, p2: null, winnerUid: '', antiCheat: {} });
+            }
+        }
+        rounds.push({ matches });
+    }
+
+    // Auto-advance Round 1 BYE winners into Round 2
+    if (rounds.length > 1) {
+        rounds[0].matches.forEach((m, idx) => {
+            if (m.winnerUid && m.p1) {
+                const nextM = rounds[1].matches[Math.floor(idx / 2)];
+                if (idx % 2 === 0) nextM.p1 = { ...m.p1, promotedAt: Date.now() };
+                else nextM.p2 = { ...m.p1, promotedAt: Date.now() };
+            }
+        });
+    }
+
+    try {
+        await updateDoc(doc(db, "tournaments", id), {
+            status: 'live',
+            rounds,
+            winner: null,
+            startedAt: Date.now()
+        });
+        showCustomAlert({ icon: '⚔️', title: 'Bracket Generated!', message: size + '-Slot Knockout Bracket is now LIVE! Players have been notified.' });
+        switchAdminTourneySubTab('matches');
+    } catch (err) {
+        showCustomAlert('Could not generate bracket.');
+    }
+}
+
+function renderAdminMatches() {
+    const sel = document.getElementById('admMatchTourneySelect');
+    const list = document.getElementById('adminMatchesList');
+    const pendingDot = document.getElementById('admMatchPendingDot');
+    if (!sel || !list) return;
+
+    let pendingClaims = 0;
+    tournaments.forEach(t => {
+        (t.rounds || []).forEach(r => (r.matches || []).forEach(m => {
+            if (m.claimedWinnerUid && !m.winnerUid) pendingClaims++;
+        }));
+    });
+    if (pendingDot) {
+        pendingDot.textContent = String(pendingClaims);
+        pendingDot.classList.toggle('hidden', pendingClaims === 0);
+    }
+
+    const prevVal = sel.value;
+    sel.innerHTML = '';
+    tournaments.forEach(t => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = (t.title || 'Tournament') + ' (' + (t.status || 'open') + ')';
+        sel.appendChild(opt);
+    });
+    if (prevVal && tournaments.some(t => t.id === prevVal)) sel.value = prevVal;
+
+    const tourney = tournaments.find(t => t.id === sel.value) || tournaments[0];
+    if (!tourney || !Array.isArray(tourney.rounds) || tourney.rounds.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No bracket started for this tournament yet.</div>';
+        return;
+    }
+
+    list.innerHTML = '';
+    tourney.rounds.forEach((r, rIdx) => {
+        const rName = getRoundName(rIdx, tourney.rounds.length);
+        (r.matches || []).forEach((m, mIdx) => {
+            if (!m.p1 && !m.p2) return;
+            const p1Name = m.p1 ? m.p1.name : 'TBD';
+            const p2Name = m.p2 ? m.p2.name : 'TBD';
+            const ac1 = (m.antiCheat && m.p1 && m.antiCheat[m.p1.uid]) ? m.antiCheat[m.p1.uid] : null;
+            const ac2 = (m.antiCheat && m.p2 && m.antiCheat[m.p2.uid]) ? m.antiCheat[m.p2.uid] : null;
+            const fpLine = 'Fair-Play: P1 ' + (ac1 ? (ac1.status === 'fair' ? '✅' : '⚠️(' + ac1.switches + ' sw)') : '⚪') +
+                           ' | P2 ' + (ac2 ? (ac2.status === 'fair' ? '✅' : '⚠️(' + ac2.switches + ' sw)') : '⚪');
+            const claimLine = m.claimedWinnerUid
+                ? '<div class="adm-item-sub" style="color:#fbbf24;">📩 Claimed by ' + escapeHtml(m.claimedBy || 'Player') + (m.scoreNote ? (' — ' + escapeHtml(m.scoreNote)) : '') + '</div>'
+                : '';
+
+            const div = document.createElement('div');
+            div.className = 'adm-order-card';
+            div.innerHTML =
+                '<div class="adm-order-top">' +
+                    '<span class="adm-order-id">' + escapeHtml(rName) + ' • Match #' + (mIdx + 1) + '</span>' +
+                    '<span class="adm-order-status ' + (m.winnerUid ? 'approved' : 'pending') + '">' + (m.winnerUid ? 'Done' : 'Active') + '</span>' +
+                '</div>' +
+                '<div class="adm-item-title">' + escapeHtml(p1Name) + ' vs ' + escapeHtml(p2Name) + '</div>' +
+                '<div class="adm-item-sub">' + fpLine + '</div>' +
+                claimLine +
+                (!m.winnerUid && m.p1 && m.p2
+                    ? '<div class="adm-order-actions">' +
+                          '<button type="button" onclick="advanceMatchWinner(\'' + tourney.id + '\',' + rIdx + ',' + mIdx + ',\'' + m.p1.uid + '\')" class="adm-mini-btn approve">👑 ' + escapeHtml(p1Name.slice(0, 12)) + ' ↑</button>' +
+                          '<button type="button" onclick="advanceMatchWinner(\'' + tourney.id + '\',' + rIdx + ',' + mIdx + ',\'' + m.p2.uid + '\')" class="adm-mini-btn approve">👑 ' + escapeHtml(p2Name.slice(0, 12)) + ' ↑</button>' +
+                      '</div>'
+                    : '');
+            list.appendChild(div);
+        });
+    });
+}
+
+async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
+    if (!isSuperAdmin()) return;
+    const t = tournaments.find(x => x.id === tourneyId);
+    if (!t || !Array.isArray(t.rounds)) return;
+
+    const roundsCopy = JSON.parse(JSON.stringify(t.rounds));
+    const match = roundsCopy[rIdx].matches[mIdx];
+    const winPlayer = (match.p1 && match.p1.uid === winnerUid) ? match.p1 : match.p2;
+    if (!winPlayer) return;
+
+    match.winnerUid = winnerUid;
+    const updates = { rounds: roundsCopy };
+
+    if (rIdx + 1 < roundsCopy.length) {
+        const nextM = roundsCopy[rIdx + 1].matches[Math.floor(mIdx / 2)];
+        const promotedPlayer = { ...winPlayer, promotedAt: Date.now() };
+        if (mIdx % 2 === 0) nextM.p1 = promotedPlayer;
+        else nextM.p2 = promotedPlayer;
+    } else {
+        // Final match -> Crown Champion & update Champions Leaderboard!
+        updates.status = 'completed';
+        updates.winner = winPlayer;
+        updates.completedAt = Date.now();
+        updateDoc(doc(db, "users", winnerUid), {
+            points: increment(50),
+            tournamentWins: increment(1)
+        }).catch(() => {});
+    }
+
+    try {
+        await updateDoc(doc(db, "tournaments", tourneyId), updates);
+    } catch (err) {
+        showCustomAlert('Could not advance winner.');
+    }
+}
+
+function renderAdminRulesList() {
+    const list = document.getElementById('adminRulesList');
+    const countEl = document.getElementById('admRulesCount');
+    const rules = Array.isArray(tourneyRulesDoc.rules) ? tourneyRulesDoc.rules : [];
+    if (countEl) countEl.textContent = String(rules.length);
+    if (!list) return;
+    if (rules.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No rules added yet</div>';
+        return;
+    }
+    list.innerHTML = '';
+    rules.forEach((r, i) => {
+        const div = document.createElement('div');
+        div.className = 'adm-item-card';
+        div.innerHTML =
+            '<div class="adm-item-info">' +
+                '<div class="adm-item-title">' + (i + 1) + '. ' + escapeHtml(r.title) + '</div>' +
+                '<div class="adm-item-sub">' + escapeHtml((r.desc || '').slice(0, 50)) + '</div>' +
+            '</div>' +
+            '<div class="adm-item-btns">' +
+                '<button type="button" onclick="editTourneyRule(\'' + r.id + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteTourneyRule(\'' + r.id + '\')" class="adm-mini-btn del">Del</button>' +
+            '</div>';
+        list.appendChild(div);
+    });
+}
+
+function editTourneyRule(ruleId) {
+    const r = (tourneyRulesDoc.rules || []).find(x => x.id === ruleId);
+    if (!r) return;
+    document.getElementById('trEditId').value = r.id;
+    document.getElementById('trTitle').value = r.title || '';
+    document.getElementById('trDesc').value = r.desc || '';
+    document.getElementById('trFormHeading').textContent = 'Edit Rule';
+    document.getElementById('trSubmitBtn').textContent = '🔔 Update Rule & Notify All';
+    document.getElementById('trCancelBtn')?.classList.remove('hidden');
+    scrollAdminPageToTop('adminPageRewards');
+}
+
+async function deleteTourneyRule(ruleId) {
+    if (!isSuperAdmin()) return;
+    const ok = await showCustomConfirm({ icon: '🗑️', title: 'Delete Rule', message: 'Remove this rule and notify players?', confirmText: 'Delete', cancelText: 'Cancel', danger: true });
+    if (!ok) return;
+    const remaining = (tourneyRulesDoc.rules || []).filter(r => r.id !== ruleId);
+    await setDoc(doc(db, "settings", "tournamentRules"), {
+        version: (Number(tourneyRulesDoc.version) || 0) + 1,
+        rules: remaining,
+        lastChangeSummary: 'Tournament rules updated by Admin',
+        updatedAt: Date.now()
+    }).catch(() => {});
+}
+
+window.editTournament = editTournament;
+window.deleteTournament = deleteTournament;
+window.generateTournamentBracket = generateTournamentBracket;
+window.advanceMatchWinner = advanceMatchWinner;
+window.editTourneyRule = editTourneyRule;
+window.deleteTourneyRule = deleteTourneyRule;
+/* AZ_TOURNAMENT_HUB_V14_3_END */

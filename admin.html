@@ -13,7 +13,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=13.7">
+    <link rel="stylesheet" href="style.css?v=14.3">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -244,7 +244,7 @@
                 <div class="adm-pager-tabs" role="tablist" aria-label="Admin Pages">
                     <button type="button" id="tabProducts" class="adm-tab-btn active" data-page="0">Store</button>
                     <button type="button" id="tabGiveaways" class="adm-tab-btn" data-page="1">Drops</button>
-                    <button type="button" id="tabRewards" class="adm-tab-btn" data-page="2">Earn</button>
+                    <button type="button" id="tabRewards" class="adm-tab-btn" data-page="2">Tourney</button>
                     <button type="button" id="tabMore" class="adm-tab-btn" data-page="3">More</button>
                 </div>
 
@@ -442,275 +442,140 @@
                         <div id="adminGiveawayList" class="adm-items-list"></div>
                     </section>
 
-                    <!-- ========== PAGE 3: EARN / TASKS, SUBMISSIONS & REWARDS (v13.5) ========== -->
+                                        <!-- ========== PAGE 3: TOURNAMENT MANAGER, MATCHES & LIVE RULES (v14.3) ========== -->
                     <section id="adminPageRewards" class="adm-swipe-page" data-page-index="2">
-                        <div id="admEarnSubTabs" class="adm-sub-tabs" role="tablist">
-                            <button type="button" id="admSubTabTasks" class="adm-sub-tab-btn active" data-subtab="tasks">Tasks</button>
-                            <button type="button" id="admSubTabSubs" class="adm-sub-tab-btn" data-subtab="subs">
-                                <span>Pending</span>
-                                <span id="admSubBadgePending" class="adm-sub-dot hidden">0</span>
+                        <div id="admTourneySubTabs" class="adm-sub-tabs" role="tablist">
+                            <button type="button" id="admTSubTourneys" class="adm-sub-tab-btn active" data-tsub="tourneys">🏆 Tourneys</button>
+                            <button type="button" id="admTSubMatches" class="adm-sub-tab-btn" data-tsub="matches">
+                                <span>⚔️ Matches</span>
+                                <span id="admMatchPendingDot" class="adm-sub-dot hidden">0</span>
                             </button>
-                            <button type="button" id="admSubTabRewards" class="adm-sub-tab-btn" data-subtab="rewards">Rewards</button>
+                            <button type="button" id="admTSubRules" class="adm-sub-tab-btn" data-tsub="rules">📜 Rules</button>
                         </div>
 
-                        <!-- SUB-PANEL 1: ADD & MANAGE TASKS -->
-                        <div id="admSubPanelTasks" class="adm-sub-panel">
+                        <!-- SUB-PANEL 1: CREATE & MANAGE TOURNAMENTS -->
+                        <div id="admTourneyPanelList" class="adm-sub-panel">
                             <div class="adm-card">
                                 <div class="adm-card-head">
-                                    <h3 id="taskFormTitle" class="adm-card-title">Add Task</h3>
-                                    <span class="adm-mini-badge">Task</span>
+                                    <h3 id="tFormHeading" class="adm-card-title">Create Tournament</h3>
+                                    <span class="adm-mini-badge">Arena</span>
                                 </div>
-                                <form id="taskForm" class="adm-form">
-                                    <input type="hidden" id="taskEditId" value="">
-                                    <input type="hidden" id="taskTitleColor" value="">
-
+                                <form id="tourneyForm" class="adm-form">
+                                    <input type="hidden" id="tEditId" value="">
                                     <div class="adm-field">
-                                        <label class="adm-label">Title</label>
-                                        <input type="text" id="taskTitle" class="cyber-input adm-input" placeholder="e.g. Install & Sign Up" required>
+                                        <label class="adm-label">Tournament Title</label>
+                                        <input type="text" id="tFormTitleInput" class="cyber-input adm-input" placeholder="e.g. AZ Sunday Carrom Cup" required>
                                     </div>
-
-                                    <div class="adm-field">
-                                        <div class="adm-label-row">
-                                            <label class="adm-label" style="margin-bottom:0;">Title Color</label>
-                                            <span id="taskColorLabel" class="adm-color-tag">Default</span>
-                                        </div>
-                                        <div id="taskColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Task Title Color">
-                                            <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
-                                                <span class="pcs-name">Auto</span>
-                                            </button>
-                                            <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
-                                                <span class="pcs-name">Blue</span>
-                                            </button>
-                                            <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
-                                                <span class="pcs-name">Purple</span>
-                                            </button>
-                                            <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
-                                                <span class="pcs-name">Yellow</span>
-                                            </button>
-                                            <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
-                                                <span class="pcs-name">Green</span>
-                                            </button>
-                                            <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
-                                                <span class="pcs-name">Red</span>
-                                            </button>
-                                            <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
-                                                <span class="pcs-name">Orange</span>
-                                            </button>
-                                            <button type="button" class="prod-color-swatch" data-color="#f472b6" data-label="Pink">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #f472b6, #db2777);"></span>
-                                                <span class="pcs-name">Pink</span>
-                                            </button>
-                                            <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
-                                                <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
-                                                <span class="pcs-name">Gold</span>
-                                            </button>
-                                        </div>
-                                    </div>
-
                                     <div class="adm-row-2">
                                         <div class="adm-field">
-                                            <label class="adm-label">Reward (₹)</label>
-                                            <input type="text" id="taskReward" class="cyber-input adm-input" placeholder="₹20" required>
+                                            <label class="adm-label">Prize Pool</label>
+                                            <input type="text" id="tPrizePool" class="cyber-input adm-input" placeholder="e.g. Carrom Pass / ₹500" required>
                                         </div>
                                         <div class="adm-field">
-                                            <label class="adm-label">Bonus Pts</label>
-                                            <input type="number" id="taskPoints" class="cyber-input adm-input" placeholder="0" value="0" min="0">
+                                            <label class="adm-label">Max Players</label>
+                                            <select id="tMaxPlayers" class="cyber-input adm-input">
+                                                <option value="4">4 Players (2 Rounds)</option>
+                                                <option value="8" selected>8 Players (3 Rounds)</option>
+                                                <option value="16">16 Players (4 Rounds)</option>
+                                            </select>
                                         </div>
                                     </div>
-
                                     <div class="adm-row-2">
                                         <div class="adm-field">
-                                            <label class="adm-label">Task Link</label>
-                                            <input type="url" id="taskLink" class="cyber-input adm-input" placeholder="https://..." required>
+                                            <label class="adm-label">Match Format</label>
+                                            <input type="text" id="tFormat" class="cyber-input adm-input" value="Best of 5" placeholder="Best of 5">
                                         </div>
                                         <div class="adm-field">
-                                            <label class="adm-label">Image URL</label>
-                                            <input type="url" id="taskImageUrl" class="cyber-input adm-input" placeholder="Optional">
+                                            <label class="adm-label">Schedule / Time</label>
+                                            <input type="text" id="tSchedule" class="cyber-input adm-input" placeholder="Tonight 8:00 PM">
                                         </div>
                                     </div>
-
-                                    <div class="adm-field">
-                                        <label class="adm-label">Task Details</label>
-                                        <textarea id="taskDesc" class="cyber-input adm-input" rows="3" placeholder="Steps to complete..." required></textarea>
+                                    <div class="adm-divider"></div>
+                                    <div class="adm-row-2">
+                                        <div class="adm-field">
+                                            <label class="adm-label">Sponsor Name</label>
+                                            <input type="text" id="tSponsorName" class="cyber-input adm-input" placeholder="AZ Carrom Store">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Entry Fee</label>
+                                            <input type="text" id="tEntryFee" class="cyber-input adm-input" value="Free" placeholder="Free">
+                                        </div>
                                     </div>
-
+                                    <div class="adm-row-2">
+                                        <div class="adm-field">
+                                            <label class="adm-label">Sponsor Logo URL</label>
+                                            <input type="url" id="tSponsorLogo" class="cyber-input adm-input" placeholder="Optional PNG URL">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Sponsor Link URL</label>
+                                            <input type="url" id="tSponsorLink" class="cyber-input adm-input" placeholder="https://youtube.com/...">
+                                        </div>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Details</label>
+                                        <textarea id="tDesc" class="cyber-input adm-input" rows="2" placeholder="Fair-Play recording required. No aim hack..."></textarea>
+                                    </div>
                                     <div class="adm-form-actions">
-                                        <button type="submit" id="taskSubmitBtn" class="cyber-btn adm-save-btn">Publish Task</button>
-                                        <button type="button" id="taskCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
-                                        <p id="taskSaveSuccess" class="adm-toast-ok hidden">Saved!</p>
+                                        <button type="submit" id="tSubmitBtn" class="cyber-btn adm-save-btn">🏆 Publish Tournament</button>
+                                        <button type="button" id="tCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                        <p id="tSaveToast" class="adm-toast-ok hidden">Saved &amp; Players Notified!</p>
                                     </div>
                                 </form>
                             </div>
 
                             <div class="adm-list-head">
-                                <span>Active Tasks</span>
-                                <span id="admTaskCount" class="adm-count-pill">0</span>
+                                <span>Tournaments</span>
+                                <span id="admTourneyCount" class="adm-count-pill">0</span>
                             </div>
-                            <div id="adminTaskList" class="adm-items-list"></div>
+                            <div id="adminTourneyList" class="adm-items-list"></div>
                         </div>
 
-                        <!-- SUB-PANEL 2: USER TASK SUBMISSIONS -->
-                        <div id="admSubPanelSubs" class="adm-sub-panel hidden">
-                            <div class="adm-list-head">
-                                <span>Task Submissions</span>
-                                <span id="admTaskSubCount" class="adm-count-pill">0</span>
-                            </div>
-                            <div id="adminTaskSubList" class="adm-items-list">
-                                <div class="adm-empty-note">No submissions yet</div>
-                            </div>
-                        </div>
-
-                        <!-- SUB-PANEL 3: REWARDS & ADS -->
-                        <div id="admSubPanelRewards" class="adm-sub-panel hidden">
+                        <!-- SUB-PANEL 2: LIVE MATCHES, FAIR-PLAY REPORTS & AUTO ADVANCE -->
+                        <div id="admTourneyPanelMatches" class="adm-sub-panel hidden">
                             <div class="adm-card">
-                            <div class="adm-card-head">
-                                <h3 id="rewardFormTitle" class="adm-card-title">Add Reward</h3>
-                                <span class="adm-mini-badge">Earn</span>
+                                <div class="adm-card-head">
+                                    <h3 class="adm-card-title">Bracket &amp; Fair-Play Control</h3>
+                                    <span class="adm-mini-badge">Auto Tree</span>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="adm-label">Select Tournament</label>
+                                    <select id="admMatchTourneySelect" class="cyber-input adm-input"></select>
+                                </div>
                             </div>
-                            <form id="rewardForm" class="adm-form">
-                                <input type="hidden" id="rewEditId" value="">
-                                <input type="hidden" id="rewTitleColor" value="">
-
-                                <div class="adm-row-2">
-                                    <div class="adm-field">
-                                        <label class="adm-label">Title</label>
-                                        <input type="text" id="rewTitle" class="cyber-input adm-input" placeholder="VIP Pass" required>
-                                    </div>
-                                    <div class="adm-field">
-                                        <label class="adm-label">Target Pts</label>
-                                        <input type="number" id="rewPointsCost" class="cyber-input adm-input" placeholder="50" min="10" required>
-                                    </div>
-                                </div>
-
-                                <div class="adm-field">
-                                    <div class="adm-label-row">
-                                        <label class="adm-label" style="margin-bottom:0;">Title Color</label>
-                                        <span id="rewColorLabel" class="adm-color-tag">Default</span>
-                                    </div>
-                                    <div id="rewColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Title Color">
-                                        <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
-                                            <span class="pcs-name">Auto</span>
-                                        </button>
-                                        <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
-                                            <span class="pcs-name">Blue</span>
-                                        </button>
-                                        <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
-                                            <span class="pcs-name">Purple</span>
-                                        </button>
-                                        <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
-                                            <span class="pcs-name">Yellow</span>
-                                        </button>
-                                        <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
-                                            <span class="pcs-name">Green</span>
-                                        </button>
-                                        <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
-                                            <span class="pcs-name">Red</span>
-                                        </button>
-                                        <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
-                                            <span class="pcs-name">Orange</span>
-                                        </button>
-                                        <button type="button" class="prod-color-swatch" data-color="#f472b6" data-label="Pink">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f472b6, #db2777);"></span>
-                                            <span class="pcs-name">Pink</span>
-                                        </button>
-                                        <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
-                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
-                                            <span class="pcs-name">Gold</span>
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div class="adm-row-2">
-                                    <div class="adm-field">
-                                        <label class="adm-label">Banner URL</label>
-                                        <input type="url" id="rewImageUrl" class="cyber-input adm-input" placeholder="https://...">
-                                    </div>
-                                    <div class="adm-field">
-                                        <label class="adm-label">Claim Link</label>
-                                        <input type="url" id="rewSecretLink" class="cyber-input adm-input" placeholder="https://..." required>
-                                    </div>
-                                </div>
-
-                                <div class="adm-field">
-                                    <label class="adm-label">Info</label>
-                                    <textarea id="rewDesc" class="cyber-input adm-input" rows="2" placeholder="Reward details..." required></textarea>
-                                </div>
-
-                                <div class="adm-divider"></div>
-
-                                <div class="adm-row-2">
-                                    <div class="adm-field">
-                                        <label class="adm-label">Sponsor</label>
-                                        <input type="text" id="setAdTitle" class="cyber-input adm-input" placeholder="Sponsor" value="AZ Carrom VIP Sponsor" required>
-                                    </div>
-                                    <div class="adm-field">
-                                        <label class="adm-label">Pts / Ad</label>
-                                        <input type="number" id="setAdPoints" class="cyber-input adm-input" placeholder="10" value="10" min="1" required>
-                                    </div>
-                                </div>
-
-                                <div class="adm-row-2">
-                                    <div class="adm-field">
-                                        <label class="adm-label">Cooldown (s)</label>
-                                        <input type="number" id="setAdCooldown" class="cyber-input adm-input" placeholder="30" value="30" min="5" required>
-                                    </div>
-                                    <div class="adm-field">
-                                        <label class="adm-label">Daily Limit</label>
-                                        <input type="number" id="setAdDailyLimit" class="cyber-input adm-input" placeholder="25" value="25" min="1" required>
-                                    </div>
-                                </div>
-
-                                <div class="adm-field">
-                                    <label class="adm-label">Media URL (Optional)</label>
-                                    <input type="url" id="setAdMediaUrl" class="cyber-input adm-input" placeholder="Video/Image URL">
-                                </div>
-
-                                <div class="adm-field">
-                                    <div class="adm-label-row">
-                                        <label class="adm-label" style="margin-bottom:0;">Ad Script / Smartlink</label>
-                                        <div id="adRotationCountBadge" class="ad-rotation-count" style="margin-top:0;">0 Units</div>
-                                    </div>
-                                    <textarea id="setAdScriptCode" class="cyber-input adm-input" rows="4" placeholder="Paste scripts separated by ---"></textarea>
-                                </div>
-
-                                <div class="social-bar-admin-box">
-                                    <div class="social-bar-header-row">
-                                        <span class="adm-label" style="margin-bottom:0;">Social Bar</span>
-                                        <label class="switch" aria-label="Toggle Social Bar">
-                                            <input type="checkbox" id="setSocialBarEnabled">
-                                            <span class="slider"></span>
-                                        </label>
-                                    </div>
-                                    <textarea id="setSocialBarScript" class="cyber-input adm-input" rows="2" placeholder="Social Bar script..."></textarea>
-                                </div>
-
-                                <div class="adm-form-actions">
-                                    <button type="submit" id="rewSubmitBtn" class="cyber-btn adm-save-btn">Publish Reward</button>
-                                    <button type="button" id="rewCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
-                                    <p id="adConfigSuccess" class="adm-toast-ok hidden">Saved!</p>
-                                </div>
-                            </form>
+                            <div id="adminMatchesList" class="adm-items-list">
+                                <div class="adm-empty-note">Start a tournament bracket to manage matches.</div>
+                            </div>
                         </div>
 
-                        <div class="adm-list-head">
-                            <span>Active Rewards</span>
-                            <span id="admRewCount" class="adm-count-pill">0</span>
-                        </div>
-                        <div id="adminRewardList" class="adm-items-list"></div>
+                        <!-- SUB-PANEL 3: LIVE RULES (AUTO PUSH NOTIFICATION ON EVERY CHANGE) -->
+                        <div id="admTourneyPanelRules" class="adm-sub-panel hidden">
+                            <div class="adm-card">
+                                <div class="adm-card-head">
+                                    <h3 id="trFormHeading" class="adm-card-title">Add / Update Rule</h3>
+                                    <span class="adm-mini-badge">Auto Notify</span>
+                                </div>
+                                <form id="tourneyRuleForm" class="adm-form">
+                                    <input type="hidden" id="trEditId" value="">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Rule Heading</label>
+                                        <input type="text" id="trTitle" class="cyber-input adm-input" placeholder="e.g. No Aim Hack or Auto-Play" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Rule Description</label>
+                                        <textarea id="trDesc" class="cyber-input adm-input" rows="3" placeholder="Explain the rule clearly. All players get notified instantly!" required></textarea>
+                                    </div>
+                                    <div class="adm-form-actions">
+                                        <button type="submit" id="trSubmitBtn" class="cyber-btn adm-save-btn">🔔 Save Rule &amp; Notify All</button>
+                                        <button type="button" id="trCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                        <p id="trSaveToast" class="adm-toast-ok hidden">Rule Published &amp; Notified!</p>
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="adm-list-head">
+                                <span>Active Rules</span>
+                                <span id="admRulesCount" class="adm-count-pill">0</span>
+                            </div>
+                            <div id="adminRulesList" class="adm-items-list"></div>
                         </div>
                     </section>
 
@@ -923,12 +788,14 @@
         </a>
         <a href="earn.html" class="nav-item">
             <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="6 3 18 3 22 9 12 22 2 9"></polygon>
-                <line x1="2" y1="9" x2="22" y2="9"></line>
-                <polyline points="12 22 9 9 6 3"></polyline>
-                <polyline points="12 22 15 9 18 3"></polyline>
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                <path d="M4 22h16"></path>
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
             </svg>
-            <span class="nav-text">Earn</span>
+            <span class="nav-text">Tournament</span>
         </a>
         <a href="admin.html" class="nav-item active">
             <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -938,6 +805,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=13.7"></script>
+    <script type="module" src="app.js?v=14.3"></script>
 </body>
 </html>
