@@ -1,7 +1,7 @@
 {
-  "v": "14.4",
+  "v": "14.5",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "XRecorder-style Circular Ball, Radial Arc Vector Controls, Auto Edge-Hide Fade, In-Popup Quick Settings, Clean YouTube Mode & Internal Game Audio (Zero Mic).",
-  "updatedAt": 1796548000000
+  "notes": "XRecorder Standby Ball (stays in Carrom Pool on stop), Symmetric Radial Arc, Vector Brush with Active Color Selector, Shake-to-Stop, Dark/Light Theme Sync & Third-Party Anti-Cheat Alerts.",
+  "updatedAt": 1796560000000
 }

@@ -1767,7 +1767,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '14.4';
+const AZ_APP_VERSION = '14.5';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -9002,8 +9002,17 @@ const AZ_DEFAULT_REC_SETTINGS = {
     storage: 'internal',
     countdown: 3,
     autoLaunch: true,
-    hideInRec: false
+    hideInRec: false,
+    shakeStop: true,
+    themeMode: 'dark',
+    accentColor: 'blue'
 };
+
+function getCurrentAppThemePair() {
+    const isLight = document.body.classList.contains('light-mode') || localStorage.getItem('az_theme_mode') === 'light';
+    const accent = localStorage.getItem('az_color_theme') || document.documentElement.getAttribute('data-accent') || 'blue';
+    return { themeMode: isLight ? 'light' : 'dark', accentColor: accent };
+}
 
 function getRecorderSettings() {
     let nativeCfg = null;
@@ -9014,17 +9023,20 @@ function getRecorderSettings() {
         } catch (e) {}
     }
     const local = loadCache('az_rec_settings');
+    const appTheme = getCurrentAppThemePair();
     const merged = {
         ...AZ_DEFAULT_REC_SETTINGS,
         ...(local && typeof local === 'object' ? local : {}),
-        ...(nativeCfg && typeof nativeCfg === 'object' ? nativeCfg : {})
+        ...(nativeCfg && typeof nativeCfg === 'object' ? nativeCfg : {}),
+        ...appTheme
     };
     if (merged.audio === 'mic') merged.audio = 'internal';
     return merged;
 }
 
 function saveRecorderSettings(cfg) {
-    const merged = { ...AZ_DEFAULT_REC_SETTINGS, ...cfg };
+    const appTheme = getCurrentAppThemePair();
+    const merged = { ...AZ_DEFAULT_REC_SETTINGS, ...appTheme, ...cfg };
     if (merged.audio === 'mic') merged.audio = 'internal';
     saveCache('az_rec_settings', merged);
     if (window.AZAndroidBridge && typeof window.AZAndroidBridge.saveRecorderSettingsJson === 'function') {
@@ -9051,8 +9063,8 @@ function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode
     if (!window.AZAndroidBridge || typeof window.AZAndroidBridge.startFairPlayMatch !== 'function') {
         showCustomAlert({
             icon: '📱',
-            title: 'AZ Carrom APK v14.4 Required',
-            message: 'Pro X-Style Screen Recorder (Internal Game Audio, Radial Arc Controls, Auto Edge-Hide & Gallery/SD Save) works inside the Android APK v14.4.'
+            title: 'AZ Carrom APK v14.5 Required',
+            message: 'Pro X-Style Floating Ball (Standby Mode, Vector Brush, Shake-to-Stop, Internal Audio & Anti-Cheat) works inside Android APK v14.5.'
         });
         return;
     }
@@ -9061,7 +9073,7 @@ function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode
         showCustomConfirm({
             icon: '🪟',
             title: 'Screen Overlay Permission',
-            message: 'Allow "Display over other apps" so the floating recorder ball, Pause/Play, Brush & Quick Settings work smoothly over Carrom Pool.',
+            message: 'Allow "Display over other apps" so the floating recorder ball opens cleanly over Carrom Pool.',
             confirmText: 'Allow Overlay',
             cancelText: 'Cancel',
             danger: false
@@ -9077,7 +9089,7 @@ function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode
         window.AZAndroidBridge.startQuickTestRecording();
     } else {
         window.AZAndroidBridge.startFairPlayMatch(
-            String(matchCode || 'TEST-MATCH'),
+            String(matchCode || 'ARENA'),
             String(tourneyId || ''),
             Number(rIdx) || 0,
             Number(mIdx) || 0
@@ -9147,7 +9159,7 @@ function openRecorderSettingsModal() {
             '<div class="rec-perm-box">' +
                 '<div>' +
                     '<div class="rec-perm-title">🪟 Floating Ball &amp; Brush</div>' +
-                    '<div class="rec-perm-sub">' + (isApk ? (hasOverlay ? 'Permission Allowed ✓' : 'Required for floating ball &amp; Brush') : 'Available in Android APK v14.4') + '</div>' +
+                    '<div class="rec-perm-sub">' + (isApk ? (hasOverlay ? 'Permission Allowed ✓' : 'Required for floating ball &amp; Brush') : 'Available in Android APK v14.5') + '</div>' +
                 '</div>' +
                 '<button type="button" id="recGrantOverlayBtn" class="upi-copy-btn" style="padding:7px 12px;">' + (hasOverlay ? 'Allowed ✓' : 'Allow') + '</button>' +
             '</div>' +
@@ -9189,7 +9201,7 @@ function openRecorderSettingsModal() {
             '<div class="setting-row-item" style="padding:10px 12px; margin-bottom:8px;">' +
                 '<div class="setting-text-col">' +
                     '<div class="setting-item-title" style="font-size:0.82rem;">👻 Hide Ball While Recording</div>' +
-                    '<div class="setting-item-sub" style="font-size:0.7rem;">100% clean YouTube video (Control via Notification)</div>' +
+                    '<div class="setting-item-sub" style="font-size:0.7rem;">Clean YouTube video (Use Shake or Notification to Stop)</div>' +
                 '</div>' +
                 '<label class="switch">' +
                     '<input type="checkbox" id="recHideInRecChk"' + (draft.hideInRec ? ' checked' : '') + '>' +
@@ -9197,10 +9209,21 @@ function openRecorderSettingsModal() {
                 '</label>' +
             '</div>' +
 
+            '<div class="setting-row-item" style="padding:10px 12px; margin-bottom:8px;">' +
+                '<div class="setting-text-col">' +
+                    '<div class="setting-item-title" style="font-size:0.82rem;">📳 Shake Phone to Stop</div>' +
+                    '<div class="setting-item-sub" style="font-size:0.7rem;">Shake device twice to stop &amp; save recording</div>' +
+                '</div>' +
+                '<label class="switch">' +
+                    '<input type="checkbox" id="recShakeStopChk"' + (draft.shakeStop ? ' checked' : '') + '>' +
+                    '<span class="slider"></span>' +
+                '</label>' +
+            '</div>' +
+
             '<div class="setting-row-item" style="padding:10px 12px; margin-bottom:12px;">' +
                 '<div class="setting-text-col">' +
                     '<div class="setting-item-title" style="font-size:0.82rem;">Auto-Open Carrom Pool</div>' +
-                    '<div class="setting-item-sub" style="font-size:0.7rem;">Launch game when recording starts</div>' +
+                    '<div class="setting-item-sub" style="font-size:0.7rem;">Open game with Standby Floating Ball</div>' +
                 '</div>' +
                 '<label class="switch">' +
                     '<input type="checkbox" id="recAutoLaunchChk"' + (draft.autoLaunch ? ' checked' : '') + '>' +
@@ -9212,7 +9235,7 @@ function openRecorderSettingsModal() {
                 '<button type="button" id="recSaveCfgBtn" class="cyber-btn adm-save-btn">💾 Save</button>' +
                 (isRecNow
                     ? '<button type="button" id="recStopNowBtn" class="cyber-btn az-dialog-danger-btn">⏹ Stop Rec</button>'
-                    : '<button type="button" id="recTestNowBtn" class="cyber-btn buy-upi-btn">🎬 Try Rec</button>') +
+                    : '<button type="button" id="recTestNowBtn" class="cyber-btn buy-upi-btn">🎬 Open Ball</button>') +
             '</div>' +
         '</div>';
 
@@ -9235,13 +9258,18 @@ function openRecorderSettingsModal() {
         if (window.AZAndroidBridge && typeof window.AZAndroidBridge.requestOverlayPermission === 'function') {
             window.AZAndroidBridge.requestOverlayPermission();
         } else {
-            showCustomAlert('Overlay permission works inside Android APK v14.4.');
+            showCustomAlert('Overlay permission works inside Android APK v14.5.');
         }
     });
 
-    document.getElementById('recSaveCfgBtn')?.addEventListener('click', () => {
+    const collectSwitches = () => {
         draft.autoLaunch = Boolean(document.getElementById('recAutoLaunchChk')?.checked);
         draft.hideInRec = Boolean(document.getElementById('recHideInRecChk')?.checked);
+        draft.shakeStop = Boolean(document.getElementById('recShakeStopChk')?.checked);
+    };
+
+    document.getElementById('recSaveCfgBtn')?.addEventListener('click', () => {
+        collectSwitches();
         saveRecorderSettings(draft);
         if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
         closeModal();
@@ -9249,11 +9277,10 @@ function openRecorderSettingsModal() {
     });
 
     document.getElementById('recTestNowBtn')?.addEventListener('click', () => {
-        draft.autoLaunch = Boolean(document.getElementById('recAutoLaunchChk')?.checked);
-        draft.hideInRec = Boolean(document.getElementById('recHideInRecChk')?.checked);
+        collectSwitches();
         saveRecorderSettings(draft);
         closeModal();
-        launchNativeScreenRecorder('TEST-REC', '', 0, 0, true);
+        launchNativeScreenRecorder('ARENA-BALL', '', 0, 0, true);
     });
 
     document.getElementById('recStopNowBtn')?.addEventListener('click', () => {
@@ -9272,7 +9299,129 @@ window.__azOnRecorderState = function(isRunning, infoText) {
     }
 };
 
+// Sync Light/Dark mode chosen inside Native Quick Settings back to Web UI
+window.__azOnNativeThemeChange = function(modeStr) {
+    const isLight = modeStr === 'light';
+    document.body.classList.toggle('light-mode', isLight);
+    document.documentElement.classList.toggle('light-mode', isLight);
+    localStorage.setItem('az_theme_mode', isLight ? 'light' : 'dark');
+    const sw = document.getElementById('toggleThemeSwitch');
+    if (sw) sw.checked = isLight;
+};
+
+// Anti-Cheat Alert Pipeline (Saves to User Profile -> Instantly Visible in Admin Panel + Email Webhook)
+async function syncCheatAlertToFirestore(alertObj) {
+    if (!alertObj || !auth.currentUser) return;
+    const uid = auth.currentUser.uid;
+    const existingLogs = (currentUserProfile && Array.isArray(currentUserProfile.cheatLogs))
+        ? [...currentUserProfile.cheatLogs]
+        : [];
+    const ts = Number(alertObj.detectedAt) || Date.now();
+    if (existingLogs.some(x => Number(x.detectedAt) === ts)) return;
+
+    const entry = {
+        appName: String(alertObj.appName || 'Unknown Hack Tool'),
+        packageName: String(alertObj.packageName || ''),
+        formattedTime: String(alertObj.formattedTime || new Date(ts).toLocaleString('en-IN')),
+        detectedAt: ts,
+        matchCode: String(alertObj.matchCode || 'ARENA'),
+        tourneyId: String(alertObj.tourneyId || '')
+    };
+    existingLogs.unshift(entry);
+    const trimmed = existingLogs.slice(0, 20);
+    try {
+        await updateDoc(doc(db, "users", uid), {
+            cheatLogs: trimmed,
+            lastCheatAlert: entry
+        });
+        if (currentUserProfile) currentUserProfile.cheatLogs = trimmed;
+        triggerEmailWebhook({
+            type: 'ANTI_CHEAT_ALERT',
+            userName: (currentUserProfile && currentUserProfile.name) || 'Player',
+            username: (currentUserProfile && currentUserProfile.username) || '@player',
+            carromUid: (currentUserProfile && currentUserProfile.carromUid) || 'N/A',
+            detectedApp: entry.appName,
+            packageName: entry.packageName,
+            detectedTime: entry.formattedTime,
+            subject: '🚨 Anti-Cheat Blocked: ' + entry.appName + ' (' + ((currentUserProfile && currentUserProfile.name) || 'Player') + ')',
+            message: 'Third-party tool blocked!\nPlayer: ' + ((currentUserProfile && currentUserProfile.name) || 'Player') + '\nCarrom UID: ' + ((currentUserProfile && currentUserProfile.carromUid) || 'N/A') + '\nApp Detected: ' + entry.appName + ' (' + entry.packageName + ')\nTime: ' + entry.formattedTime
+        });
+    } catch (e) {}
+}
+
+window.__azOnCheatDetected = function(jsonStr) {
+    try {
+        const obj = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+        syncCheatAlertToFirestore(obj);
+    } catch (e) {}
+};
+
+function flushQueuedNativeCheatAlerts() {
+    if (!auth.currentUser || !window.AZAndroidBridge || typeof window.AZAndroidBridge.consumePendingCheatAlerts !== 'function') return;
+    try {
+        const raw = window.AZAndroidBridge.consumePendingCheatAlerts();
+        if (!raw) return;
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+            arr.forEach(item => syncCheatAlertToFirestore(item));
+        }
+    } catch (e) {}
+}
+
+function renderAdminCheatAlerts() {
+    const list = document.getElementById('adminCheatAlertsList');
+    const countEl = document.getElementById('admCheatAlertCount');
+    if (!list) return;
+
+    const alerts = [];
+    allUsers.forEach(u => {
+        if (Array.isArray(u.cheatLogs)) {
+            u.cheatLogs.forEach(log => {
+                alerts.push({
+                    uid: u.uid || u.id,
+                    playerName: u.name || 'Player',
+                    carromUid: u.carromUid || u.username || '',
+                    ...log
+                });
+            });
+        }
+    });
+    alerts.sort((a, b) => (Number(b.detectedAt) || 0) - (Number(a.detectedAt) || 0));
+
+    if (countEl) countEl.textContent = String(alerts.length);
+    if (alerts.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No third-party cheat alerts</div>';
+        return;
+    }
+
+    list.innerHTML = '';
+    alerts.slice(0, 25).forEach(al => {
+        const div = document.createElement('div');
+        div.className = 'adm-order-card';
+        div.innerHTML =
+            '<div class="adm-order-top">' +
+                '<span class="adm-order-id" style="color:#f87171;">🚨 ' + escapeHtml(al.appName || 'Cheat Tool') + '</span>' +
+                '<span class="adm-order-status rejected">Blocked</span>' +
+            '</div>' +
+            '<div class="adm-item-title">' + escapeHtml(al.playerName) + (al.carromUid ? (' (' + escapeHtml(al.carromUid) + ')') : '') + '</div>' +
+            '<div class="adm-item-sub">🕒 ' + escapeHtml(al.formattedTime || formatOrderDateTime(al.detectedAt)) + '</div>' +
+            (al.packageName ? '<div class="adm-item-sub" style="color:var(--text-muted);">Pkg: ' + escapeHtml(al.packageName) + '</div>' : '');
+        list.appendChild(div);
+    });
+}
+
+// Keep native recorder synced with Dark/Light mode & Color Theme changes
+document.addEventListener('change', (e) => {
+    if (e.target && e.target.id === 'toggleThemeSwitch') {
+        setTimeout(() => saveRecorderSettings(getCurrentAppThemePair()), 60);
+    }
+});
+
 document.addEventListener('click', (e) => {
+    if (e.target.closest('.theme-swatch-btn')) {
+        setTimeout(() => saveRecorderSettings(getCurrentAppThemePair()), 60);
+    }
+
     if (e.target.closest('#btnOpenRecorderSettings') || e.target.closest('#tmRecSettingsBtn')) {
         openRecorderSettingsModal();
         return;
@@ -9296,9 +9445,15 @@ document.addEventListener('click', (e) => {
                 }
             }
         }
-        launchNativeScreenRecorder((tid ? tid.slice(0, 5).toUpperCase() : 'ARENA') + '-TEST', tid, 0, 0, true);
+        launchNativeScreenRecorder((tid ? tid.slice(0, 5).toUpperCase() : 'ARENA') + '-REC', tid, 0, 0, true);
     }
 });
 
-setInterval(syncRecorderSettingsSubtitle, 1500);
+setInterval(() => {
+    syncRecorderSettingsSubtitle();
+    flushQueuedNativeCheatAlerts();
+    if (isSuperAdmin() && document.getElementById('adminCheatAlertsList')) {
+        renderAdminCheatAlerts();
+    }
+}, 2000);
 /* AZ_NATIVE_RECORDER_UI_V14_3_END */
