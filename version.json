@@ -1,7 +1,7 @@
 {
-  "v": "14.8",
+  "v": "14.9",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Redesigned Pro Carrom Esports Tournament Card with visible Details & Organizer info, plus unlocked native Copy/Paste & text selection across Web and App.",
-  "updatedAt": 1796590000000
+  "notes": "Fixed Admin Panel sliding while copying URLs, moved Carrom Pool Game UID into Edit Profile, removed leftover Monetag popups, and added live Tournaments to Notification Bell.",
+  "updatedAt": 1796599000000
 }

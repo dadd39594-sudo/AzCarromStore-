@@ -7901,3 +7901,20 @@ body.az-spa-shell {
     color: #ffffff !important;
 }
 /* AZ_ESPORTS_CARD_V14_8_END */
+
+/* AZ_AUDIT_FIX_V14_9_START */
+.adm-swipe-track.swipe-locked,
+#azSpaHost.az-spa-track.swipe-locked {
+    overflow-x: hidden !important;
+    scroll-snap-type: none !important;
+}
+.adm-input,
+.cyber-input,
+.search-input,
+input[type="url"],
+input[type="text"],
+textarea {
+    touch-action: pan-x pan-y !important;
+    overscroll-behavior-x: contain !important;
+}
+/* AZ_AUDIT_FIX_V14_9_END */

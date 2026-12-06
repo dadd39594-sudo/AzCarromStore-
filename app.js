@@ -184,26 +184,18 @@ function getTodayDateStr() {
 async function fetchRealServerTimeMs() {
     if (isNativeAndroidApp() && typeof window.AZAndroidBridge.getServerTimeMs === 'function') {
         try {
-            const __azNativeTimeDirectHit = Number(window.AZAndroidBridge.getServerTimeMs());
-            if (Number.isFinite(__azNativeTimeDirectHit) && __azNativeTimeDirectHit > 1700000000000) {
-                if (typeof __azServerTimeOffsetMs !== 'undefined') __azServerTimeOffsetMs = __azNativeTimeDirectHit - Date.now();
-                if (typeof __azServerTimeSynced !== 'undefined') __azServerTimeSynced = true;
-                return __azNativeTimeDirectHit;
-            }
-        } catch (err) {}
-    }
-    if (isNativeAndroidApp() && typeof window.AZAndroidBridge.getServerTimeMs === 'function') {
-        try {
             const nativeMs = Number(window.AZAndroidBridge.getServerTimeMs());
-            if (nativeMs > 1700000000000) {
-                __azServerTimeOffsetMs = nativeMs - Date.now();
+            if (Number.isFinite(nativeMs) && nativeMs > 1700000000000) {
+                __azServerOffsetMs = nativeMs - Date.now();
                 __azServerTimeSynced = true;
                 return nativeMs;
             }
         } catch (err) {}
     }
     const bust = Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    const timeProbeUrl = isNativeAndroidApp() ? ('https://www.google.com/generate_204?_t=' + bust) : (window.location.origin + '/robots.txt?_t=' + bust);
+    const timeProbeUrl = isNativeAndroidApp()
+        ? ('https://www.google.com/generate_204?_t=' + bust)
+        : (window.location.origin + '/robots.txt?_t=' + bust);
     const res = await __azSafeTimeFetch(timeProbeUrl, {
         method: 'GET',
         cache: 'no-store'
@@ -690,6 +682,13 @@ function buildAvatarBoxHtml(avatarSrc, frameSrc, sizeClass = 'az-av-row') {
     );
 }
 
+function getUserDisplayGameId(userObj) {
+    if (!userObj) return '@guest';
+    const cuid = String(userObj.carromUid || '').trim();
+    if (cuid) return cuid;
+    return String(userObj.username || '@player').trim();
+}
+
 function syncHeaderInstantCache(userObj, isLoggedIn) {
     try {
         if (!isLoggedIn || !userObj) {
@@ -708,7 +707,7 @@ function syncHeaderInstantCache(userObj, isLoggedIn) {
             src: resolveUserAvatar(userObj),
             frameSrc: resolveUserFrameSrc(userObj),
             name: userObj.name || 'AZ Player',
-            username: userObj.username || '@player',
+            username: getUserDisplayGameId(userObj),
             isAdmin: emailLower === ALLOWED_ADMIN_EMAIL.toLowerCase(),
             loggedIn: true
         }));
@@ -800,6 +799,7 @@ function openProfileEditorModal() {
     }
 
     let draftName = String(currentUserProfile.name || 'AZ Player');
+    let draftCarromUid = String(currentUserProfile.carromUid || '').trim();
     let draftAvatarId = String(currentUserProfile.avatarId || '');
     let draftFrameId = String(currentUserProfile.frameId || 'none');
     if (!AZ_CUSTOM_FRAMES.some(f => f.id === draftFrameId)) draftFrameId = 'none';
@@ -848,11 +848,15 @@ function openProfileEditorModal() {
                     '<img id="pePreviewFrameImg" src="' + initialFrameSrc + '" class="az-av-frame-img' + (initialFrameSrc ? '' : ' hidden') + '" alt="">' +
                 '</div>' +
                 '<div id="pePreviewName" class="pe-preview-name">' + escapeHtml(draftName) + '</div>' +
-                '<div class="pe-preview-user">' + escapeHtml(currentUserProfile.username || '@player') + '</div>' +
+                '<div id="pePreviewUser" class="pe-preview-user">' + escapeHtml(draftCarromUid || currentUserProfile.username || '@player') + '</div>' +
             '</div>' +
             '<div class="pe-field">' +
                 '<label class="pe-label" for="peNameInput">Display Name</label>' +
                 '<input type="text" id="peNameInput" class="cyber-input pe-name-input" maxlength="24" value="' + escapeHtml(draftName) + '" placeholder="Enter name...">' +
+            '</div>' +
+            '<div class="pe-field">' +
+                '<label class="pe-label" for="peCarromUidInput">Carrom Pool Game UID</label>' +
+                '<input type="text" id="peCarromUidInput" class="cyber-input pe-name-input" maxlength="32" value="' + escapeHtml(draftCarromUid) + '" placeholder="e.g. Rakesh_198923">' +
             '</div>' +
             '<div class="pe-field">' +
                 '<div class="pe-label-row">' +
@@ -908,9 +912,15 @@ function openProfileEditorModal() {
         });
     };
 
+    const uidInput = document.getElementById('peCarromUidInput');
+    const previewUser = document.getElementById('pePreviewUser');
     nameInput?.addEventListener('input', () => {
         draftName = nameInput.value;
         if (previewName) previewName.textContent = draftName.trim() || 'AZ Player';
+    });
+    uidInput?.addEventListener('input', () => {
+        draftCarromUid = uidInput.value.trim();
+        if (previewUser) previewUser.textContent = draftCarromUid || currentUserProfile.username || '@player';
     });
 
     overlay.querySelectorAll('.pe-avatar-item').forEach(btn => {
@@ -950,14 +960,17 @@ function openProfileEditorModal() {
             saveBtn.textContent = 'Saving...';
         }
         try {
+            const cleanGameUid = (uidInput ? uidInput.value : draftCarromUid).trim().slice(0, 32);
             await updateDoc(doc(db, "users", auth.currentUser.uid), {
                 name: cleanName,
+                carromUid: cleanGameUid,
                 avatarId: draftAvatarId,
                 frameId: draftFrameId
             });
             currentUserProfile = {
                 ...currentUserProfile,
                 name: cleanName,
+                carromUid: cleanGameUid,
                 avatarId: draftAvatarId,
                 frameId: draftFrameId
             };
@@ -1071,7 +1084,7 @@ function updateAllUserUI() {
                 }
             }
             if (nameEl) nameEl.textContent = currentUserProfile.name || 'AZ Player';
-            if (userEl) userEl.textContent = currentUserProfile.username || '@player';
+            if (userEl) userEl.textContent = getUserDisplayGameId(currentUserProfile);
         }
 
         if (ownerAdminCard) {
@@ -1096,7 +1109,7 @@ function updateAllUserUI() {
     const earnUserBadge = document.getElementById('earnUsernameBadge');
     const earnPointsCount = document.getElementById('earnPointsCount');
     if (earnUserBadge) {
-        earnUserBadge.textContent = currentUserProfile ? currentUserProfile.username : '@guest';
+        earnUserBadge.textContent = currentUserProfile ? getUserDisplayGameId(currentUserProfile) : '@guest';
     }
     if (earnPointsCount) {
         earnPointsCount.textContent = currentUserProfile ? String(currentUserProfile.points || 0) : '0';
@@ -1489,6 +1502,15 @@ function evaluateNotificationsAndFeed() {
             createdAt: g.createdAt || 0,
             href: 'giveaway.html'
         })),
+        ...(Array.isArray(tournaments) ? tournaments : []).map(t => ({
+            id: `tourney_${t.id}`,
+            rawId: t.id,
+            type: 'Tournament',
+            title: t.title || 'Carrom Tournament',
+            img: t.sponsorLogo || 'images/Logo.png',
+            createdAt: t.createdAt || 0,
+            href: 'earn.html'
+        })),
         ...tasks.map(t => ({
             id: `task_${t.id}`,
             rawId: t.id,
@@ -1767,7 +1789,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '14.8';
+const AZ_APP_VERSION = '14.9';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -4244,7 +4266,7 @@ function openPlayerProfilePopup(userObj, rank) {
     const isOwnProfile = Boolean(myUid && (userObj.uid || userObj.id) === myUid);
 
     const name = userObj.name || 'Player';
-    const username = userObj.username || '@player';
+    const username = getUserDisplayGameId(userObj);
     const pts = Number(userObj.tourneyPoints) || 0;
     const ads = Number(userObj.tournamentWins) || 0;
     const refs = Number(userObj.tournamentsPlayed) || 0;
@@ -4331,13 +4353,15 @@ function openPlayerProfilePopup(userObj, rank) {
                     '<span class="pprof-stat-val">' + refs + '</span>' +
                 '</div>' +
             '</div>' +
+            (totalRewardsCount > 0 ? (
             '<div class="pprof-rewards-section">' +
                 '<div class="pprof-rew-head">' +
                     '<span>🏆 Rewards</span>' +
                     '<span class="pprof-rew-count">' + collectedCount + ' / ' + totalRewardsCount + '</span>' +
                 '</div>' +
                 '<div class="pprof-rew-list">' + rewardsHtml + '</div>' +
-            '</div>' +
+            '</div>'
+            ) : '') +
             ownEditBtnHtml +
         '</div>';
 
@@ -6151,6 +6175,8 @@ function setupBackupAndRestore() {
                 storeSettings,
                 products,
                 giveaways,
+                tournaments,
+                tourneyRulesDoc,
                 rewards,
                 socialLinks
             };
@@ -9765,3 +9791,86 @@ if (!isNativeAndroidApp()) {
     setInterval(bindObservers, 1500);
 }
 /* AZ_V14_6_ADMIN_BACK_END */
+
+/* AZ_SWIPE_GUARD_V14_9_START */
+(function initSwipeGuardForCopyPaste() {
+    let unlockTimer = null;
+
+    function isEditableEl(el) {
+        if (!el || !el.tagName) return false;
+        const tag = el.tagName.toUpperCase();
+        return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+    }
+
+    function setSwipeTracksLocked(locked) {
+        const admTrack = document.getElementById('adminSwipeTrack');
+        const spaTrack = document.getElementById('azSpaHost');
+        if (admTrack) admTrack.classList.toggle('swipe-locked', locked);
+        if (spaTrack) spaTrack.classList.toggle('swipe-locked', locked);
+    }
+
+    function syncSwipeLockState() {
+        const activeEditable = isEditableEl(document.activeElement);
+        let hasTextSelected = false;
+        try {
+            const sel = window.getSelection();
+            hasTextSelected = Boolean(sel && sel.toString().trim().length > 0);
+        } catch (e) {}
+
+        if (activeEditable || hasTextSelected) {
+            if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
+            setSwipeTracksLocked(true);
+        } else {
+            if (unlockTimer) clearTimeout(unlockTimer);
+            unlockTimer = setTimeout(() => setSwipeTracksLocked(false), 180);
+        }
+    }
+
+    // Lock swipe immediately when touching or focusing inside any input/textarea/selectable text
+    document.addEventListener('focusin', (e) => {
+        if (isEditableEl(e.target)) {
+            if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
+            setSwipeTracksLocked(true);
+        }
+    }, true);
+
+    document.addEventListener('focusout', () => {
+        syncSwipeLockState();
+    }, true);
+
+    document.addEventListener('selectionchange', () => {
+        syncSwipeLockState();
+    });
+
+    document.addEventListener('touchstart', (e) => {
+        const t = e.target;
+        if (isEditableEl(t)) {
+            if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
+            setSwipeTracksLocked(true);
+            e.stopPropagation();
+        }
+    }, { capture: true, passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+        const t = e.target;
+        if (isEditableEl(t)) {
+            e.stopPropagation();
+        }
+    }, { capture: true, passive: true });
+
+    // Ensure tapping the 4 Admin top tabs always works cleanly even if an input was focused
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('.adm-tab-btn')) {
+            if (isEditableEl(document.activeElement)) {
+                try { document.activeElement.blur(); } catch (err) {}
+            }
+            if (unlockTimer) { clearTimeout(unlockTimer); unlockTimer = null; }
+            setSwipeTracksLocked(false);
+        }
+        // Tapping the Game UID pill on Tournament page opens Edit Profile directly
+        if (e.target.closest('#earnUsernameBadge')) {
+            openProfileEditorModal();
+        }
+    }, true);
+})();
+/* AZ_SWIPE_GUARD_V14_9_END */
