@@ -1,7 +1,7 @@
 {
-  "v": "15.5",
+  "v": "15.6",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Fixed recording vanishing right after countdown (MediaMuxer race crash, Android 14 foreground service & hardware H.264 60->30fps compatibility fallback).",
-  "updatedAt": 1796654000000
+  "notes": "Upgraded to Turbo Hardware Async Pre-Warm Recorder Engine: instant 0.05s start right after countdown, dedicated hardware H.264 VPU encoding, zero polling overhead & rock-solid timer.",
+  "updatedAt": 1796662000000
 }
