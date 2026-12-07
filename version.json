@@ -1,7 +1,7 @@
 {
-  "v": "15.4",
+  "v": "15.5",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Ultra-smooth 60fps GPU scrolling on all pages, zero-lag CSS Grid Color & Sound drawers, instant 1-frame Dark/Light theme swap, and Android WebView hardware acceleration.",
-  "updatedAt": 1796645000000
+  "notes": "Fixed recording vanishing right after countdown (MediaMuxer race crash, Android 14 foreground service & hardware H.264 60->30fps compatibility fallback).",
+  "updatedAt": 1796654000000
 }
