@@ -8240,17 +8240,19 @@ body {
     transform: none !important;
 }
 
-/* Off-screen Cards Skip Paint Until Scrolled Into Viewport */
-.home-prod-card,
+/* Keep tall dynamic cards jump-free; apply content-visibility only to compact uniform cards */
 .tg-post,
 .tourney-card,
 .adm-card,
-.adm-item-card,
-.lb-live-row,
 .ph-order-card {
     contain: layout style;
+}
+.home-prod-card,
+.adm-item-card,
+.lb-live-row {
+    contain: layout style;
     content-visibility: auto;
-    contain-intrinsic-size: auto 120px;
+    contain-intrinsic-size: auto 96px;
 }
 
 /* 4. Silky 60fps CSS Grid Drawers (Color Theme & Sound) — Zero max-height / padding reflow! */

@@ -1,7 +1,7 @@
 {
-  "v": "15.9",
+  "v": "16.0",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Upgraded Brush Arrow to flexible curved/straight freehand arrow \u2014 drag straight for a straight arrow or curve around anything on screen smoothly.",
-  "updatedAt": 1796690000000
+  "notes": "Production Audit Release v16.0: 0ms instant startup, Firebase read optimization, Quick Settings sync, Fair-Play duration & lifecycle leak fixes, smooth notification routing, and scroll-jump fix.",
+  "updatedAt": 1796705000000
 }

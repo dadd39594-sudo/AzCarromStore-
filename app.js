@@ -1524,7 +1524,7 @@ function evaluateNotificationsAndFeed() {
             rawId: t.id,
             type: 'Tournament',
             title: t.title || 'Carrom Tournament',
-            img: t.bannerUrl || t.bannerUrl || t.sponsorLogo || 'images/Logo.png',
+            img: t.bannerUrl || t.sponsorLogo || 'images/Logo.png',
             createdAt: t.createdAt || 0,
             href: 'earn.html'
         }))
@@ -1549,11 +1549,10 @@ function evaluateNotificationsAndFeed() {
         unseenItems.forEach(item => {
             if (!notifiedItemIds.has(item.id)) {
                 notifiedItemIds.add(item.id);
+                if (item.type === 'Tournament') return; // Handled directly by live Tournament listener
                 const heading = item.type === 'Product'
                     ? '🛒 New Product Added!'
-                    : item.type === 'Giveaway'
-                        ? '🎁 New Giveaway Drop!'
-                        : item.type === 'Task' ? '💰 New Task Available!' : '💎 New VIP Reward!';
+                    : '🎁 New Giveaway Drop!';
                 dispatchStoreNotification(heading, item.title, item.img, item.href, item.id);
             }
         });
@@ -1586,6 +1585,58 @@ function evaluateNotificationsAndFeed() {
 // =========================================================================
 // FIREBASE: FETCH DATA (READ VIA REAL-TIME SNAPSHOTS)
 // =========================================================================
+let usersLeaderboardUnsub = null;
+let __azUsersListenerMode = '';
+
+function startUsersListener(ownerMode = false) {
+    const mode = ownerMode ? 'admin' : 'public';
+    if (__azUsersListenerMode === mode && usersLeaderboardUnsub) return;
+    if (usersLeaderboardUnsub) {
+        try { usersLeaderboardUnsub(); } catch (e) {}
+        usersLeaderboardUnsub = null;
+    }
+    __azUsersListenerMode = mode;
+
+    const usersRef = ownerMode
+        ? collection(db, "users")
+        : query(collection(db, "users"), where("tournamentsPlayed", ">", 0));
+
+    usersLeaderboardUnsub = onSnapshot(usersRef, (snapshot) => {
+        const loaded = [];
+        snapshot.forEach(d => {
+            const data = d.data() || {};
+            if (ownerMode) {
+                loaded.push({ id: d.id, ...data });
+            } else {
+                loaded.push({
+                    id: d.id,
+                    uid: data.uid || d.id,
+                    name: data.name || 'Player',
+                    username: data.username || '@player',
+                    carromUid: data.carromUid || '',
+                    photoURL: data.photoURL || '',
+                    avatarId: data.avatarId || '',
+                    frameId: data.frameId || '',
+                    tourneyLogo: data.tourneyLogo || '',
+                    tourneyPoints: Number(data.tourneyPoints) || 0,
+                    tournamentWins: Number(data.tournamentWins) || 0,
+                    tournamentsPlayed: Number(data.tournamentsPlayed) || 0,
+                    firstTourneyAt: Number(data.firstTourneyAt) || 0,
+                    firstWinAt: Number(data.firstWinAt) || 0,
+                    createdAt: Number(data.createdAt) || 0
+                });
+            }
+        });
+        allUsers = loaded;
+        isLiveUsersLoaded = true;
+        saveCache('az_cache_users', allUsers);
+        renderLeaderboard(true);
+        if (ownerMode && typeof renderAdminCheatAlerts === 'function' && document.getElementById('adminCheatAlertsList')) {
+            renderAdminCheatAlerts();
+        }
+    }, (error) => console.warn("Users leaderboard listener warning:", error.code || error.message));
+}
+
 function loadDataFromFirestore() {
     // 1. Listen to Store & Ad Settings
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
@@ -1715,54 +1766,11 @@ function loadDataFromFirestore() {
         }
     });
 
-    // 4. Listen to Unlockable Rewards
-    if (!isRewardsLoaded) renderSkeletons(document.getElementById('earnRewardsList'));
-    onSnapshot(collection(db, "rewards"), (snapshot) => {
-        isRewardsLoaded = true;
-        const loaded = [];
-        snapshot.forEach(document => {
-            loaded.push({ id: document.id, ...document.data() });
-        });
-        rewards = loaded;
-        saveCache('az_cache_rewards', rewards);
+    // 4. Legacy Earn Rewards & Tasks listeners removed (saves Firestore reads & RAM)
+    isRewardsLoaded = true;
 
-        if (document.getElementById('earnRewardsList')) {
-            renderEarnRewards();
-        }
-        if (document.getElementById('adminRewardList')) {
-            renderAdminRewards();
-        }
-        evaluateNotificationsAndFeed();
-    }, (error) => {
-        console.error("Error fetching rewards snapshot:", error);
-        isRewardsLoaded = true;
-        if (document.getElementById('earnRewardsList')) {
-            renderEarnRewards();
-        }
-    });
-
-    // 4B. Listen to Tasks Collection
-    onSnapshot(collection(db, "tasks"), (snapshot) => {
-        const loaded = [];
-        snapshot.forEach(d => loaded.push({ id: d.id, ...d.data() }));
-        tasks = loaded.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        saveCache('az_cache_tasks', tasks);
-        if (document.getElementById('earnTasksList')) renderEarnTasks();
-        if (document.getElementById('adminTaskList')) renderAdminTasks();
-        evaluateNotificationsAndFeed();
-    }, (error) => console.warn("Tasks snapshot skipped:", error.code || error.message));
-
-    // 5. Listen to Users Collection (For Live Leaderboard, Rank-Up Alerts & Email Broadcasts)
-    onSnapshot(collection(db, "users"), (snapshot) => {
-        const loaded = [];
-        snapshot.forEach(document => {
-            loaded.push({ id: document.id, ...document.data() });
-        });
-        allUsers = loaded;
-        isLiveUsersLoaded = true;
-        saveCache('az_cache_users', allUsers);
-        renderLeaderboard(true);
-    }, (error) => console.error("Error fetching users leaderboard:", error));
+    // 5. Smart Role-Aware Users Listener (Public: tournament players only | Owner: full directory)
+    startUsersListener(isSuperAdmin(auth.currentUser));
 
     initTournamentFirestoreListeners();
 
@@ -1777,10 +1785,6 @@ function loadDataFromFirestore() {
         renderFloatingSocials();
         if (document.getElementById('adminSocialList')) {
             renderAdminSocials();
-    syncPaymentGatewayInputs();
-    syncKeyStockDropdowns();
-    renderAdminKeyStock();
-    renderAdminOrders();
         }
     }, (error) => console.error("Error fetching socials snapshot:", error));
 }
@@ -1788,7 +1792,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '15.9';
+const AZ_APP_VERSION = '16.0';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -2307,6 +2311,8 @@ async function switchSpaRoute(route, pushHistory = true) {
     onSpaRouteSettled(route);
 }
 
+window.switchSpaRoute = switchSpaRoute;
+
 function initInstantSpaRouter() {
     const detected = normalizeSpaRoute(window.location.pathname);
     if (!detected) return;
@@ -2396,7 +2402,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initThemeAndReferralCapture();
     initOnlineGuard();
     registerAppServiceWorker();
-    fetchRealServerTimeMs().then(() => updateAllUserUI()).catch(() => {});
+    // Non-blocking startup: server time is fetched only on demand
     hydrateCachedState();
 
     if (window.location.hash === '#modal_open') {
@@ -2420,6 +2426,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Listen to Global Firebase Auth State Across All Pages
     onAuthStateChanged(auth, async (user) => {
         isAuthResolved = true;
+        startUsersListener(isSuperAdmin(user));
         if (user) {
             await ensureUserProfileInFirestore(user);
             startUserAndAdminKeyListeners(user);
@@ -2686,8 +2693,9 @@ function initEarnPage() {
     if (btnShareTelegram) {
         btnShareTelegram.addEventListener('click', () => {
             const url = getReferralUrlForCurrentUser();
-            const shortText = '🔥 Join AZ Carrom Store & get +10 FREE Bonus Points to unlock VIP Carrom tools & giveaways!';
-            window.open('https://t.me/share/url?url=' + encodeURIComponent(url) + '&text=' + encodeURIComponent(shortText), '_blank');
+            const arenaUrl = url.replace('/?ref=', '/earn.html?ref=');
+            const shortText = '🏆 Join AZ Carrom Arena! Play live Carrom Pool Tournaments with automated knockout brackets & exciting prizes!';
+            window.open('https://t.me/share/url?url=' + encodeURIComponent(arenaUrl) + '&text=' + encodeURIComponent(shortText), '_blank');
             if (refShareSheet) refShareSheet.classList.add('hidden');
         });
     }
@@ -2735,7 +2743,7 @@ let activeSmartlinkBlurHandler = null;
 let activeSmartlinkFocusHandler = null;
 
 function injectSocialBarIfAllowed() {
-    if (__azSocialBarInjected) return;
+    return; // Legacy ad social bar disabled
     const isEarnPage = (__azCurrentSpaRoute === 'earn.html');
     const isGiveawayPage = (__azCurrentSpaRoute === 'giveaway.html');
     if (!isEarnPage && !isGiveawayPage) return;
@@ -4291,16 +4299,7 @@ function startUserAndAdminKeyListeners(user) {
         }, (err) => console.warn('My orders listener skipped:', err.code || err.message));
     } catch (e) {}
 
-    // 1B. Real-time listener for current user's own task submissions
-    try {
-        const tq = query(collection(db, "taskSubmissions"), where("uid", "==", user.uid));
-        myTaskSubsUnsub = onSnapshot(tq, (snap) => {
-            const list = [];
-            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-            myTaskSubs = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-            if (document.getElementById('earnTasksList')) renderEarnTasks();
-        }, (err) => console.warn('My task submissions skipped:', err.code || err.message));
-    } catch (e) {}
+    // Legacy myTaskSubs listener removed
 
     // 2. Owner-only listeners for private Key Stock & all incoming Orders
     if (isSuperAdmin(user)) {
@@ -4320,12 +4319,7 @@ function startUserAndAdminKeyListeners(user) {
             if (document.getElementById('adminOrdersList')) renderAdminOrders();
         }, (err) => console.warn('Admin orders listener warning:', err.code || err.message));
 
-        adminTaskSubsUnsub = onSnapshot(collection(db, "taskSubmissions"), (snap) => {
-            const list = [];
-            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-            adminTaskSubs = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-            if (document.getElementById('adminTaskSubList')) renderAdminTaskSubs();
-        }, (err) => console.warn('Admin task submissions warning:', err.code || err.message));
+        // Legacy adminTaskSubs listener removed
     }
 }
 
@@ -5803,7 +5797,6 @@ function setupPaymentGatewayForm() {
         try {
             await setDoc(doc(db, "settings", "global"), updatedSettings);
             storeSettings = updatedSettings;
-            saveCache('az_cache_settings', storeSettings);
             saveCache('az_cache_settings', storeSettings);
             const msg = document.getElementById('paymentGatewaySuccess');
             if (msg) {
@@ -10142,3 +10135,16 @@ document.addEventListener('click', (e) => {
     }, true);
 })();
 /* AZ_ATOMIC_THEME_SWAP_V15_4_END */
+
+/* AZ_NATIVE_PREFS_SYNC_V16_0_START */
+window.__azOnNativeRecPrefsChanged = function(jsonStr) {
+    try {
+        const parsed = typeof jsonStr === 'string' ? JSON.parse(jsonStr) : jsonStr;
+        if (parsed && typeof parsed === 'object') {
+            __azRecSettingsMem = { ...AZ_DEFAULT_REC_SETTINGS, ...(__azRecSettingsMem || {}), ...parsed };
+            saveCache('az_rec_settings', __azRecSettingsMem);
+            if (typeof syncRecorderSettingsSubtitle === 'function') syncRecorderSettingsSubtitle();
+        }
+    } catch (e) {}
+};
+/* AZ_NATIVE_PREFS_SYNC_V16_0_END */
