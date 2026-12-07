@@ -1,7 +1,7 @@
 {
-  "v": "15.8",
+  "v": "15.9",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Upgraded Brush Tool to full XRecorder Pro copy: draggable floating toolbar, Arrow, Rectangle, Circle/Oval, smooth Freehand Brush, custom Rainbow Color Picker & 4 stroke sizes.",
-  "updatedAt": 1796680000000
+  "notes": "Upgraded Brush Arrow to flexible curved/straight freehand arrow \u2014 drag straight for a straight arrow or curve around anything on screen smoothly.",
+  "updatedAt": 1796690000000
 }
