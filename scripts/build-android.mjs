@@ -327,6 +327,7 @@ public class MainActivity extends Activity {
     private int pendRIdx = 0;
     private int pendMIdx = 0;
     private boolean pendTestMode = false;
+    private String cachedRecPrefsJson = null;
 
     private WebView webView;
     private FrameLayout splashContainer;
@@ -369,6 +370,10 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0b1020"));
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
         webView.setLongClickable(true);
         webView.setHapticFeedbackEnabled(true);
         webView.setAlpha(0f);
@@ -1107,9 +1112,10 @@ public class MainActivity extends Activity {
     }
 
     private String loadRecPrefsJson() {
+        if (cachedRecPrefsJson != null && !cachedRecPrefsJson.isEmpty()) return cachedRecPrefsJson;
         SharedPreferences sp = getSharedPreferences("az_recorder_prefs", MODE_PRIVATE);
         String saved = sp.getString("cfg", "");
-        if (saved != null && !saved.trim().isEmpty()) return saved;
+        if (saved != null && !saved.trim().isEmpty()) { cachedRecPrefsJson = saved; return saved; }
         try {
             JSONObject d = new JSONObject();
             d.put("resolution", "1080p");
@@ -1350,6 +1356,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveRecorderSettingsJson(String json) {
             if (json == null) return;
+            cachedRecPrefsJson = json;
             getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).edit().putString("cfg", json).apply();
         }
 

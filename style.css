@@ -8163,3 +8163,130 @@ body.az-spa-shell {
     flex-shrink: 0 !important;
 }
 /* AZ_SETTINGS_UNIFORM_V15_3_END */
+
+/* AZ_ULTRA_60FPS_V15_4_START */
+/* 1. Atomic 1-Frame Dark/Light & Color Theme Swap (Zero Chunking / Zero Stutter) */
+html.az-theme-switching,
+html.az-theme-switching *,
+html.az-theme-switching *::before,
+html.az-theme-switching *::after {
+    transition: none !important;
+    animation-play-state: paused !important;
+}
+html.az-theme-switching .switch .slider::before {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+/* 2. Remove Heavy Scroll-Blocking Paint Bottlenecks */
+body {
+    background-attachment: scroll !important;
+    transition: none !important;
+}
+.glass-panel,
+.product-item,
+.tg-post,
+.setting-row-item,
+.owner-admin-entry,
+.tourney-card,
+.adm-card,
+.adm-item-card,
+.lb-live-row,
+.ph-order-card,
+.earn-slim-card {
+    transition: transform 0.14s ease !important;
+}
+.cyber-btn,
+.filter-chip,
+.plan-chip,
+.theme-swatch-btn,
+.sound-preset-chip,
+.home-prod-card,
+.adm-tab-btn,
+.earn-mode-btn {
+    transition: transform 0.12s ease, border-color 0.14s ease, color 0.14s ease !important;
+}
+
+/* Kill expensive backdrop-filter inside scrolling views */
+.ec-banner-overlay-top .ec-game-tag,
+.ec-banner-overlay-top .tc-status-pill {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: rgba(11, 16, 32, 0.86) !important;
+}
+
+/* 3. GPU Compositor-Threaded Vertical Scrolling (Free Massive VRAM) */
+.az-spa-inner,
+.adm-swipe-inner {
+    will-change: auto !important;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.az-spa-inner.is-dragging,
+.az-spa-inner.is-animating,
+.adm-swipe-inner.is-dragging,
+.adm-swipe-inner.is-animating {
+    will-change: transform !important;
+}
+.az-spa-view,
+.adm-swipe-page {
+    will-change: auto !important;
+    contain: layout style paint !important;
+    -webkit-overflow-scrolling: touch !important;
+    touch-action: pan-y !important;
+    overscroll-behavior-y: contain !important;
+}
+.az-spa-view .main-content {
+    will-change: auto !important;
+    transform: none !important;
+}
+
+/* Off-screen Cards Skip Paint Until Scrolled Into Viewport */
+.home-prod-card,
+.tg-post,
+.tourney-card,
+.adm-card,
+.adm-item-card,
+.lb-live-row,
+.ph-order-card {
+    contain: layout style;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 120px;
+}
+
+/* 4. Silky 60fps CSS Grid Drawers (Color Theme & Sound) — Zero max-height / padding reflow! */
+.palette-drawer-wrap {
+    contain: layout style;
+}
+.palette-drawer-body,
+.sound-drawer-body {
+    display: grid !important;
+    grid-template-rows: 0fr !important;
+    max-height: none !important;
+    padding: 0 !important;
+    opacity: 0 !important;
+    overflow: hidden !important;
+    transition: grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease !important;
+}
+.palette-drawer-body.open,
+.sound-drawer-body.open {
+    grid-template-rows: 1fr !important;
+    max-height: none !important;
+    padding: 0 !important;
+    opacity: 1 !important;
+}
+.palette-drawer-body > .drawer-inner {
+    min-height: 0 !important;
+    overflow: hidden !important;
+}
+.palette-drawer-body > .drawer-inner > .drawer-pad {
+    padding: 4px 12px 14px;
+    transform: translateY(-6px);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.palette-drawer-body.open > .drawer-inner > .drawer-pad {
+    transform: translateY(0);
+}
+.palette-chevron {
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+/* AZ_ULTRA_60FPS_V15_4_END */

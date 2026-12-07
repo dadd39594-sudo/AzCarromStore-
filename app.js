@@ -1776,7 +1776,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '15.3';
+const AZ_APP_VERSION = '15.4';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -1825,7 +1825,6 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
     if (!viewportEl || !innerEl || viewportEl.dataset.lockedPager === '1') return;
     viewportEl.dataset.lockedPager = '1';
 
-    // Hard lock against Android WebView programmatic scrollLeft shifting on input focus / copy handles
     viewportEl.addEventListener('scroll', () => {
         if (viewportEl.scrollLeft !== 0) viewportEl.scrollLeft = 0;
     }, { passive: true });
@@ -1834,7 +1833,19 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
     let startY = 0;
     let lastDx = 0;
     let startTime = 0;
+    let dragRafId = 0;
+    let pendingTx = 0;
+    let animClearTimer = null;
     let mode = 'idle'; // idle | undecided | horizontal | blocked
+
+    const markAnimatingBriefly = () => {
+        innerEl.classList.add('is-animating');
+        if (animClearTimer) clearTimeout(animClearTimer);
+        animClearTimer = setTimeout(() => {
+            innerEl.classList.remove('is-animating');
+            animClearTimer = null;
+        }, 320);
+    };
 
     const shouldBlockStart = (target) => {
         if (typeof extraBlockCheck === 'function' && extraBlockCheck()) return true;
@@ -1865,6 +1876,7 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         mode = 'undecided';
     }, { passive: true });
 
+    // PASSIVE: TRUE -> Unlocks 100% hardware GPU compositor vertical scrolling on Android WebView!
     viewportEl.addEventListener('touchmove', (e) => {
         if (mode === 'blocked' || mode === 'idle' || !e.touches || e.touches.length !== 1) return;
         const t = e.touches[0];
@@ -1872,14 +1884,12 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         const dy = t.clientY - startY;
 
         if (mode === 'undecided') {
-            if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
-            // Long-press (>260ms before moving) or active selection/focus = user is selecting/copying text -> BLOCK!
+            if (Math.abs(dx) < 16 && Math.abs(dy) < 16) return;
             if ((Date.now() - startTime > 260) || hasActiveTextSelection() || isEditableElement(document.activeElement)) {
                 mode = 'blocked';
                 return;
             }
-            // Must be clearly horizontal (horizontal > 1.5x vertical)
-            if (Math.abs(dy) * 1.5 >= Math.abs(dx)) {
+            if (Math.abs(dy) * 1.45 >= Math.abs(dx)) {
                 mode = 'blocked';
                 return;
             }
@@ -1888,7 +1898,6 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         }
 
         if (mode === 'horizontal') {
-            if (e.cancelable) e.preventDefault();
             const w = viewportEl.clientWidth || window.innerWidth || 1;
             const curIdx = getIndex();
             let clampedDx = Math.max(-w, Math.min(w, dx));
@@ -1896,17 +1905,30 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
                 clampedDx *= 0.22;
             }
             lastDx = clampedDx;
-            innerEl.style.transform = 'translate3d(' + (-curIdx * w + clampedDx) + 'px, 0, 0)';
+            pendingTx = -curIdx * w + clampedDx;
+            if (!dragRafId) {
+                dragRafId = requestAnimationFrame(() => {
+                    dragRafId = 0;
+                    if (mode === 'horizontal') {
+                        innerEl.style.transform = 'translate3d(' + pendingTx + 'px, 0, 0)';
+                    }
+                });
+            }
         }
-    }, { passive: false });
+    }, { passive: true });
 
     const finishDrag = () => {
+        if (dragRafId) {
+            cancelAnimationFrame(dragRafId);
+            dragRafId = 0;
+        }
         if (mode !== 'horizontal') {
             mode = 'idle';
             return;
         }
         mode = 'idle';
         innerEl.classList.remove('is-dragging');
+        markAnimatingBriefly();
 
         const w = viewportEl.clientWidth || window.innerWidth || 1;
         const curIdx = getIndex();
@@ -1914,7 +1936,6 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         const velocity = Math.abs(lastDx) / dt;
 
         let nextIdx = curIdx;
-        // STRICT 1-PAGE STEP ONLY — even a fast hard fling moves maximum +/- 1 page!
         if (Math.abs(lastDx) > w * 0.23 || (Math.abs(lastDx) > 45 && velocity > 0.35)) {
             const step = lastDx < 0 ? 1 : -1;
             nextIdx = Math.max(0, Math.min(pageCount - 1, curIdx + step));
@@ -1957,6 +1978,10 @@ function applySpaTransform(targetIdx, instant = false) {
     if (!inner) return;
     host.scrollLeft = 0;
     if (instant) inner.classList.add('is-dragging');
+    if (!instant) {
+        inner.classList.add('is-animating');
+        setTimeout(() => inner.classList.remove('is-animating'), 320);
+    }
     inner.style.transform = 'translate3d(' + (-targetIdx * 100) + '%, 0, 0)';
     if (instant) {
         inner.getBoundingClientRect();
@@ -2104,6 +2129,7 @@ function initRouteOnce(route) {
     } else if (route === 'admin.html') {
         initSettingsAndAdminPage();
         setupAppPreferencesToggles();
+        if (typeof syncRecorderSettingsSubtitle === 'function') syncRecorderSettingsSubtitle();
         document.getElementById('btnOpenProfileEditor')?.addEventListener('click', () => openProfileEditorModal());
         document.getElementById('btnOpenSettingsHistory')?.addEventListener('click', () => openPurchaseHistoryModal(false));
         syncPaymentGatewayInputs();
@@ -5581,6 +5607,10 @@ function goToAdminSwipePage(pageIdx, instant = false) {
     __azAdminPageIdx = clamped;
     track.scrollLeft = 0;
     if (instant) inner.classList.add('is-dragging');
+    if (!instant) {
+        inner.classList.add('is-animating');
+        setTimeout(() => inner.classList.remove('is-animating'), 300);
+    }
     inner.style.transform = 'translate3d(' + (-clamped * 100) + '%, 0, 0)';
     if (instant) {
         inner.getBoundingClientRect();
@@ -9370,7 +9400,13 @@ function getCurrentAppThemePair() {
     return { themeMode: isLight ? 'light' : 'dark', accentColor: accent };
 }
 
-function getRecorderSettings() {
+let __azRecSettingsMem = null;
+
+function getRecorderSettings(forceNative = false) {
+    const appTheme = getCurrentAppThemePair();
+    if (__azRecSettingsMem && !forceNative) {
+        return { ...__azRecSettingsMem, ...appTheme };
+    }
     let nativeCfg = null;
     if (window.AZAndroidBridge && typeof window.AZAndroidBridge.getRecorderSettingsJson === 'function') {
         try {
@@ -9379,7 +9415,6 @@ function getRecorderSettings() {
         } catch (e) {}
     }
     const local = loadCache('az_rec_settings');
-    const appTheme = getCurrentAppThemePair();
     const merged = {
         ...AZ_DEFAULT_REC_SETTINGS,
         ...(local && typeof local === 'object' ? local : {}),
@@ -9387,16 +9422,20 @@ function getRecorderSettings() {
         ...appTheme
     };
     if (merged.audio === 'mic') merged.audio = 'internal';
+    __azRecSettingsMem = merged;
     return merged;
 }
 
 function saveRecorderSettings(cfg) {
     const appTheme = getCurrentAppThemePair();
-    const merged = { ...AZ_DEFAULT_REC_SETTINGS, ...appTheme, ...cfg };
+    const merged = { ...AZ_DEFAULT_REC_SETTINGS, ...(__azRecSettingsMem || {}), ...appTheme, ...cfg };
     if (merged.audio === 'mic') merged.audio = 'internal';
+    __azRecSettingsMem = merged;
     saveCache('az_rec_settings', merged);
     if (window.AZAndroidBridge && typeof window.AZAndroidBridge.saveRecorderSettingsJson === 'function') {
-        try { window.AZAndroidBridge.saveRecorderSettingsJson(JSON.stringify(merged)); } catch (e) {}
+        setTimeout(() => {
+            try { window.AZAndroidBridge.saveRecorderSettingsJson(JSON.stringify(merged)); } catch (e) {}
+        }, 80);
     }
     syncRecorderSettingsSubtitle();
     return merged;
@@ -9774,13 +9813,13 @@ function renderAdminCheatAlerts() {
 // Keep native recorder synced with Dark/Light mode & Color Theme changes
 document.addEventListener('change', (e) => {
     if (e.target && e.target.id === 'toggleThemeSwitch') {
-        setTimeout(() => saveRecorderSettings(getCurrentAppThemePair()), 60);
+        setTimeout(() => saveRecorderSettings(getCurrentAppThemePair()), 180);
     }
 });
 
 document.addEventListener('click', (e) => {
     if (e.target.closest('.theme-swatch-btn')) {
-        setTimeout(() => saveRecorderSettings(getCurrentAppThemePair()), 60);
+        setTimeout(() => saveRecorderSettings(getCurrentAppThemePair()), 180);
     }
 
     if (e.target.closest('#btnOpenRecorderSettings') || e.target.closest('#tmRecSettingsBtn')) {
@@ -9816,13 +9855,16 @@ document.addEventListener('click', (e) => {
     }
 });
 
-setInterval(() => {
+// Event-driven sync instead of laggy 2s polling intervals!
+setTimeout(() => {
     syncRecorderSettingsSubtitle();
     flushQueuedNativeCheatAlerts();
-    if (isSuperAdmin() && document.getElementById('adminCheatAlertsList')) {
-        renderAdminCheatAlerts();
+}, 1200);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+        flushQueuedNativeCheatAlerts();
     }
-}, 2000);
+});
 /* AZ_NATIVE_RECORDER_UI_V14_3_END */
 
 /* AZ_V14_6_ADMIN_BACK_START */
@@ -10003,7 +10045,7 @@ if (!isNativeAndroidApp()) {
             }
         });
     };
-    setInterval(bindObservers, 1500);
+    setTimeout(bindObservers, 1200);
 }
 /* AZ_V14_6_ADMIN_BACK_END */
 
@@ -10014,3 +10056,33 @@ document.addEventListener('click', (e) => {
     }
 }, true);
 /* AZ_UID_BADGE_TAP_V15_0_END */
+
+/* AZ_ATOMIC_THEME_SWAP_V15_4_START */
+(function initAtomicThemeSwap() {
+    let swapTimer = null;
+    function lockThemeTransitionsForOneFrame() {
+        const root = document.documentElement;
+        root.classList.add('az-theme-switching');
+        if (swapTimer) clearTimeout(swapTimer);
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                root.classList.remove('az-theme-switching');
+            });
+        });
+        swapTimer = setTimeout(() => root.classList.remove('az-theme-switching'), 160);
+    }
+
+    // Capture phase runs BEFORE the Light Mode or Color Swatch handler flips CSS variables!
+    document.addEventListener('change', (e) => {
+        if (e.target && e.target.id === 'toggleThemeSwitch') {
+            lockThemeTransitionsForOneFrame();
+        }
+    }, true);
+
+    document.addEventListener('click', (e) => {
+        if (e.target && e.target.closest('.theme-swatch-btn')) {
+            lockThemeTransitionsForOneFrame();
+        }
+    }, true);
+})();
+/* AZ_ATOMIC_THEME_SWAP_V15_4_END */

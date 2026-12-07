@@ -1,7 +1,7 @@
 {
-  "v": "15.3",
+  "v": "15.4",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Fixed broken Settings & Admin Panel card layout \u2014 Purchase History, Screen Recorder, and Admin Panel now sit cleanly in uniform cards above Settings.",
-  "updatedAt": 1796636000000
+  "notes": "Ultra-smooth 60fps GPU scrolling on all pages, zero-lag CSS Grid Color & Sound drawers, instant 1-frame Dark/Light theme swap, and Android WebView hardware acceleration.",
+  "updatedAt": 1796645000000
 }
