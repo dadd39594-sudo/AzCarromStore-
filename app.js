@@ -689,9 +689,20 @@ function getUserDisplayGameId(userObj) {
     return String(userObj.username || '@player').trim();
 }
 
+let __azLastSyncedBallAvatar = '';
+function syncProfileAvatarToNativeBall(avatarSrc) {
+    if (!window.AZAndroidBridge || typeof window.AZAndroidBridge.saveProfileAvatarForBall !== 'function') return;
+    let src = String(avatarSrc || '').trim();
+    if (!src || src.startsWith('data:image/svg')) src = 'images/Logo.png';
+    if (src === __azLastSyncedBallAvatar) return;
+    __azLastSyncedBallAvatar = src;
+    try { window.AZAndroidBridge.saveProfileAvatarForBall(src); } catch (e) {}
+}
+
 function syncHeaderInstantCache(userObj, isLoggedIn) {
     try {
         if (!isLoggedIn || !userObj) {
+            syncProfileAvatarToNativeBall('images/Logo.png');
             localStorage.setItem('az_hdr_cache', JSON.stringify({
                 src: AZ_DEFAULT_AVATAR_URI,
                 frameSrc: '',
@@ -702,6 +713,7 @@ function syncHeaderInstantCache(userObj, isLoggedIn) {
             }));
             return;
         }
+        syncProfileAvatarToNativeBall(resolveUserAvatar(userObj));
         const emailLower = String(userObj.email || (auth.currentUser && auth.currentUser.email) || '').toLowerCase();
         localStorage.setItem('az_hdr_cache', JSON.stringify({
             src: resolveUserAvatar(userObj),
@@ -1776,7 +1788,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '15.6';
+const AZ_APP_VERSION = '15.7';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -9511,6 +9523,8 @@ function openRecorderSettingsModal() {
     const hasOverlay = isApk && typeof window.AZAndroidBridge.hasOverlayPermission === 'function' ? Boolean(window.AZAndroidBridge.hasOverlayPermission()) : false;
     const hasSd = isApk && typeof window.AZAndroidBridge.hasSdCard === 'function' ? Boolean(window.AZAndroidBridge.hasSdCard()) : false;
     const isRecNow = isApk && typeof window.AZAndroidBridge.isRecordingActive === 'function' ? Boolean(window.AZAndroidBridge.isRecordingActive()) : false;
+    const sdFolderLabel = isApk && typeof window.AZAndroidBridge.getSdCardFolderLabel === 'function' ? String(window.AZAndroidBridge.getSdCardFolderLabel() || '') : '';
+    const cacheSizeText = isApk && typeof window.AZAndroidBridge.getCacheSizeLabel === 'function' ? String(window.AZAndroidBridge.getCacheSizeLabel() || '0 MB') : '';
 
     const draft = { ...cfg };
 
@@ -9593,9 +9607,10 @@ function openRecorderSettingsModal() {
             '<div class="adm-field" style="margin-bottom:10px;">' +
                 '<div class="adm-label-row" style="margin-bottom:5px;">' +
                     '<label class="adm-label" style="margin-bottom:0;">Save Location</label>' +
-                    '<span class="rec-sd-status' + (hasSd ? '' : ' missing') + '">' + (isApk ? (hasSd ? '💾 SD Card Ready' : 'Internal Only') : 'Gallery / SD') + '</span>' +
+                    '<span id="recSdStatusLbl" class="rec-sd-status' + (hasSd ? '' : ' missing') + '">' + (isApk ? (hasSd ? (sdFolderLabel ? ('💾 ' + escapeHtml(sdFolderLabel)) : '💾 SD Ready') : 'Internal Only') : 'Gallery / SD') + '</span>' +
                 '</div>' +
                 '<div class="rec-chip-grid rec-chip-grid-2">' + renderChips('storage', stoOpts, draft.storage) + '</div>' +
+                (isApk ? ('<button type="button" id="recPickSdFolderBtn" class="cyber-btn adm-outline-btn' + (draft.storage === 'sd' ? '' : ' hidden') + '" style="margin-top:7px; padding:8px 10px!important; font-size:0.74rem!important;">📂 ' + (sdFolderLabel ? ('SD Folder: ' + escapeHtml(sdFolderLabel) + ' (Change)') : 'Pick SD Card Folder (Required for SD)') + '</button>') : '') +
             '</div>' +
 
             '<div class="setting-row-item" style="padding:10px 12px; margin-bottom:8px;">' +
@@ -9631,6 +9646,15 @@ function openRecorderSettingsModal() {
                 '</label>' +
             '</div>' +
 
+            (isApk ? (
+                '<div class="rec-perm-box" style="margin-bottom:12px;">' +
+                    '<div>' +
+                        '<div class="rec-perm-title">🧹 App Cache</div>' +
+                        '<div id="recCacheSizeLbl" class="rec-perm-sub">' + escapeHtml(cacheSizeText || 'Clean') + ' (Auto-cleaned)</div>' +
+                    '</div>' +
+                    '<button type="button" id="recClearCacheBtn" class="upi-copy-btn" style="padding:7px 12px;">Clear</button>' +
+                '</div>'
+            ) : '') +
             '<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">' +
                 '<button type="button" id="recSaveCfgBtn" class="cyber-btn adm-save-btn">💾 Save</button>' +
                 (isRecNow
@@ -9651,7 +9675,28 @@ function openRecorderSettingsModal() {
             chip.classList.add('active');
             if (grp === 'fps' || grp === 'countdown') draft[grp] = Number(val);
             else draft[grp] = val;
+            if (grp === 'storage') {
+                const sdBtn = document.getElementById('recPickSdFolderBtn');
+                if (sdBtn) sdBtn.classList.toggle('hidden', val !== 'sd');
+            }
         });
+    });
+
+    document.getElementById('recPickSdFolderBtn')?.addEventListener('click', () => {
+        draft.storage = 'sd';
+        saveRecorderSettings(draft);
+        if (window.AZAndroidBridge && typeof window.AZAndroidBridge.pickSdCardFolder === 'function') {
+            window.AZAndroidBridge.pickSdCardFolder();
+        }
+    });
+
+    document.getElementById('recClearCacheBtn')?.addEventListener('click', () => {
+        if (window.AZAndroidBridge && typeof window.AZAndroidBridge.clearAppCacheNow === 'function') {
+            const afterTxt = window.AZAndroidBridge.clearAppCacheNow();
+            const lbl = document.getElementById('recCacheSizeLbl');
+            if (lbl) lbl.textContent = (afterTxt || '0.1 MB') + ' (Cleaned ✓)';
+            if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+        }
     });
 
     document.getElementById('recGrantOverlayBtn')?.addEventListener('click', () => {
@@ -9692,6 +9737,17 @@ function openRecorderSettingsModal() {
 
     overlay.classList.remove('hidden');
 }
+
+window.__azOnSdFolderPicked = function(folderName) {
+    const btn = document.getElementById('recPickSdFolderBtn');
+    const st = document.getElementById('recSdStatusLbl');
+    if (folderName) {
+        saveRecorderSettings({ storage: 'sd' });
+        if (btn) btn.textContent = '📂 SD Folder: ' + folderName + ' (Change)';
+        if (st) { st.textContent = '💾 ' + folderName; st.classList.remove('missing'); }
+        showInAppNotifToast('💾 SD Card Linked', 'Recordings will save directly to ' + folderName, 'images/Logo.png', 'admin.html');
+    }
+};
 
 window.__azOnRecorderState = function(isRunning, infoText) {
     if (infoText) {

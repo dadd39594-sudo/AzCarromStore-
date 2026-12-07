@@ -1,7 +1,7 @@
 {
-  "v": "15.6",
+  "v": "15.7",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Upgraded to Turbo Hardware Async Pre-Warm Recorder Engine: instant 0.05s start right after countdown, dedicated hardware H.264 VPU encoding, zero polling overhead & rock-solid timer.",
-  "updatedAt": 1796662000000
+  "notes": "Instant 0.01s recording start right after countdown (Pre-Warm Gate Engine), real Android SAF SD Card saving, automatic cache cleaner (<6MB), and your Profile Photo inside the Floating Ball.",
+  "updatedAt": 1796671000000
 }
