@@ -8024,3 +8024,127 @@ body.az-spa-shell {
     opacity: 0.08;
 }
 /* AZ_TOURNEY_BANNER_V15_1_END */
+
+/* AZ_V15_2_UI_START */
+/* 1. Dead-Center Toggle Switch Fix (Zero vertical tilt/offset) */
+.switch,
+.toggle-switch {
+    height: 28px !important;
+    width: 52px !important;
+}
+.switch .slider::before,
+.toggle-switch .toggle-slider::before {
+    top: 50% !important;
+    bottom: auto !important;
+    left: 3px !important;
+    width: 22px !important;
+    height: 22px !important;
+    transform: translateY(-50%) !important;
+}
+.switch input:checked + .slider::before,
+.toggle-switch input:checked + .toggle-slider::before {
+    transform: translate(24px, -50%) !important;
+}
+
+/* 2. Sound Toggle + Connected Collapsible Drawer */
+.sound-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+}
+.sound-trigger-btn {
+    flex: 1;
+    min-width: 0;
+    padding-right: 8px !important;
+}
+.sound-live-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.84rem;
+    flex-shrink: 0;
+}
+.sound-drawer-body.open {
+    max-height: 148px !important;
+}
+.sound-vol-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 10px;
+}
+.sound-vol-ic {
+    font-size: 0.85rem;
+    flex-shrink: 0;
+}
+.sound-vol-slider {
+    flex: 1;
+    accent-color: var(--accent-cyan);
+    height: 5px;
+    cursor: pointer;
+}
+.sound-vol-pct {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    min-width: 34px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.sound-preset-track {
+    gap: 7px !important;
+}
+.sound-preset-chip {
+    flex: 0 0 auto;
+    padding: 7px 14px;
+    border-radius: 11px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary);
+    font-size: 0.72rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.sound-preset-chip.active {
+    color: var(--accent-cyan);
+    border-color: var(--accent-cyan);
+    box-shadow: var(--neu-shadow-in), 0 0 12px var(--accent-shadow);
+}
+
+/* 3. Bottom-Left Circular Recording FAB (Mirrors Bottom-Right Share FAB) */
+.rec-floating-fab {
+    position: fixed;
+    left: 14px;
+    bottom: 82px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--bg-surface);
+    color: #ff3b6b;
+    border: 1px solid rgba(255, 59, 107, 0.5);
+    box-shadow: var(--neu-shadow-out-sm), 0 0 16px rgba(255, 59, 107, 0.26);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    z-index: 950;
+    transition: transform 0.15s ease, box-shadow 0.18s ease;
+}
+.rec-floating-fab:active {
+    transform: scale(0.93);
+    box-shadow: var(--neu-shadow-in);
+}
+
+/* 4. Clean 2-Button Tournament Card Actions (Join + Bracket) */
+.ec-actions {
+    grid-template-columns: 1.35fr 1fr !important;
+}
+/* AZ_V15_2_UI_END */

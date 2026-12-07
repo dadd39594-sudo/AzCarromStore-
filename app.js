@@ -1395,7 +1395,12 @@ function isNativeAndroidApp() {
     return Boolean(window.AZAndroidBridge && typeof window.AZAndroidBridge.notify === 'function');
 }
 
+function isPushAlertsEnabled() {
+    return localStorage.getItem('az_push_enabled') !== '0';
+}
+
 function dispatchStoreNotification(title, body, iconSrc, href, tagId) {
+    if (!isPushAlertsEnabled()) return;
     // 1. Always show sleek in-app live banner when user is active
     showInAppNotifToast(title, body, iconSrc, href);
 
@@ -1771,7 +1776,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '15.1';
+const AZ_APP_VERSION = '15.2';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -2196,6 +2201,24 @@ function syncHeaderAndNavForRoute(route) {
         if (meta.socials && socBar.children.length === 0) renderFloatingSocials();
     }
 
+    let recFab = document.getElementById('floatingRecFab');
+    if (!recFab && route === 'earn.html') {
+        recFab = document.createElement('button');
+        recFab.type = 'button';
+        recFab.id = 'floatingRecFab';
+        recFab.className = 'rec-floating-fab';
+        recFab.setAttribute('aria-label', 'Recorder');
+        recFab.innerHTML =
+            '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+                '<circle cx="12" cy="12" r="9"></circle>' +
+                '<circle cx="12" cy="12" r="4.2" fill="#ff3b6b" stroke="none"></circle>' +
+            '</svg>';
+        document.body.appendChild(recFab);
+    }
+    if (recFab) {
+        recFab.classList.toggle('hidden', route !== 'earn.html');
+    }
+
     document.querySelectorAll('.bottom-nav .nav-item').forEach((link) => {
         const linkRoute = normalizeSpaRoute(link.getAttribute('href'));
         link.classList.toggle('active', linkRoute === route);
@@ -2447,27 +2470,94 @@ function setupAppPreferencesToggles() {
 
     if (pushSwitch) {
         if (isNativeAndroidApp()) {
-            pushSwitch.checked = Boolean(window.AZAndroidBridge.hasPermission && window.AZAndroidBridge.hasPermission());
+            const osAllowed = Boolean(window.AZAndroidBridge.hasPermission && window.AZAndroidBridge.hasPermission());
+            pushSwitch.checked = isPushAlertsEnabled() && osAllowed;
             pushSwitch.addEventListener('change', () => {
-                if (pushSwitch.checked && window.AZAndroidBridge.requestPermission) {
-                    window.AZAndroidBridge.requestPermission();
+                if (pushSwitch.checked) {
+                    localStorage.setItem('az_push_enabled', '1');
+                    if (window.AZAndroidBridge.requestPermission) {
+                        window.AZAndroidBridge.requestPermission();
+                    }
+                } else {
+                    localStorage.setItem('az_push_enabled', '0');
                 }
             });
         } else {
-        pushSwitch.checked = ('Notification' in window && Notification.permission === 'granted');
-        pushSwitch.addEventListener('change', async () => {
-            if (!('Notification' in window)) {
-                showCustomAlert("Browser notifications are not supported on this device.");
-                pushSwitch.checked = false;
-                return;
-            }
-            if (pushSwitch.checked) {
+            const webPerm = ('Notification' in window && Notification.permission === 'granted');
+            pushSwitch.checked = isPushAlertsEnabled() && webPerm;
+            pushSwitch.addEventListener('change', async () => {
+                if (!pushSwitch.checked) {
+                    localStorage.setItem('az_push_enabled', '0');
+                    return;
+                }
+                if (!('Notification' in window)) {
+                    showCustomAlert("Notifications not supported on this browser.");
+                    pushSwitch.checked = false;
+                    localStorage.setItem('az_push_enabled', '0');
+                    return;
+                }
                 const perm = await Notification.requestPermission();
-                pushSwitch.checked = (perm === 'granted');
-            }
-        });
+                const ok = (perm === 'granted');
+                pushSwitch.checked = ok;
+                localStorage.setItem('az_push_enabled', ok ? '1' : '0');
+            });
         }
     }
+
+    // Sound Toggle + Connected Collapsible Volume & Tap Preset Drawer
+    const soundSwitch = document.getElementById('toggleSoundSwitch');
+    const soundTrigger = document.getElementById('btnToggleSoundDrawer');
+    const soundDrawer = document.getElementById('soundSettingsDrawer');
+    const volSlider = document.getElementById('soundVolumeSlider');
+    const volPct = document.getElementById('soundVolPct');
+    const presetTrack = document.getElementById('soundPresetTrack');
+
+    if (soundTrigger && soundDrawer) {
+        soundTrigger.addEventListener('click', () => {
+            const isOpen = soundDrawer.classList.toggle('open');
+            soundTrigger.setAttribute('aria-expanded', String(isOpen));
+        });
+    }
+    if (soundSwitch) {
+        soundSwitch.checked = !isAzSoundMuted();
+        soundSwitch.addEventListener('change', () => {
+            const muted = !soundSwitch.checked;
+            localStorage.setItem('az_sound_muted', muted ? '1' : '0');
+            if (soundDrawer && soundTrigger) {
+                soundDrawer.classList.toggle('open', !muted);
+                soundTrigger.setAttribute('aria-expanded', String(!muted));
+            }
+            if (typeof syncSoundSettingsUI === 'function') syncSoundSettingsUI();
+            if (!muted && typeof window.azPlaySound === 'function') window.azPlaySound('tap');
+        });
+    }
+    if (volSlider) {
+        const curVol = Math.round(getAzSoundVolume() * 100);
+        volSlider.value = String(curVol);
+        if (volPct) volPct.textContent = curVol + '%';
+        volSlider.addEventListener('input', () => {
+            const v = Math.max(10, Math.min(100, Number(volSlider.value) || 70));
+            localStorage.setItem('az_sound_vol', String(v / 100));
+            if (volPct) volPct.textContent = v + '%';
+            if (typeof syncSoundSettingsUI === 'function') syncSoundSettingsUI();
+        });
+        volSlider.addEventListener('change', () => {
+            if (typeof window.azPlaySound === 'function') window.azPlaySound('tap');
+        });
+        volSlider.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+        volSlider.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+    }
+    if (presetTrack) {
+        presetTrack.querySelectorAll('.sound-preset-chip').forEach((chip) => {
+            chip.addEventListener('click', () => {
+                const p = chip.dataset.preset || 'pop';
+                localStorage.setItem('az_sound_preset', p);
+                if (typeof syncSoundSettingsUI === 'function') syncSoundSettingsUI();
+                if (typeof window.azPlaySound === 'function') window.azPlaySound('tap');
+            });
+        });
+    }
+    if (typeof syncSoundSettingsUI === 'function') syncSoundSettingsUI();
 }
 
 // =========================================================================
@@ -7863,8 +7953,7 @@ function renderTournamentHub() {
                     '<span class="ec-meta-item">⚔️ ' + escapeHtml(t.format || 'Best of 5') + '</span>' +
                     '<span class="ec-meta-sep">•</span>' +
                     '<span class="ec-meta-item">🕒 ' + escapeHtml(t.schedule || 'Soon') + '</span>' +
-                    '<span class="ec-meta-sep">•</span>' +
-                    '<span class="ec-meta-item shield">🛡️ Fair-Play</span>' +
+
                 '</div>' +
                 descHtml +
                 '<div class="ec-roster-bar tc-slots-row" title="View Approved Players">' +
@@ -7881,7 +7970,7 @@ function renderTournamentHub() {
                 '<div class="ec-actions">' +
                     primaryBtn +
                     '<button type="button" class="cyber-btn ecc-action-btn ec-btn-bracket t-view-bracket-btn" style="width:100%!important;">⚔️ Bracket</button>' +
-                    '<button type="button" class="cyber-btn ecc-action-btn ec-btn-rec t-card-rec-btn" data-tid="' + escapeHtml(t.id) + '" style="width:100%!important;">🎬 Rec</button>' +
+
                 '</div>' +
             '</div>';
 
@@ -9094,7 +9183,6 @@ function getAzAudioCtx() {
     return __azAudioCtx;
 }
 
-// Unlock audio smoothly on first user interaction
 document.addEventListener('pointerdown', () => {
     try { getAzAudioCtx(); } catch (e) {}
 }, { once: true, passive: true });
@@ -9103,14 +9191,26 @@ function isAzSoundMuted() {
     return localStorage.getItem('az_sound_muted') === '1';
 }
 
+function getAzSoundVolume() {
+    const raw = Number(localStorage.getItem('az_sound_vol'));
+    return (Number.isFinite(raw) && raw >= 0.05 && raw <= 1) ? raw : 0.7;
+}
+
+function getAzSoundPreset() {
+    const p = String(localStorage.getItem('az_sound_preset') || 'pop').toLowerCase();
+    return ['pop', 'tick', 'glass', 'click', 'soft'].includes(p) ? p : 'pop';
+}
+
 function playToneNote(ctx, freq, startOffset, duration, type, peakGain) {
+    const vol = getAzSoundVolume();
+    const scaled = Math.max(0.0005, peakGain * vol);
     const now = ctx.currentTime + startOffset;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type || 'sine';
     osc.frequency.setValueAtTime(freq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(peakGain, now + 0.018);
+    gain.gain.linearRampToValueAtTime(scaled, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -9121,8 +9221,8 @@ function playToneNote(ctx, freq, startOffset, duration, type, peakGain) {
 window.azPlaySound = function(kind = 'tap') {
     if (isAzSoundMuted()) return;
     const nowMs = Date.now();
-    // Deduplicate rapid same-event triggers (e.g., Admin click + Firestore echo)
-    if (kind === __azLastSoundKey && (nowMs - __azLastSoundTime) < 600) return;
+    const dedupeMs = kind === 'tap' ? 45 : 600;
+    if (kind === __azLastSoundKey && (nowMs - __azLastSoundTime) < dedupeMs) return;
     __azLastSoundKey = kind;
     __azLastSoundTime = nowMs;
 
@@ -9131,72 +9231,83 @@ window.azPlaySound = function(kind = 'tap') {
 
     try {
         if (kind === 'advance') {
-            // Premium Esports Bracket Promotion (Rising Shimmer Triad + Airy Sweep)
-            playToneNote(ctx, 523.25, 0.00, 0.20, 'triangle', 0.14); // C5
-            playToneNote(ctx, 659.25, 0.08, 0.22, 'triangle', 0.15); // E5
-            playToneNote(ctx, 783.99, 0.16, 0.26, 'sine',     0.16); // G5
-            playToneNote(ctx, 1046.5, 0.25, 0.42, 'sine',     0.18); // C6
-            playToneNote(ctx, 1567.9, 0.27, 0.36, 'sine',     0.07); // G6 harmonic shimmer
+            playToneNote(ctx, 523.25, 0.00, 0.20, 'triangle', 0.14);
+            playToneNote(ctx, 659.25, 0.08, 0.22, 'triangle', 0.15);
+            playToneNote(ctx, 783.99, 0.16, 0.26, 'sine',     0.16);
+            playToneNote(ctx, 1046.5, 0.25, 0.42, 'sine',     0.18);
+            playToneNote(ctx, 1567.9, 0.27, 0.36, 'sine',     0.07);
             if (navigator.vibrate) navigator.vibrate([18, 35, 25]);
         } else if (kind === 'champion') {
-            // Grand Champion Victory Fanfare (+100 Pts)
-            playToneNote(ctx, 261.63, 0.00, 0.55, 'triangle', 0.12); // C4 warm bass
-            playToneNote(ctx, 523.25, 0.00, 0.22, 'triangle', 0.15); // C5
-            playToneNote(ctx, 659.25, 0.11, 0.22, 'triangle', 0.15); // E5
-            playToneNote(ctx, 783.99, 0.22, 0.25, 'triangle', 0.16); // G5
-            playToneNote(ctx, 987.77, 0.34, 0.22, 'sine',     0.14); // B5
-            playToneNote(ctx, 1046.5, 0.44, 0.72, 'triangle', 0.19); // C6 peak
-            playToneNote(ctx, 1318.5, 0.46, 0.68, 'sine',     0.11); // E6 chord
-            playToneNote(ctx, 1567.9, 0.48, 0.68, 'sine',     0.09); // G6 shimmer
+            playToneNote(ctx, 261.63, 0.00, 0.55, 'triangle', 0.12);
+            playToneNote(ctx, 523.25, 0.00, 0.22, 'triangle', 0.15);
+            playToneNote(ctx, 659.25, 0.11, 0.22, 'triangle', 0.15);
+            playToneNote(ctx, 783.99, 0.22, 0.25, 'triangle', 0.16);
+            playToneNote(ctx, 987.77, 0.34, 0.22, 'sine',     0.14);
+            playToneNote(ctx, 1046.5, 0.44, 0.72, 'triangle', 0.19);
+            playToneNote(ctx, 1318.5, 0.46, 0.68, 'sine',     0.11);
+            playToneNote(ctx, 1567.9, 0.48, 0.68, 'sine',     0.09);
             if (navigator.vibrate) navigator.vibrate([30, 40, 30, 40, 60]);
         } else if (kind === 'rankup') {
-            // Leaderboard Overtake Power-Up Chime
-            playToneNote(ctx, 587.33, 0.00, 0.18, 'triangle', 0.13); // D5
-            playToneNote(ctx, 739.99, 0.09, 0.20, 'triangle', 0.14); // F#5
-            playToneNote(ctx, 880.00, 0.18, 0.24, 'sine',     0.15); // A5
-            playToneNote(ctx, 1174.6, 0.28, 0.44, 'sine',     0.17); // D6
+            playToneNote(ctx, 587.33, 0.00, 0.18, 'triangle', 0.13);
+            playToneNote(ctx, 739.99, 0.09, 0.20, 'triangle', 0.14);
+            playToneNote(ctx, 880.00, 0.18, 0.24, 'sine',     0.15);
+            playToneNote(ctx, 1174.6, 0.28, 0.44, 'sine',     0.17);
         } else if (kind === 'success') {
-            // Clean Glassy Confirmation Chime
             playToneNote(ctx, 783.99, 0.00, 0.14, 'sine', 0.11);
             playToneNote(ctx, 1046.5, 0.09, 0.24, 'sine', 0.13);
         } else {
-            // Ultra-subtle tactile UI click
-            playToneNote(ctx, 640, 0.00, 0.045, 'sine', 0.05);
+            // Selectable Tap Sounds across ALL pages
+            const preset = getAzSoundPreset();
+            if (preset === 'tick') {
+                playToneNote(ctx, 1280, 0.00, 0.028, 'triangle', 0.08);
+            } else if (preset === 'glass') {
+                playToneNote(ctx, 1046.5, 0.00, 0.075, 'sine', 0.08);
+                playToneNote(ctx, 1568.0, 0.01, 0.065, 'sine', 0.045);
+            } else if (preset === 'click') {
+                playToneNote(ctx, 420, 0.00, 0.032, 'square', 0.055);
+            } else if (preset === 'soft') {
+                playToneNote(ctx, 520, 0.00, 0.065, 'sine', 0.065);
+            } else {
+                // 'pop' default
+                playToneNote(ctx, 640, 0.00, 0.045, 'sine', 0.085);
+                playToneNote(ctx, 860, 0.015, 0.038, 'triangle', 0.055);
+            }
         }
     } catch (e) {}
 };
 
-function syncTourneySoundButtonUI() {
-    const btn = document.getElementById('tourneySoundToggleBtn');
-    if (!btn) return;
+function syncSoundSettingsUI() {
     const muted = isAzSoundMuted();
-    btn.textContent = muted ? '🔇' : '🔊';
-    btn.classList.toggle('muted', muted);
+    const volPctVal = Math.round(getAzSoundVolume() * 100);
+    const preset = getAzSoundPreset();
+    const labelMap = { pop: 'Pop', tick: 'Tick', glass: 'Glass', click: 'Click', soft: 'Soft' };
+
+    const lbl = document.getElementById('activeSoundLabel');
+    if (lbl) lbl.textContent = muted ? 'Off' : ((labelMap[preset] || 'Pop') + ' • ' + volPctVal + '%');
+
+    const sw = document.getElementById('toggleSoundSwitch');
+    if (sw) sw.checked = !muted;
+
+    const slider = document.getElementById('soundVolumeSlider');
+    if (slider) slider.value = String(volPctVal);
+
+    const pctEl = document.getElementById('soundVolPct');
+    if (pctEl) pctEl.textContent = volPctVal + '%';
+
+    document.querySelectorAll('.sound-preset-chip').forEach(chip => {
+        chip.classList.toggle('active', chip.dataset.preset === preset);
+    });
 }
 
-// Bind Sound Toggle, Tab Click Sounds & Season Reset button cleanly via delegation
+// Global Tap Sound across ALL pages (Store, Drops, Tournament, Settings) + Season Reset
 document.addEventListener('click', async (e) => {
-    const soundBtn = e.target.closest('#tourneySoundToggleBtn');
-    if (soundBtn) {
-        const nextMuted = !isAzSoundMuted();
-        localStorage.setItem('az_sound_muted', nextMuted ? '1' : '0');
-        syncTourneySoundButtonUI();
-        if (!nextMuted) window.azPlaySound('advance');
-        return;
-    }
-
-    if (e.target.closest('.tourney-mode-tabs .earn-mode-btn, .tb-match-card')) {
-        window.azPlaySound('tap');
-        return;
-    }
-
     const resetBtn = e.target.closest('#btnResetTourneyLb');
     if (resetBtn) {
         if (!isSuperAdmin()) return;
         const ok = await showCustomConfirm({
             icon: '🧹',
             title: 'Reset Season Leaderboard',
-            message: 'Reset all tournament points, wins & played counts to 0 for a brand-new season?',
+            message: 'Reset all tournament points, wins & played counts to 0?',
             confirmText: 'Reset All',
             cancelText: 'Cancel',
             danger: true
@@ -9218,16 +9329,24 @@ document.addEventListener('click', async (e) => {
                 }).catch(() => {});
             }
             window.azPlaySound('success');
-            showCustomAlert({ icon: '✅', title: 'Leaderboard Reset!', message: 'Season Leaderboard is now clean and ready for the next tournament.' });
+            showCustomAlert({ icon: '✅', title: 'Reset Done', message: 'Leaderboard cleared.' });
         } finally {
             resetBtn.disabled = false;
             resetBtn.textContent = '🧹 Reset All Tournament Points';
         }
+        return;
     }
-});
 
-// Sync sound button icon whenever Tournament page mounts
-setInterval(syncTourneySoundButtonUI, 1200);
+    if (e.target.closest('.sound-preset-chip')) return; // preset chip plays its own preview
+
+    if (e.target.closest(
+        'button, .cyber-btn, .nav-item, .home-prod-card, .filter-chip, .plan-chip, ' +
+        '.theme-swatch-btn, .palette-drawer-trigger, .adm-tab-btn, .adm-sub-tab-btn, ' +
+        '.earn-mode-btn, .tb-match-card, .rec-floating-fab, .social-fab-toggle, .switch'
+    )) {
+        window.azPlaySound('tap');
+    }
+}, { passive: true });
 /* AZ_PREMIUM_SOUND_ENGINE_V14_3_4_END */
 
 /* AZ_NATIVE_RECORDER_UI_V14_3_START */
@@ -9293,26 +9412,15 @@ function syncRecorderSettingsSubtitle() {
     sub.textContent = resLbl + ' • ' + cfg.fps + ' FPS • ' + audLbl + ' • ' + stoLbl;
 }
 
-let __azLaunchCountdownTimer = null;
-
-function closeLaunchCountdownOverlay() {
-    if (__azLaunchCountdownTimer) {
-        clearInterval(__azLaunchCountdownTimer);
-        __azLaunchCountdownTimer = null;
-    }
-    const ov = document.getElementById('azRecLaunchCountdownOverlay');
-    if (ov) ov.classList.add('hidden');
-}
-
-function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode = false) {
+function openFloatingBallStandbyOnly(matchCode = 'ARENA', tourneyId = '', rIdx = 0, mIdx = 0) {
     const cfg = getRecorderSettings();
     saveRecorderSettings(cfg);
 
-    if (!window.AZAndroidBridge || typeof window.AZAndroidBridge.startFairPlayMatch !== 'function') {
+    if (!window.AZAndroidBridge || typeof window.AZAndroidBridge.openFloatingBallStandby !== 'function') {
         showCustomAlert({
             icon: '📱',
-            title: 'AZ Carrom APK v14.6 Required',
-            message: 'Pro X-Style Floating Ball (5s Carrom Launch, Adaptive Anti-Lag, Subtle Watermark & Internal Audio) works inside Android APK v14.6.'
+            title: 'APK v15.2 Required',
+            message: 'Update to APK v15.2 for the Floating Recorder Ball.'
         });
         return;
     }
@@ -9320,9 +9428,9 @@ function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode
     if (typeof window.AZAndroidBridge.hasOverlayPermission === 'function' && !window.AZAndroidBridge.hasOverlayPermission()) {
         showCustomConfirm({
             icon: '🪟',
-            title: 'Screen Overlay Permission',
-            message: 'Allow "Display over other apps" so the floating recorder ball opens cleanly over Carrom Pool.',
-            confirmText: 'Allow Overlay',
+            title: 'Overlay Permission',
+            message: 'Allow "Display over other apps" to show the floating recorder ball.',
+            confirmText: 'Allow',
             cancelText: 'Cancel',
             danger: false
         }).then((ok) => {
@@ -9333,70 +9441,21 @@ function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode
         return;
     }
 
-    closeLaunchCountdownOverlay();
-    let overlay = document.getElementById('azRecLaunchCountdownOverlay');
-    if (!overlay) {
-        overlay = document.createElement('div');
-        overlay.id = 'azRecLaunchCountdownOverlay';
-        overlay.className = 'modal az-dialog-overlay hidden';
-        document.body.appendChild(overlay);
-    }
+    window.AZAndroidBridge.openFloatingBallStandby(
+        String(matchCode || 'ARENA'),
+        String(tourneyId || ''),
+        Number(rIdx) || 0,
+        Number(mIdx) || 0
+    );
+}
 
-    let secLeft = 5;
-    const executeNativeLaunch = () => {
-        closeLaunchCountdownOverlay();
-        try {
-            if (isTestMode && typeof window.AZAndroidBridge.startQuickTestRecording === 'function') {
-                window.AZAndroidBridge.startQuickTestRecording();
-            } else {
-                window.AZAndroidBridge.startFairPlayMatch(
-                    String(matchCode || 'ARENA'),
-                    String(tourneyId || ''),
-                    Number(rIdx) || 0,
-                    Number(mIdx) || 0
-                );
-            }
-        } catch (err) {
-            console.error('Native recorder launch error:', err);
-        }
-    };
+function closeLaunchCountdownOverlay() {
+    const ov = document.getElementById('azRecLaunchCountdownOverlay');
+    if (ov) ov.classList.add('hidden');
+}
 
-    overlay.innerHTML =
-        '<div class="modal-content glass-panel az-dialog-box">' +
-            '<div id="azLaunchCdNum" class="az-launch-cd-ring">5</div>' +
-            '<h3 class="distinct-title az-dialog-title">Opening Carrom Pool</h3>' +
-            '<p class="az-dialog-msg">Preparing Fair-Play Floating Ball &amp; launching Carrom Pool in <strong id="azLaunchCdInline">5s</strong>...</p>' +
-            '<div class="az-cooldown-progress-track">' +
-                '<div id="azLaunchCdBar" class="az-cooldown-progress-fill" style="width:0%;"></div>' +
-            '</div>' +
-            '<div class="az-dialog-actions two-col">' +
-                '<button type="button" id="azLaunchCdCancel" class="cyber-btn az-dialog-cancel-btn">Cancel</button>' +
-                '<button type="button" id="azLaunchCdNow" class="cyber-btn az-dialog-primary-btn">⚡ Open Now</button>' +
-            '</div>' +
-        '</div>';
-
-    overlay.classList.remove('hidden');
-    document.getElementById('azLaunchCdCancel')?.addEventListener('click', closeLaunchCountdownOverlay);
-    document.getElementById('azLaunchCdNow')?.addEventListener('click', executeNativeLaunch);
-
-    const numEl = document.getElementById('azLaunchCdNum');
-    const inlineEl = document.getElementById('azLaunchCdInline');
-    const barEl = document.getElementById('azLaunchCdBar');
-    if (barEl) {
-        requestAnimationFrame(() => { barEl.style.width = '20%'; });
-    }
-
-    __azLaunchCountdownTimer = setInterval(() => {
-        secLeft -= 1;
-        if (secLeft > 0) {
-            if (numEl) numEl.textContent = String(secLeft);
-            if (inlineEl) inlineEl.textContent = secLeft + 's';
-            if (barEl) barEl.style.width = ((6 - secLeft) * 20) + '%';
-        } else {
-            if (barEl) barEl.style.width = '100%';
-            executeNativeLaunch();
-        }
-    }, 1000);
+function launchNativeScreenRecorder(matchCode, tourneyId, rIdx, mIdx, isTestMode = false) {
+    openFloatingBallStandbyOnly(matchCode, tourneyId, rIdx, mIdx);
 }
 
 function openRecorderSettingsModal() {
@@ -9729,6 +9788,12 @@ document.addEventListener('click', (e) => {
         return;
     }
 
+    const recFab = e.target.closest('#floatingRecFab');
+    if (recFab) {
+        openFloatingBallStandbyOnly('ARENA', '', 0, 0);
+        return;
+    }
+
     const cardRecBtn = e.target.closest('.t-card-rec-btn');
     if (cardRecBtn) {
         const tid = cardRecBtn.dataset.tid || '';
@@ -9854,6 +9919,20 @@ window.__azCloseTopSheetOnly = function() {
     const notifDd = document.getElementById('notifDropdown');
     if (notifDd && !notifDd.classList.contains('hidden')) {
         notifDd.classList.add('hidden');
+        return true;
+    }
+
+    const colDrawer = document.getElementById('colorPaletteDrawer');
+    if (colDrawer && colDrawer.classList.contains('open')) {
+        colDrawer.classList.remove('open');
+        document.getElementById('btnTogglePaletteDrawer')?.setAttribute('aria-expanded', 'false');
+        return true;
+    }
+
+    const sndDrawer = document.getElementById('soundSettingsDrawer');
+    if (sndDrawer && sndDrawer.classList.contains('open')) {
+        sndDrawer.classList.remove('open');
+        document.getElementById('btnToggleSoundDrawer')?.setAttribute('aria-expanded', 'false');
         return true;
     }
 

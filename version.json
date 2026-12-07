@@ -1,7 +1,7 @@
 {
-  "v": "15.1",
+  "v": "15.2",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Added Drops-style Tournament Card Banner/Thumbnail (keeping AZ Carrom Store logo intact), fixed bracket resize on edit, cleaned notification bell feed, and fixed profile Champions rank & JSON restore.",
-  "updatedAt": 1796617000000
+  "notes": "Circular Splash Ring animation, reorganized Settings with Sound & Color drawers, Switch alignment fix, bottom-left Recorder icon with Game-Open button, and zero-lag realtime recording engine with exact countdown.",
+  "updatedAt": 1796628000000
 }

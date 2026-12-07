@@ -13,7 +13,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=15.1">
+    <link rel="stylesheet" href="style.css?v=15.2">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -144,6 +144,14 @@
             </div>
             <button type="button" id="btnOpenRecorderSettings" class="cyber-btn oae-open-btn">Setup</button>
         </div>
+<!-- ================= 3B. OWNER-ONLY ADMIN PANEL BUTTON (HIDDEN FOR NORMAL USERS) ================= -->
+        <div id="ownerAdminEntryCard" class="owner-admin-entry hidden">
+            <div class="oae-left">
+                <div class="oae-icon">🛡️</div>
+                <div>
+                    <div class="oae-title">Admin Panel</div>
+                    <div class="oae-sub">Owner</div>
+                </div>
 
         <!-- ================= 3. APP SETTINGS & COLOR THEME DRAWER ================= -->
         <div class="add-box glass-panel settings-compact-box">
@@ -163,7 +171,7 @@
 
                 <!-- Collapsible Color Theme Palette Drawer (Right below Dark/Light) -->
                 <div class="palette-drawer-wrap">
-                    <button type="button" id="btnTogglePaletteDrawer" class="palette-drawer-trigger" aria-expanded="true">
+                    <button type="button" id="btnTogglePaletteDrawer" class="palette-drawer-trigger" aria-expanded="false">
                         <div class="palette-trigger-left">
                             <span id="activePaletteDot" class="palette-live-dot"></span>
                             <div class="setting-text-col" style="text-align: left;">
@@ -176,7 +184,7 @@
                         </svg>
                     </button>
 
-                    <div id="colorPaletteDrawer" class="palette-drawer-body open">
+                    <div id="colorPaletteDrawer" class="palette-drawer-body">
                         <div class="palette-slider-track" role="radiogroup" aria-label="Color Themes">
                             <button type="button" class="theme-swatch-btn active" data-accent="blue" data-label="Blue Navy">
                                 <span class="swatch-circle" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
@@ -206,6 +214,42 @@
                     </div>
                 </div>
 
+                <!-- Sound Effects Toggle + Connected Volume & Tone Drawer -->
+                <div class="palette-drawer-wrap sound-drawer-wrap">
+                    <div class="sound-drawer-header">
+                        <button type="button" id="btnToggleSoundDrawer" class="palette-drawer-trigger sound-trigger-btn" aria-expanded="false">
+                            <div class="palette-trigger-left">
+                                <span class="sound-live-icon">🔊</span>
+                                <div class="setting-text-col" style="text-align: left;">
+                                    <div class="setting-item-title">Sound</div>
+                                    <div id="activeSoundLabel" class="setting-item-sub">Pop • 70%</div>
+                                </div>
+                            </div>
+                            <svg class="palette-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+                        <label class="switch" aria-label="Toggle Sound" style="margin-right: 14px;">
+                            <input type="checkbox" id="toggleSoundSwitch" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div id="soundSettingsDrawer" class="palette-drawer-body sound-drawer-body">
+                        <div class="sound-vol-row">
+                            <span class="sound-vol-ic">🔈</span>
+                            <input type="range" id="soundVolumeSlider" class="sound-vol-slider" min="10" max="100" step="5" value="70" aria-label="Volume">
+                            <span id="soundVolPct" class="sound-vol-pct">70%</span>
+                        </div>
+                        <div id="soundPresetTrack" class="palette-slider-track sound-preset-track" role="radiogroup" aria-label="Tap Sounds">
+                            <button type="button" class="sound-preset-chip active" data-preset="pop">Pop</button>
+                            <button type="button" class="sound-preset-chip" data-preset="tick">Tick</button>
+                            <button type="button" class="sound-preset-chip" data-preset="glass">Glass</button>
+                            <button type="button" class="sound-preset-chip" data-preset="click">Click</button>
+                            <button type="button" class="sound-preset-chip" data-preset="soft">Soft</button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Browser Push Alerts Toggle -->
                 <div class="setting-row-item">
                     <div class="setting-text-col">
@@ -219,15 +263,6 @@
                 </div>
             </div>
         </div>
-
-        <!-- ================= 3B. OWNER-ONLY ADMIN PANEL BUTTON (HIDDEN FOR NORMAL USERS) ================= -->
-        <div id="ownerAdminEntryCard" class="owner-admin-entry hidden">
-            <div class="oae-left">
-                <div class="oae-icon">🛡️</div>
-                <div>
-                    <div class="oae-title">Admin Panel</div>
-                    <div class="oae-sub">Owner</div>
-                </div>
             </div>
             <button type="button" id="btnToggleAdminConsole" class="cyber-btn oae-open-btn">Open</button>
         </div>
@@ -868,6 +903,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=15.1"></script>
+    <script type="module" src="app.js?v=15.2"></script>
 </body>
 </html>
