@@ -1,7 +1,7 @@
 {
-  "v": "15.7",
+  "v": "15.8",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Instant 0.01s recording start right after countdown (Pre-Warm Gate Engine), real Android SAF SD Card saving, automatic cache cleaner (<6MB), and your Profile Photo inside the Floating Ball.",
-  "updatedAt": 1796671000000
+  "notes": "Upgraded Brush Tool to full XRecorder Pro copy: draggable floating toolbar, Arrow, Rectangle, Circle/Oval, smooth Freehand Brush, custom Rainbow Color Picker & 4 stroke sizes.",
+  "updatedAt": 1796680000000
 }
