@@ -1,7 +1,7 @@
 {
-  "v": "15.2",
+  "v": "15.3",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Circular Splash Ring animation, reorganized Settings with Sound & Color drawers, Switch alignment fix, bottom-left Recorder icon with Game-Open button, and zero-lag realtime recording engine with exact countdown.",
-  "updatedAt": 1796628000000
+  "notes": "Fixed broken Settings & Admin Panel card layout \u2014 Purchase History, Screen Recorder, and Admin Panel now sit cleanly in uniform cards above Settings.",
+  "updatedAt": 1796636000000
 }

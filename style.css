@@ -8148,3 +8148,18 @@ body.az-spa-shell {
     grid-template-columns: 1.35fr 1fr !important;
 }
 /* AZ_V15_2_UI_END */
+
+/* AZ_SETTINGS_UNIFORM_V15_3_START */
+.owner-admin-entry {
+    margin-bottom: 14px !important;
+}
+.oae-left {
+    min-width: 0;
+    flex: 1;
+}
+.oae-open-btn {
+    min-width: 78px !important;
+    text-align: center !important;
+    flex-shrink: 0 !important;
+}
+/* AZ_SETTINGS_UNIFORM_V15_3_END */

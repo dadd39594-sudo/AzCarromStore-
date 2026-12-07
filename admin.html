@@ -13,7 +13,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=15.2">
+    <link rel="stylesheet" href="style.css?v=15.3">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -133,18 +133,20 @@
             </div>
             <button type="button" id="btnOpenSettingsHistory" class="cyber-btn oae-open-btn">View</button>
         </div>
+
         <!-- ================= 2C. SCREEN RECORDER SETTINGS ENTRY CARD ================= -->
         <div id="settingsRecorderEntryCard" class="owner-admin-entry settings-recorder-entry">
             <div class="oae-left">
                 <div class="oae-icon">🎬</div>
                 <div>
                     <div class="oae-title">Screen Recorder</div>
-                    <div id="settingsRecorderSub" class="oae-sub">1080p • 60 FPS • Gallery</div>
+                    <div id="settingsRecorderSub" class="oae-sub">1080p • 60 FPS • Game Audio</div>
                 </div>
             </div>
             <button type="button" id="btnOpenRecorderSettings" class="cyber-btn oae-open-btn">Setup</button>
         </div>
-<!-- ================= 3B. OWNER-ONLY ADMIN PANEL BUTTON (HIDDEN FOR NORMAL USERS) ================= -->
+
+        <!-- ================= 2D. OWNER-ONLY ADMIN PANEL ENTRY CARD (SAME DESIGN) ================= -->
         <div id="ownerAdminEntryCard" class="owner-admin-entry hidden">
             <div class="oae-left">
                 <div class="oae-icon">🛡️</div>
@@ -152,8 +154,11 @@
                     <div class="oae-title">Admin Panel</div>
                     <div class="oae-sub">Owner</div>
                 </div>
+            </div>
+            <button type="button" id="btnToggleAdminConsole" class="cyber-btn oae-open-btn">Open</button>
+        </div>
 
-        <!-- ================= 3. APP SETTINGS & COLOR THEME DRAWER ================= -->
+        <!-- ================= 3. APP SETTINGS & DRAWERS ================= -->
         <div class="add-box glass-panel settings-compact-box">
             <h3 class="settings-box-heading">Settings</h3>
             <div class="settings-toggle-list">
@@ -169,7 +174,7 @@
                     </label>
                 </div>
 
-                <!-- Collapsible Color Theme Palette Drawer (Right below Dark/Light) -->
+                <!-- Collapsible Color Theme Palette Drawer (Closed by Default) -->
                 <div class="palette-drawer-wrap">
                     <button type="button" id="btnTogglePaletteDrawer" class="palette-drawer-trigger" aria-expanded="false">
                         <div class="palette-trigger-left">
@@ -262,9 +267,6 @@
                     </label>
                 </div>
             </div>
-        </div>
-            </div>
-            <button type="button" id="btnToggleAdminConsole" class="cyber-btn oae-open-btn">Open</button>
         </div>
 
         <!-- AZ_AUTH_INSTANT_V13_4_START -->
@@ -903,6 +905,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=15.2"></script>
+    <script type="module" src="app.js?v=15.3"></script>
 </body>
 </html>
