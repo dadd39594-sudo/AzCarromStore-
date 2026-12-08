@@ -1,7 +1,7 @@
 {
-  "v": "17.1",
+  "v": "17.2",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Fixed GitHub APK Download link, removed hardcoded banner version, fixed Profile Avatar loading & no-referrer handling, and fixed Limited Offer stock status.",
-  "updatedAt": 1796765000000
+  "notes": "Strict Fail-Closed AI Carrom Profile Scanner (blocks fake screenshots, fixes Gemini 2.5 token truncation, adds Retry Scan & /api/test-ai).",
+  "updatedAt": 1796780000000
 }

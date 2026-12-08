@@ -1,4 +1,4 @@
-// AZ Carrom Store v17.0 — Zero-Dependency Render Server & Secure Gemini Vision API Proxy
+// AZ Carrom Store v17.2 — Zero-Dependency Render Server & Strict Gemini Vision API Proxy
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -26,34 +26,34 @@ const MIME_TYPES = {
 };
 
 const CARROM_VISION_PROMPT = [
-    'You are an expert Carrom Pool Game Profile Vision Analyzer for the AZ Carrom Arena tournament matchmaking system.',
+    'You are a STRICT Carrom Pool (Miniclip) Game Profile Vision Verifier for AZ Carrom Arena.',
     '',
-    'TASK:',
-    'Analyze the uploaded image and extract exact player profile statistics from a Carrom Pool (Miniclip) in-game profile screenshot.',
+    'CRITICAL VERIFICATION STEP:',
+    'First determine if this image is a REAL, UNEDITED in-game Player Profile screenshot from the mobile game "Carrom Pool: Disc Game" by Miniclip.',
+    'A valid Carrom Pool profile screenshot MUST clearly show the Carrom Pool profile screen layout with player avatar, in-game name/Unique ID (e.g. Name_123456), and Carrom Pool statistics (such as Games Played, Games Won, Win Percentage, Total Winnings, Current Win Streak, Best Win Streak, Level, or League/Rank badge).',
+    'REJECT IMMEDIATELY (set "isCarromProfile": false) for ANY other image: spreadsheets, schedules, tables, price lists, posters, selfies, memes, payment receipts, WhatsApp/Telegram chats, lobby/store screens without player stats, other games (Ludo, Free Fire, PUBG, 8 Ball Pool), or blurry unreadable screenshots.',
     '',
-    'STRICT RULES:',
-    '1. First, verify whether the image is a genuine Carrom Pool in-game profile screenshot. If it is unrelated (e.g., selfie, meme, payment receipt, chat screenshot, blurry/unreadable image), set "isCarromProfile" to false and explain briefly in "rejectionReason".',
-    '2. Extract the exact in-game Player Name and unique Carrom Pool Game UID (usually formatted like "Name_123456" or alphanumeric ID shown under/near the avatar). Preserve exact spelling, underscores, and digits.',
-    '3. Identify the player Rank / League tier (e.g., Bronze, Silver, Gold, Platinum, Diamond, Master, Grandmaster, Legend, or league badge title visible on the profile). Map it to a numeric "rankTierScore" from 1 (lowest/unranked) to 10 (highest).',
-    '4. Extract numeric "level", "totalWinningsRaw" (exact text like "48.2M", "500K", "1.2B"), and convert it accurately into an integer in "totalWinningsNumeric" (e.g., "48M" -> 48000000, "500K" -> 500000, "1.2B" -> 1200000000).',
-    '5. Extract "gamesPlayed", "gamesWon", and "winPercentage" (number 0-100) if visible; otherwise set them to null.',
-    '6. NEVER hallucinate or guess missing fields. Use null for any unreadable or missing value.',
-    '7. Output ONLY valid raw JSON with no markdown code fences, no comments, and no extra text.',
+    'EXTRACTION RULES (only if isCarromProfile is true):',
+    '1. Extract exact "playerName" and exact "gameUid" (preserve exact spelling, underscores, and digits like "Rakesh_198923" or "Debasish_25879").',
+    '2. Extract "rankName" (League/Rank visible, e.g. Bronze, Silver, Gold, Platinum, Diamond, Master, Grandmaster, Legend, Amateur, Pro, etc.) and map "rankTierScore" from 1 (lowest) to 10 (highest).',
+    '3. Extract numeric "level", exact "totalWinningsRaw" (e.g. "48.2M", "500K", "1.2B"), and integer "totalWinningsNumeric" ("48M" -> 48000000, "500K" -> 500000, "1.2B" -> 1200000000).',
+    '4. Extract "gamesPlayed", "gamesWon", and "winPercentage" (0-100) if visible, else null.',
+    '5. NEVER invent or guess values. Output ONLY valid raw JSON with no markdown fences.',
     '',
-    'REQUIRED JSON OUTPUT SCHEMA:',
+    'JSON SCHEMA:',
     '{',
-    '  "isCarromProfile": true,',
-    '  "rejectionReason": null,',
-    '  "playerName": "string or null",',
-    '  "gameUid": "string or null",',
-    '  "rankName": "string or null",',
+    '  "isCarromProfile": false,',
+    '  "rejectionReason": "Explain clearly why if not a Carrom Pool profile, else null",',
+    '  "playerName": null,',
+    '  "gameUid": null,',
+    '  "rankName": null,',
     '  "rankTierScore": 1,',
     '  "level": 0,',
-    '  "totalWinningsRaw": "string or null",',
+    '  "totalWinningsRaw": null,',
     '  "totalWinningsNumeric": 0,',
-    '  "gamesPlayed": 0,',
-    '  "gamesWon": 0,',
-    '  "winPercentage": 0,',
+    '  "gamesPlayed": null,',
+    '  "gamesWon": null,',
+    '  "winPercentage": null,',
     '  "confidenceScore": 0.95',
     '}'
 ].join('\n');
@@ -124,92 +124,126 @@ function inferRankScore(rankName, aiScore) {
 
 function extractJsonObject(text) {
     const cleaned = String(text || '')
-        .replace(/^```(?:json)?/i, '')
-        .replace(/```$/i, '')
+        .replace(/```(?:json)?/gi, '')
+        .replace(/```/g, '')
         .trim();
     const start = cleaned.indexOf('{');
     const end = cleaned.lastIndexOf('}');
     if (start === -1 || end === -1 || end <= start) {
-        throw new Error('AI did not return JSON');
+        throw new Error('AI response did not contain valid JSON');
     }
     return JSON.parse(cleaned.slice(start, end + 1));
 }
 
-async function callGeminiVision(apiKey, mimeType, base64Data) {
+function getCandidateEndpoints(apiKey) {
     const isVertexExpressKey = String(apiKey).startsWith('AQ.');
-    const endpoints = isVertexExpressKey
-        ? [
-            'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey),
-            'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(apiKey),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey)
-        ]
-        : [
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey),
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(apiKey),
-            'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=' + encodeURIComponent(apiKey)
-        ];
+    const k = encodeURIComponent(apiKey);
+    const vertexList = [
+        { provider: 'vertex', model: 'gemini-2.5-flash', is25: true, url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=' + k },
+        { provider: 'vertex', model: 'gemini-2.5-flash-lite', is25: true, url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent?key=' + k },
+        { provider: 'vertex', model: 'gemini-2.0-flash-001', is25: false, url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash-001:generateContent?key=' + k },
+        { provider: 'vertex', model: 'gemini-2.0-flash', is25: false, url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash:generateContent?key=' + k }
+    ];
+    const devList = [
+        { provider: 'aistudio', model: 'gemini-2.5-flash', is25: true, url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + k },
+        { provider: 'aistudio', model: 'gemini-2.5-flash-lite', is25: true, url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=' + k },
+        { provider: 'aistudio', model: 'gemini-2.0-flash', is25: false, url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + k }
+    ];
+    return isVertexExpressKey ? [...vertexList, ...devList] : [...devList, ...vertexList];
+}
 
-    const bodyPayload = {
-        contents: [
-            {
-                role: 'user',
-                parts: [
-                    { text: CARROM_VISION_PROMPT + '\n\nAnalyze this uploaded screenshot and return strict JSON only.' },
-                    { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
-                ]
-            }
-        ],
-        generationConfig: {
+async function runGeminiRequest(apiKey, parts, expectJson = true) {
+    const candidates = getCandidateEndpoints(apiKey);
+    const errors = [];
+
+    for (const c of candidates) {
+        const genCfg = {
             temperature: 0.1,
-            maxOutputTokens: 512,
-            responseMimeType: 'application/json'
-        }
-    };
+            maxOutputTokens: 2048
+        };
+        if (expectJson) genCfg.responseMimeType = 'application/json';
+        if (c.is25) genCfg.thinkingConfig = { thinkingBudget: 0 };
 
-    let lastErr = 'All Gemini endpoints failed';
-    for (const url of endpoints) {
+        const bodyPayload = {
+            contents: [{ role: 'user', parts }],
+            generationConfig: genCfg
+        };
+
         try {
-            const resp = await fetch(url, {
+            const resp = await fetch(c.url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(bodyPayload)
+                body: JSON.stringify(bodyPayload),
+                signal: AbortSignal.timeout(22000)
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) {
-                lastErr = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resp.status);
+                const msg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resp.status);
+                errors.push(c.provider + '/' + c.model + ': ' + msg);
                 continue;
             }
-            const parts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-            const rawText = Array.isArray(parts) ? parts.map(p => p.text || '').join('\n') : '';
+            const outParts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+            const rawText = Array.isArray(outParts)
+                ? outParts.filter(p => !p.thought).map(p => p.text || '').join('\n').trim()
+                : '';
             if (!rawText) {
-                lastErr = 'Empty AI response';
+                errors.push(c.provider + '/' + c.model + ': Empty response');
                 continue;
             }
-            const parsed = extractJsonObject(rawText);
-            const winningsNum = Number(parsed.totalWinningsNumeric) > 0
-                ? Math.round(Number(parsed.totalWinningsNumeric))
-                : parseWinningString(parsed.totalWinningsRaw);
-
-            return {
-                isCarromProfile: Boolean(parsed.isCarromProfile),
-                rejectionReason: parsed.rejectionReason || null,
-                playerName: parsed.playerName ? String(parsed.playerName).trim() : null,
-                gameUid: parsed.gameUid ? String(parsed.gameUid).trim() : null,
-                rankName: parsed.rankName ? String(parsed.rankName).trim() : null,
-                rankTierScore: inferRankScore(parsed.rankName, parsed.rankTierScore),
-                level: Math.max(0, Math.round(Number(parsed.level) || 0)),
-                totalWinningsRaw: parsed.totalWinningsRaw ? String(parsed.totalWinningsRaw).trim() : null,
-                totalWinningsNumeric: winningsNum,
-                gamesPlayed: parsed.gamesPlayed != null ? (Math.round(Number(parsed.gamesPlayed)) || 0) : null,
-                gamesWon: parsed.gamesWon != null ? (Math.round(Number(parsed.gamesWon)) || 0) : null,
-                winPercentage: parsed.winPercentage != null ? (Math.round(Number(parsed.winPercentage)) || 0) : null,
-                confidenceScore: Number(parsed.confidenceScore) || 0.9
-            };
+            return { provider: c.provider, model: c.model, text: rawText };
         } catch (err) {
-            lastErr = err && err.message ? err.message : String(err);
+            errors.push(c.provider + '/' + c.model + ': ' + (err && err.message ? err.message : String(err)));
         }
     }
-    throw new Error(lastErr);
+    throw new Error(errors[0] || 'All Gemini endpoints failed');
+}
+
+async function callGeminiVision(apiKey, mimeType, base64Data) {
+    const parts = [
+        { text: CARROM_VISION_PROMPT + '\n\nInspect the attached image strictly and return ONLY raw JSON.' },
+        { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
+    ];
+    const res = await runGeminiRequest(apiKey, parts, true);
+    const parsed = extractJsonObject(res.text);
+
+    const winningsNum = Number(parsed.totalWinningsNumeric) > 0
+        ? Math.round(Number(parsed.totalWinningsNumeric))
+        : parseWinningString(parsed.totalWinningsRaw);
+
+    const gameUid = parsed.gameUid ? String(parsed.gameUid).trim() : null;
+    const playerName = parsed.playerName ? String(parsed.playerName).trim() : null;
+    const rankName = parsed.rankName ? String(parsed.rankName).trim() : null;
+    const level = Math.max(0, Math.round(Number(parsed.level) || 0));
+    const gamesPlayed = parsed.gamesPlayed != null ? (Math.round(Number(parsed.gamesPlayed)) || 0) : null;
+    const gamesWon = parsed.gamesWon != null ? (Math.round(Number(parsed.gamesWon)) || 0) : null;
+    const winPercentage = parsed.winPercentage != null ? (Math.round(Number(parsed.winPercentage)) || 0) : null;
+
+    let isCarrom = Boolean(parsed.isCarromProfile);
+    let rejectMsg = parsed.rejectionReason ? String(parsed.rejectionReason).trim() : null;
+
+    // Hard server-side sanity guard against false positives
+    const hasAnyCarromStat = Boolean(gameUid || level > 0 || winningsNum > 0 || (gamesPlayed !== null && gamesPlayed > 0) || (gamesWon !== null && gamesWon > 0));
+    if (isCarrom && !hasAnyCarromStat) {
+        isCarrom = false;
+        rejectMsg = 'Could not detect Carrom Pool Profile UID or Game Stats in this screenshot. Please upload your in-game Carrom Pool Profile screen.';
+    }
+
+    return {
+        isCarromProfile: isCarrom,
+        rejectionReason: isCarrom ? null : (rejectMsg || 'This is not a valid Carrom Pool in-game Profile screenshot.'),
+        playerName,
+        gameUid,
+        rankName,
+        rankTierScore: inferRankScore(rankName, parsed.rankTierScore),
+        level,
+        totalWinningsRaw: parsed.totalWinningsRaw ? String(parsed.totalWinningsRaw).trim() : null,
+        totalWinningsNumeric: winningsNum,
+        gamesPlayed,
+        gamesWon,
+        winPercentage,
+        confidenceScore: Number(parsed.confidenceScore) || 0.9,
+        modelUsed: res.provider + '/' + res.model
+    };
 }
 
 function serveStaticFile(req, res, pathname) {
@@ -217,7 +251,6 @@ function serveStaticFile(req, res, pathname) {
     try { relPath = decodeURIComponent(relPath); } catch (e) {}
     const safeRel = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '').replace(/^[/\\]+/, '');
 
-    // Block sensitive server/config files from public HTTP access
     if (
         safeRel === 'server.js' ||
         safeRel.startsWith('.git') ||
@@ -266,7 +299,7 @@ function serveStaticFile(req, res, pathname) {
 
 const server = http.createServer(async (req, res) => {
     const urlObj = new URL(req.url || '/', 'http://localhost');
-    const pathname = urlObj.pathname;
+    const pathname = urlObj.pathname.replace(/\/+$/, '') || '/';
 
     if (req.method === 'OPTIONS') {
         setCorsHeaders(res);
@@ -276,11 +309,28 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/health') {
+        const key = String(process.env.GEMINI_API_KEY || '').trim();
         sendJson(res, 200, {
             ok: true,
-            version: '17.1',
-            aiConfigured: Boolean((process.env.GEMINI_API_KEY || '').trim())
+            version: '17.2',
+            aiConfigured: Boolean(key),
+            keyPrefix: key ? key.slice(0, 4) : ''
         });
+        return;
+    }
+
+    if (pathname === '/api/test-ai') {
+        const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+        if (!apiKey) {
+            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing in Render Environment Variables' });
+            return;
+        }
+        try {
+            const ping = await runGeminiRequest(apiKey, [{ text: 'Reply with ONLY the word READY' }], false);
+            sendJson(res, 200, { ok: true, provider: ping.provider, model: ping.model, reply: ping.text.slice(0, 40) });
+        } catch (err) {
+            sendJson(res, 502, { ok: false, error: err && err.message ? err.message : 'AI key test failed' });
+        }
         return;
     }
 
@@ -310,5 +360,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log('AZ Carrom Store v17.1 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v17.2 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
 });

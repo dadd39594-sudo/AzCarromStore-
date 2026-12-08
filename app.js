@@ -1809,7 +1809,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '17.1';
+const AZ_APP_VERSION = '17.2';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -8146,7 +8146,7 @@ function compressProfileScreenshotToDataUrl(file) {
             const img = new Image();
             img.onerror = () => reject(new Error('Invalid image'));
             img.onload = () => {
-                const maxDim = 760;
+                const maxDim = 900;
                 const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
                 const w = Math.max(120, Math.round(img.width * scale));
                 const h = Math.max(120, Math.round(img.height * scale));
@@ -8155,7 +8155,7 @@ function compressProfileScreenshotToDataUrl(file) {
                 canvas.height = h;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, w, h);
-                resolve(canvas.toDataURL('image/jpeg', 0.72));
+                resolve(canvas.toDataURL('image/jpeg', 0.80));
             };
             img.src = ev.target.result;
         };
@@ -8197,8 +8197,8 @@ async function scanCarromProfileWithAi(imageDataUrl) {
         body: JSON.stringify({ imageDataUrl })
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data.ok) {
-        throw new Error(data.error || ('HTTP ' + res.status));
+    if (!res.ok || !data.ok || !data.profile) {
+        throw new Error(data.error || ('Server HTTP ' + res.status));
     }
     return data.profile;
 }
@@ -8237,11 +8237,17 @@ function openJoinTournamentModal(t) {
     let uploadedShotData = '';
     let scannedAiProfile = null;
     let aiScanningNow = false;
+    let aiVerifiedOk = false;
     let aiRejectedImage = false;
+    let aiLastErrorMsg = '';
     let isSubmittingNow = false;
+    let userManuallyTypedUid = false;
 
     if (ignInput) ignInput.value = currentUserProfile.name || '';
-    if (uidInput) uidInput.value = currentUserProfile.carromUid || '';
+    if (uidInput) {
+        uidInput.value = '';
+        uidInput.oninput = () => { userManuallyTypedUid = uidInput.value.trim().length > 0; };
+    }
     if (shotFile) shotFile.value = '';
     if (shotPreview) {
         shotPreview.src = '';
@@ -8251,7 +8257,7 @@ function openJoinTournamentModal(t) {
         };
     }
     if (aiStatusEl) {
-        aiStatusEl.textContent = 'AI Ready';
+        aiStatusEl.textContent = 'AI Required';
         aiStatusEl.className = 'tj-ai-pill';
     }
     if (aiStatsEl) {
@@ -8273,22 +8279,114 @@ function openJoinTournamentModal(t) {
     const syncSubmitLockState = () => {
         if (!confirmBtn) return;
         const utrClean = (utrInput ? utrInput.value : '').trim().replace(/\s+/g, '');
-        if (aiScanningNow) {
+        if (!uploadedShotData) {
             confirmBtn.disabled = true;
-            confirmBtn.textContent = '🔍 Scanning Game ID...';
+            confirmBtn.textContent = '📷 Upload Carrom Profile Screenshot First';
             return;
         }
-        if (aiRejectedImage) {
+        if (aiScanningNow) {
             confirmBtn.disabled = true;
-            confirmBtn.textContent = '❌ Upload Valid Carrom Profile';
+            confirmBtn.textContent = '🔍 AI Verifying Carrom Profile...';
+            return;
+        }
+        if (!aiVerifiedOk) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = aiRejectedImage ? '❌ Invalid Screenshot — Upload Carrom Profile' : '⚠️ AI Verification Required (Retry)';
             return;
         }
         if (!fee.isFree && utrClean.length < 10) {
             confirmBtn.disabled = true;
             confirmBtn.textContent = '🔒 Pay ' + fee.display + ' & Enter UTR to Submit';
-        } else {
-            confirmBtn.disabled = false;
-            confirmBtn.textContent = fee.isFree ? '📩 Submit Registration' : ('✅ Submit Paid Registration (' + fee.display + ')');
+            return;
+        }
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = fee.isFree ? '✅ Submit Verified Registration' : ('✅ Submit Paid Registration (' + fee.display + ')');
+    };
+
+    const runAiVerification = async () => {
+        if (!uploadedShotData) return;
+        scannedAiProfile = null;
+        aiVerifiedOk = false;
+        aiRejectedImage = false;
+        aiLastErrorMsg = '';
+        aiScanningNow = true;
+
+        if (aiStatusEl) {
+            aiStatusEl.textContent = '🔍 AI Scanning...';
+            aiStatusEl.className = 'tj-ai-pill scanning';
+        }
+        if (aiStatsEl) {
+            aiStatsEl.innerHTML = '<span class="tj-stat-chip">⏳ Reading UID, Rank, Level &amp; Winnings...</span>';
+            aiStatsEl.classList.remove('hidden');
+        }
+        syncSubmitLockState();
+
+        try {
+            const prof = await scanCarromProfileWithAi(uploadedShotData);
+            if (!prof.isCarromProfile) {
+                aiVerifiedOk = false;
+                aiRejectedImage = true;
+                aiLastErrorMsg = prof.rejectionReason || 'Not a valid Carrom Pool in-game Profile screenshot.';
+                if (aiStatusEl) {
+                    aiStatusEl.textContent = '❌ Invalid Profile';
+                    aiStatusEl.className = 'tj-ai-pill err';
+                }
+                if (aiStatsEl) {
+                    aiStatsEl.innerHTML = '<span class="adm-ai-chip warn">❌ ' + escapeHtml(aiLastErrorMsg) + '</span>';
+                    aiStatsEl.classList.remove('hidden');
+                }
+                showCustomAlert({
+                    icon: '🤖',
+                    title: 'Invalid Screenshot Rejected',
+                    message: aiLastErrorMsg + ' Please upload your real Carrom Pool Profile screenshot.'
+                });
+            } else {
+                scannedAiProfile = prof;
+                aiVerifiedOk = true;
+                aiRejectedImage = false;
+
+                if (uidInput && prof.gameUid && (!userManuallyTypedUid || !uidInput.value.trim())) {
+                    uidInput.value = prof.gameUid;
+                }
+                if (ignInput && !ignInput.value.trim() && prof.playerName) {
+                    ignInput.value = prof.playerName;
+                }
+                if (aiStatusEl) {
+                    aiStatusEl.textContent = '✅ AI Verified';
+                    aiStatusEl.className = 'tj-ai-pill ok';
+                }
+                if (aiStatsEl) {
+                    const chips = [];
+                    if (prof.gameUid) chips.push('<span class="tj-stat-chip">🎯 ' + escapeHtml(prof.gameUid) + '</span>');
+                    if (prof.rankName) chips.push('<span class="tj-stat-chip">🏅 ' + escapeHtml(prof.rankName) + '</span>');
+                    if (prof.level > 0) chips.push('<span class="tj-stat-chip">⚡ Lv.' + prof.level + '</span>');
+                    if (prof.totalWinningsRaw || prof.totalWinningsNumeric > 0) {
+                        chips.push('<span class="tj-stat-chip">🪙 ' + escapeHtml(prof.totalWinningsRaw || formatWinningsShort(prof.totalWinningsNumeric)) + '</span>');
+                    }
+                    aiStatsEl.innerHTML = chips.join('');
+                    aiStatsEl.classList.toggle('hidden', chips.length === 0);
+                }
+                if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+            }
+        } catch (aiErr) {
+            aiVerifiedOk = false;
+            aiRejectedImage = false;
+            aiLastErrorMsg = (aiErr && aiErr.message) ? aiErr.message : 'AI scanner unreachable';
+            console.error('AI profile scan error:', aiLastErrorMsg);
+            if (aiStatusEl) {
+                aiStatusEl.textContent = '⚠️ Scan Failed';
+                aiStatusEl.className = 'tj-ai-pill err';
+            }
+            if (aiStatsEl) {
+                aiStatsEl.innerHTML =
+                    '<span class="adm-ai-chip warn">⚠️ ' + escapeHtml(aiLastErrorMsg.slice(0, 95)) + '</span>' +
+                    '<button type="button" id="tjRetryAiBtn" class="tj-help-trigger">🔄 Retry Scan</button>';
+                aiStatsEl.classList.remove('hidden');
+                document.getElementById('tjRetryAiBtn')?.addEventListener('click', () => runAiVerification());
+            }
+        } finally {
+            aiScanningNow = false;
+            syncSubmitLockState();
         }
     };
 
@@ -8309,12 +8407,18 @@ function openJoinTournamentModal(t) {
             if (!triggeredByAutoUtr) showCustomAlert('Please upload your Carrom Pool Game ID Screenshot first.');
             return;
         }
-        if (aiRejectedImage) {
-            if (!triggeredByAutoUtr) showCustomAlert('Invalid screenshot! Please upload a genuine Carrom Pool Profile Screenshot.');
+        if (!aiVerifiedOk || !scannedAiProfile || !scannedAiProfile.isCarromProfile) {
+            if (!triggeredByAutoUtr) {
+                showCustomAlert({
+                    icon: '🤖',
+                    title: 'AI Verification Required',
+                    message: aiLastErrorMsg || 'Your screenshot must pass AI Carrom Pool Profile verification before submitting.'
+                });
+            }
             return;
         }
         if (!ign || !cuid) {
-            if (!triggeredByAutoUtr) showCustomAlert('Please enter your Player Name and Carrom Pool UID (or let AI scan it from your screenshot).');
+            if (!triggeredByAutoUtr) showCustomAlert('Please enter your Player Name and Carrom Pool UID.');
             return;
         }
         if (!dmLink) {
@@ -8346,7 +8450,7 @@ function openJoinTournamentModal(t) {
             return;
         }
 
-        const aiUid = scannedAiProfile && scannedAiProfile.gameUid ? String(scannedAiProfile.gameUid).trim() : '';
+        const aiUid = scannedAiProfile.gameUid ? String(scannedAiProfile.gameUid).trim() : '';
         const uidMismatch = Boolean(aiUid && aiUid.toLowerCase() !== cuidLower);
 
         const newReq = {
@@ -8360,7 +8464,7 @@ function openJoinTournamentModal(t) {
             dmPlatform: dmPlat,
             dmContactRaw: dmRaw,
             dmLink: dmLink,
-            aiProfile: scannedAiProfile ? {
+            aiProfile: {
                 rankName: scannedAiProfile.rankName || 'Unranked',
                 rankTierScore: Number(scannedAiProfile.rankTierScore) || 1,
                 level: Number(scannedAiProfile.level) || 0,
@@ -8369,7 +8473,7 @@ function openJoinTournamentModal(t) {
                 winPercentage: scannedAiProfile.winPercentage != null ? Number(scannedAiProfile.winPercentage) : null,
                 scannedUid: aiUid || null,
                 uidMismatch: uidMismatch
-            } : null,
+            },
             feeDisplay: fee.display,
             paidVerified: !fee.isFree && utr.length >= 10,
             utr: utr,
@@ -8417,72 +8521,14 @@ function openJoinTournamentModal(t) {
                     shotPreview.src = uploadedShotData;
                     shotPreview.classList.remove('hidden');
                 }
-                scannedAiProfile = null;
-                aiRejectedImage = false;
-                aiScanningNow = true;
-                if (aiStatusEl) {
-                    aiStatusEl.textContent = '🔍 AI Scanning...';
-                    aiStatusEl.className = 'tj-ai-pill scanning';
-                }
-                if (aiStatsEl) aiStatsEl.classList.add('hidden');
-                syncSubmitLockState();
-
-                try {
-                    const prof = await scanCarromProfileWithAi(uploadedShotData);
-                    if (!prof.isCarromProfile) {
-                        aiRejectedImage = true;
-                        if (aiStatusEl) {
-                            aiStatusEl.textContent = '❌ Invalid Profile';
-                            aiStatusEl.className = 'tj-ai-pill err';
-                        }
-                        showCustomAlert({
-                            icon: '🤖',
-                            title: 'Invalid Screenshot',
-                            message: prof.rejectionReason || 'Please upload a genuine Carrom Pool in-game Profile Screenshot showing your UID, Rank & Winnings.'
-                        });
-                    } else {
-                        scannedAiProfile = prof;
-                        // Auto-fill UID if blank!
-                        if (uidInput && !uidInput.value.trim() && prof.gameUid) {
-                            uidInput.value = prof.gameUid;
-                        }
-                        if (ignInput && !ignInput.value.trim() && prof.playerName) {
-                            ignInput.value = prof.playerName;
-                        }
-                        if (aiStatusEl) {
-                            aiStatusEl.textContent = '✅ AI Verified';
-                            aiStatusEl.className = 'tj-ai-pill ok';
-                        }
-                        if (aiStatsEl) {
-                            const chips = [];
-                            if (prof.rankName) chips.push('<span class="tj-stat-chip">🏅 ' + escapeHtml(prof.rankName) + '</span>');
-                            if (prof.level > 0) chips.push('<span class="tj-stat-chip">⚡ Lv.' + prof.level + '</span>');
-                            if (prof.totalWinningsRaw || prof.totalWinningsNumeric > 0) {
-                                chips.push('<span class="tj-stat-chip">🪙 ' + escapeHtml(prof.totalWinningsRaw || formatWinningsShort(prof.totalWinningsNumeric)) + '</span>');
-                            }
-                            if (prof.gameUid) chips.push('<span class="tj-stat-chip">🎯 ' + escapeHtml(prof.gameUid) + '</span>');
-                            aiStatsEl.innerHTML = chips.join('');
-                            aiStatsEl.classList.toggle('hidden', chips.length === 0);
-                        }
-                        if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
-                    }
-                } catch (aiErr) {
-                    console.warn('AI profile scan fallback:', aiErr.message);
-                    if (aiStatusEl) {
-                        aiStatusEl.textContent = '📷 Uploaded ✓';
-                        aiStatusEl.className = 'tj-ai-pill ok';
-                    }
-                }
+                await runAiVerification();
             } catch (e) {
                 showCustomAlert('Could not process that screenshot. Try another photo.');
-            } finally {
-                aiScanningNow = false;
                 syncSubmitLockState();
             }
         };
     }
 
-    // Configure Paid Entry UPI / Auto Pay + Auto-Submit on 12-Digit UTR
     const paySection = document.getElementById('tjPaySection');
     const payAmtEl = document.getElementById('tjPayAmountText');
     const autoPayBtn = document.getElementById('tjAutoPayBtn');
@@ -8542,8 +8588,7 @@ function openJoinTournamentModal(t) {
             utrInput.oninput = () => {
                 syncSubmitLockState();
                 const cleanUtr = utrInput.value.trim().replace(/\s+/g, '');
-                // Auto-submit the moment a valid 12-digit numeric UTR is entered & all Step 1 fields are complete!
-                if (/^\d{12}$/.test(cleanUtr) && uploadedShotData && !aiRejectedImage && !aiScanningNow) {
+                if (/^\d{12}$/.test(cleanUtr) && uploadedShotData && aiVerifiedOk && !aiScanningNow) {
                     const hasName = Boolean((ignInput?.value || '').trim());
                     const hasUid = Boolean((uidInput?.value || '').trim() || (scannedAiProfile && scannedAiProfile.gameUid));
                     const hasDm = Boolean(normalizeDmContactLink(dmPlatSel?.value || 'whatsapp', dmInput?.value || ''));
