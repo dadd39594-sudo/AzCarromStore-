@@ -9291,3 +9291,67 @@ body {
     padding: 0 14px 2px !important;
 }
 /* AZ_V17_5_BANNER_CARDS_END */
+
+/* AZ_V1_0_OFFER_THEME_START */
+.offer-tag-presets {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 2px 2px 4px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+.offer-tag-presets::-webkit-scrollbar {
+    display: none;
+}
+.offer-tag-chip {
+    flex: 0 0 auto;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer;
+}
+.offer-tag-chip.active {
+    color: var(--accent-cyan);
+    border-color: var(--accent-cyan);
+    box-shadow: var(--neu-shadow-in), 0 0 10px var(--accent-shadow);
+}
+:is(body.light-mode, html.light-mode body) .offer-tag-chip {
+    border-color: rgba(15, 23, 42, 0.12);
+}
+
+.offer-custom-color-swatch {
+    position: relative;
+    overflow: hidden;
+}
+.offer-rainbow-dot {
+    background: conic-gradient(#ff3b6b, #fb923c, #facc15, #34d399, #00f3ff, #c084fc, #ff3b6b);
+}
+.offer-color-native-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+/* Per-Offer Custom Theme Border & Tag Badge */
+.limited-offer-card.has-offer-theme {
+    border-color: color-mix(in srgb, var(--offer-theme) 62%, transparent) !important;
+    box-shadow: var(--neu-shadow-out), 0 0 22px color-mix(in srgb, var(--offer-theme) 26%, transparent) !important;
+}
+.home-prod-card:not(.skeleton-card) .lo-cat-badge.lo-custom-tag {
+    color: #fbbf24 !important;
+    border-color: rgba(251, 191, 36, 0.55) !important;
+}
+.home-prod-card:not(.skeleton-card).has-offer-theme .lo-cat-badge.lo-custom-tag {
+    color: var(--offer-theme) !important;
+    border-color: color-mix(in srgb, var(--offer-theme) 68%, transparent) !important;
+}
+/* AZ_V1_0_OFFER_THEME_END */

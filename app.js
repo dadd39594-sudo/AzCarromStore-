@@ -1809,7 +1809,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '17.5';
+const AZ_APP_VERSION = '1.0';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -10833,7 +10833,7 @@ window.__azOnNativeRecPrefsChanged = function(jsonStr) {
 /* AZ_NATIVE_PREFS_SYNC_V16_0_END */
 
 
-/* AZ_LIMITED_OFFERS_V17_0_START */
+/* AZ_LIMITED_OFFERS_V1_0_START */
 let limitedOffers = [];
 let __azOfferTimerInterval = null;
 
@@ -10843,6 +10843,16 @@ function syncWebApkDownloadBanner() {
     const isStandalonePwa = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
     const hideBanner = isNativeAndroidApp() || isStandalonePwa;
     banner.classList.toggle('hidden', hideBanner);
+}
+
+function getOfferDisplayTag(offer) {
+    if (!offer) return '';
+    if (offer.tag !== undefined && offer.tag !== null) {
+        return String(offer.tag).trim();
+    }
+    if (offer.category === 'trail') return 'Trail';
+    if (offer.category === 'striker') return 'Striker';
+    return '';
 }
 
 function formatOfferCountdown(expiresAt) {
@@ -10913,11 +10923,11 @@ function initOffersFirestoreListener() {
 }
 
 function openLimitedOfferModal(offer) {
-    const catLabel = offer.category === 'trail' ? 'Trail Offer' : 'Striker Offer';
+    const tagLabel = getOfferDisplayTag(offer) || 'Limited Offer';
     const rem = formatOfferCountdown(offer.expiresAt);
-    const pct = offer.category === 'striker' ? calcDiscountPercent(offer.originalPrice, offer.price) : 0;
+    const pct = calcDiscountPercent(offer.originalPrice, offer.price);
     const headerNote =
-        '[' + catLabel.toUpperCase() + (pct > 0 ? (' • ' + pct + '% OFF') : '') + ' | Ends in ' + rem.text + ']\n\n' +
+        '[' + tagLabel.toUpperCase() + (pct > 0 ? (' • ' + pct + '% OFF') : '') + ' | Ends in ' + rem.text + ']\n\n' +
         (offer.desc || 'Time-limited Carrom Pool offer.');
 
     openProductModal({
@@ -10928,7 +10938,7 @@ function openLimitedOfferModal(offer) {
         img: offer.img || 'images/Logo.png',
         desc: headerNote,
         tiers: [{
-            duration: catLabel + (pct > 0 ? (' (' + pct + '% OFF)') : ''),
+            duration: tagLabel + (pct > 0 ? (' (' + pct + '% OFF)') : ''),
             price: offer.price || 'View'
         }]
     });
@@ -10946,7 +10956,9 @@ function renderLimitedOffersHome() {
         if ((Number(o.expiresAt) || 0) <= now) return false;
         if (currentStoreFilter !== 'all' && currentStoreFilter !== 'offers') return false;
         if (!q) return true;
-        return String(o.name || '').toLowerCase().includes(q) || String(o.desc || '').toLowerCase().includes(q);
+        return String(o.name || '').toLowerCase().includes(q)
+            || getOfferDisplayTag(o).toLowerCase().includes(q)
+            || String(o.desc || '').toLowerCase().includes(q);
     });
 
     if (active.length === 0) {
@@ -10956,7 +10968,7 @@ function renderLimitedOffersHome() {
             list.innerHTML =
                 '<div class="glass-panel" style="grid-column: 1 / -1; padding: 32px 18px; text-align: center; border-radius: 18px;">' +
                     '<p style="color: var(--title-accent); font-weight: 800;">No Active Limited Offers</p>' +
-                    '<p style="color: var(--text-muted); font-size: 0.78rem; margin-top: 4px;">New Striker &amp; Trail offers drop every month!</p>' +
+                    '<p style="color: var(--text-muted); font-size: 0.78rem; margin-top: 4px;">New Carrom Pass, Striker &amp; Event offers drop soon!</p>' +
                 '</div>';
         } else {
             sec.classList.add('hidden');
@@ -10971,17 +10983,23 @@ function renderLimitedOffersHome() {
     const arrowSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
 
     active.forEach(offer => {
-        const isTrail = offer.category === 'trail';
-        const pct = !isTrail ? calcDiscountPercent(offer.originalPrice, offer.price) : 0;
+        const tagText = getOfferDisplayTag(offer);
+        const pct = calcDiscountPercent(offer.originalPrice, offer.price);
         const customCol = getSafeNameColor(offer.nameColor);
         const rem = formatOfferCountdown(offer.expiresAt);
 
         const card = document.createElement('div');
-        card.className = 'home-prod-card limited-offer-card';
+        card.className = 'home-prod-card limited-offer-card' + (customCol ? ' has-offer-theme' : '');
+        if (customCol) card.style.setProperty('--offer-theme', customCol);
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
+
+        const tagBadgeHtml = tagText
+            ? '<span class="lo-cat-badge lo-custom-tag">' + escapeHtml(tagText) + '</span>'
+            : '';
+
         card.innerHTML =
-            '<span class="lo-cat-badge ' + (isTrail ? 'trail' : 'striker') + '">' + (isTrail ? '✨ TRAIL' : '🎯 STRIKER') + '</span>' +
+            tagBadgeHtml +
             (pct > 0 ? '<span class="lo-off-badge">' + pct + '% OFF</span>' : '') +
             '<div class="hpc-thumb-wrap">' +
                 '<img src="' + escapeHtml(offer.img || 'images/Logo.png') + '" class="hpc-thumb" alt="' + escapeHtml(offer.name || 'Offer') + '" onerror="this.src=\'https://placehold.co/120x120/0d1428/00f3ff?text=OFFER\'">' +
@@ -11009,23 +11027,81 @@ function renderLimitedOffersHome() {
     });
 }
 
+function selectOfferThemeColor(colorVal) {
+    const safeColor = getSafeNameColor(colorVal);
+    const hiddenEl = document.getElementById('offerNameColor');
+    const labelEl = document.getElementById('offerColorLabel');
+    const nameInput = document.getElementById('offerName');
+    const customSwatch = document.getElementById('offerCustomSwatch');
+    const customDot = document.getElementById('offerCustomDot');
+    const customInput = document.getElementById('offerCustomColorInput');
+    if (hiddenEl) hiddenEl.value = safeColor;
+
+    let matchedPreset = false;
+    let matchedLabel = 'Default';
+    document.querySelectorAll('#offerColorSlider button.prod-color-swatch').forEach((btn) => {
+        const isMatch = (btn.dataset.color || '').toLowerCase() === safeColor.toLowerCase();
+        btn.classList.toggle('active', isMatch);
+        if (isMatch) {
+            matchedPreset = true;
+            matchedLabel = btn.dataset.label || 'Default';
+        }
+    });
+
+    if (customSwatch) {
+        const isCustom = Boolean(safeColor && !matchedPreset);
+        customSwatch.classList.toggle('active', isCustom);
+        if (isCustom) {
+            matchedLabel = safeColor.toUpperCase();
+            if (customDot) customDot.style.background = safeColor;
+            if (customInput) customInput.value = safeColor;
+        } else if (customDot) {
+            customDot.style.background = '';
+        }
+    }
+
+    if (labelEl) {
+        labelEl.textContent = matchedLabel;
+        labelEl.style.color = safeColor || 'var(--text-secondary)';
+    }
+    if (nameInput) {
+        nameInput.style.color = safeColor || '';
+    }
+}
+
 function setupOfferForm() {
-    bindColorSlider('offer', 'offerNameColor', 'offerName');
+    const slider = document.getElementById('offerColorSlider');
+    if (slider) {
+        slider.querySelectorAll('button.prod-color-swatch').forEach((btn) => {
+            btn.addEventListener('click', () => selectOfferThemeColor(btn.dataset.color || ''));
+        });
+        slider.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+        slider.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+    }
 
-    const catSel = document.getElementById('offerCategory');
-    const origField = document.getElementById('offerOrigPriceField');
-    const origInput = document.getElementById('offerOriginalPrice');
-    const priceLabel = document.getElementById('offerPriceLabel');
+    const customInput = document.getElementById('offerCustomColorInput');
+    if (customInput) {
+        customInput.addEventListener('input', () => selectOfferThemeColor(customInput.value));
+        customInput.addEventListener('change', () => selectOfferThemeColor(customInput.value));
+    }
 
-    const syncCategoryPricingUI = () => {
-        const isTrail = (catSel && catSel.value === 'trail');
-        if (origField) origField.classList.toggle('hidden', isTrail);
-        if (origInput && isTrail) origInput.value = '';
-        if (priceLabel) priceLabel.textContent = isTrail ? 'Fixed Trail Price' : 'Offer Price';
-    };
-    if (catSel) {
-        catSel.addEventListener('change', syncCategoryPricingUI);
-        syncCategoryPricingUI();
+    const presetsWrap = document.getElementById('offerTagPresets');
+    const tagInput = document.getElementById('offerTag');
+    if (presetsWrap && tagInput) {
+        presetsWrap.querySelectorAll('.offer-tag-chip').forEach((chip) => {
+            chip.addEventListener('click', () => {
+                tagInput.value = chip.dataset.tag || '';
+                presetsWrap.querySelectorAll('.offer-tag-chip').forEach(c => c.classList.toggle('active', c === chip));
+            });
+        });
+        tagInput.addEventListener('input', () => {
+            const cur = tagInput.value.trim().toLowerCase();
+            presetsWrap.querySelectorAll('.offer-tag-chip').forEach(c => {
+                c.classList.toggle('active', (c.dataset.tag || '').toLowerCase() === cur);
+            });
+        });
+        presetsWrap.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+        presetsWrap.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
     }
 
     const form = document.getElementById('offerForm');
@@ -11035,7 +11111,7 @@ function setupOfferForm() {
             if (!isSuperAdmin()) return;
 
             const editId = (document.getElementById('offerEditId')?.value || '').trim();
-            const category = (catSel?.value || 'striker');
+            const tag = (document.getElementById('offerTag')?.value || '').trim();
             const days = Math.max(0, Number(document.getElementById('offerDays')?.value) || 0);
             const hours = Math.max(0, Number(document.getElementById('offerHours')?.value) || 0);
             const totalDurationMs = ((days * 24) + hours) * 3600 * 1000;
@@ -11045,12 +11121,12 @@ function setupOfferForm() {
             }
 
             const payload = {
-                category,
+                tag,
                 name: (document.getElementById('offerName')?.value || '').trim(),
                 nameColor: getSafeNameColor(document.getElementById('offerNameColor')?.value || ''),
                 img: (document.getElementById('offerImageUrl')?.value || '').trim(),
                 price: (document.getElementById('offerPrice')?.value || '').trim(),
-                originalPrice: category === 'trail' ? '' : (document.getElementById('offerOriginalPrice')?.value || '').trim(),
+                originalPrice: (document.getElementById('offerOriginalPrice')?.value || '').trim(),
                 durationDays: days,
                 durationHours: hours,
                 expiresAt: Date.now() + totalDurationMs,
@@ -11085,9 +11161,8 @@ function resetOfferForm() {
     if (document.getElementById('offerEditId')) document.getElementById('offerEditId').value = '';
     if (document.getElementById('offerDays')) document.getElementById('offerDays').value = '3';
     if (document.getElementById('offerHours')) document.getElementById('offerHours').value = '0';
-    selectAdminTitleColor('offer', 'offerNameColor', 'offerName', '');
-    const catSel = document.getElementById('offerCategory');
-    if (catSel) catSel.dispatchEvent(new Event('change'));
+    selectOfferThemeColor('');
+    document.querySelectorAll('#offerTagPresets .offer-tag-chip').forEach(c => c.classList.remove('active'));
     if (document.getElementById('offerFormTitle')) document.getElementById('offerFormTitle').textContent = 'Add Limited Offer';
     if (document.getElementById('offerSubmitBtn')) document.getElementById('offerSubmitBtn').textContent = '🔥 Publish Limited Offer';
     document.getElementById('offerCancelBtn')?.classList.add('hidden');
@@ -11108,12 +11183,12 @@ function renderAdminOffers() {
     limitedOffers.forEach(o => {
         const rem = formatOfferCountdown(o.expiresAt);
         const col = getSafeNameColor(o.nameColor);
-        const catTag = o.category === 'trail' ? '✨ Trail' : '🎯 Striker';
+        const tagLabel = getOfferDisplayTag(o) || 'Limited Offer';
         const div = document.createElement('div');
         div.className = 'adm-order-card';
         div.innerHTML =
             '<div class="adm-order-top">' +
-                '<span class="adm-order-id">' + catTag + ' • ' + escapeHtml(o.price || '') + '</span>' +
+                '<span class="adm-order-id">' + escapeHtml(tagLabel) + ' • ' + escapeHtml(o.price || '') + '</span>' +
                 '<span class="adm-order-status ' + (rem.expired ? 'rejected' : 'approved') + '" data-offer-exp="' + Number(o.expiresAt) + '">' + (rem.expired ? 'Expired' : ('⏱️ ' + rem.text)) + '</span>' +
             '</div>' +
             '<div style="display:flex; align-items:center; gap:9px; margin:4px 0;">' +
@@ -11124,7 +11199,6 @@ function renderAdminOffers() {
                 '</div>' +
             '</div>' +
             '<div class="adm-order-actions">' +
-                '<button type="button" onclick="renewLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn approve">🔄 Renew</button>' +
                 '<button type="button" onclick="editLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn edit">Edit</button>' +
                 '<button type="button" onclick="deleteLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
             '</div>';
@@ -11132,32 +11206,17 @@ function renderAdminOffers() {
     });
 }
 
-async function renewLimitedOffer(id) {
-    if (!isSuperAdmin()) return;
-    const o = limitedOffers.find(x => x.id === id);
-    if (!o) return;
-    const days = Math.max(1, Number(o.durationDays) || 3);
-    const hours = Math.max(0, Number(o.durationHours) || 0);
-    const nextExp = Date.now() + (((days * 24) + hours) * 3600 * 1000);
-    try {
-        await updateDoc(doc(db, "offers", id), { expiresAt: nextExp, createdAt: Date.now() });
-        showInAppNotifToast('🔄 Offer Renewed!', (o.name || 'Offer') + ' is live again for ' + days + 'd ' + hours + 'h.', o.img || 'images/Logo.png', 'index.html');
-    } catch (err) {
-        showCustomAlert('Could not renew offer.');
-    }
-}
-
 function editLimitedOffer(id) {
     const o = limitedOffers.find(x => x.id === id);
     if (!o) return;
     document.getElementById('offerEditId').value = o.id;
-    const catSel = document.getElementById('offerCategory');
-    if (catSel) {
-        catSel.value = o.category || 'striker';
-        catSel.dispatchEvent(new Event('change'));
+    const tagEl = document.getElementById('offerTag');
+    if (tagEl) {
+        tagEl.value = getOfferDisplayTag(o);
+        tagEl.dispatchEvent(new Event('input'));
     }
     document.getElementById('offerName').value = o.name || '';
-    selectAdminTitleColor('offer', 'offerNameColor', 'offerName', o.nameColor || '');
+    selectOfferThemeColor(o.nameColor || '');
     document.getElementById('offerImageUrl').value = o.img || '';
     document.getElementById('offerPrice').value = o.price || '';
     document.getElementById('offerOriginalPrice').value = o.originalPrice || '';
@@ -11179,7 +11238,6 @@ async function deleteLimitedOffer(id) {
     }
 }
 
-window.renewLimitedOffer = renewLimitedOffer;
 window.editLimitedOffer = editLimitedOffer;
 window.deleteLimitedOffer = deleteLimitedOffer;
-/* AZ_LIMITED_OFFERS_V17_0_END */
+/* AZ_LIMITED_OFFERS_V1_0_END */

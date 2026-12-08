@@ -36,7 +36,7 @@ jobs:
         id: ver
         run: |
           APP_VER=$(node -e "try{console.log(JSON.parse(require('fs').readFileSync('version.json','utf8')).v)}catch(e){console.log('14.1')}")
-          VER_CODE=$(node -e "const p=String(process.argv[1]||'16.0').replace(/[^0-9.]/g,'').split('.').map(n=>parseInt(n,10)||0); console.log((p[0]||16)*10000+(p[1]||0)*100+(p[2]||0));" "$APP_VER")
+          VER_CODE=$(node -e "const p=String(process.argv[1]||'1.0').replace(/[^0-9.]/g,'').split('.').map(n=>parseInt(n,10)||0); console.log(200000+(p[0]||1)*10000+(p[1]||0)*100+(p[2]||0));" "$APP_VER")
           echo "version=$APP_VER" >> "$GITHUB_OUTPUT"
           echo "code=$VER_CODE" >> "$GITHUB_OUTPUT"
 

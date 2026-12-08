@@ -13,7 +13,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=17.5">
+    <link rel="stylesheet" href="style.css?v=1.0">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -417,24 +417,29 @@
 
                                 <div class="adm-row-2">
                                     <div class="adm-field">
-                                        <label class="adm-label">Category</label>
-                                        <select id="offerCategory" class="cyber-input adm-input">
-                                            <option value="striker">🎯 Striker</option>
-                                            <option value="trail">✨ Trail</option>
-                                        </select>
+                                        <label class="adm-label">Offer Tag / Type</label>
+                                        <input type="text" id="offerTag" class="cyber-input adm-input" placeholder="e.g. Carrom Pass, Striker" maxlength="24">
                                     </div>
                                     <div class="adm-field">
-                                        <label class="adm-label">Offer Name</label>
-                                        <input type="text" id="offerName" class="cyber-input adm-input" placeholder="e.g. Phoenix Striker" required>
+                                        <label class="adm-label">Offer Name *</label>
+                                        <input type="text" id="offerName" class="cyber-input adm-input" placeholder="e.g. Royal Carrom Pass" required>
                                     </div>
+                                </div>
+
+                                <div class="offer-tag-presets" id="offerTagPresets" aria-label="Quick Offer Tags">
+                                    <button type="button" class="offer-tag-chip" data-tag="Carrom Pass">Carrom Pass</button>
+                                    <button type="button" class="offer-tag-chip" data-tag="Striker">Striker</button>
+                                    <button type="button" class="offer-tag-chip" data-tag="Event">Event</button>
+                                    <button type="button" class="offer-tag-chip" data-tag="Puck">Puck</button>
+                                    <button type="button" class="offer-tag-chip" data-tag="Royal Pass">Royal Pass</button>
                                 </div>
 
                                 <div class="adm-field">
                                     <div class="adm-label-row">
-                                        <label class="adm-label" style="margin-bottom:0;">Name Color</label>
+                                        <label class="adm-label" style="margin-bottom:0;">Name &amp; Theme Color</label>
                                         <span id="offerColorLabel" class="adm-color-tag">Default</span>
                                     </div>
-                                    <div id="offerColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Offer Name Color">
+                                    <div id="offerColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Offer Theme Color">
                                         <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
                                             <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
                                             <span class="pcs-name">Auto</span>
@@ -467,29 +472,34 @@
                                             <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
                                             <span class="pcs-name">Gold</span>
                                         </button>
+                                        <label id="offerCustomSwatch" class="prod-color-swatch offer-custom-color-swatch" title="Pick Custom Color">
+                                            <span id="offerCustomDot" class="pcs-dot offer-rainbow-dot"></span>
+                                            <span class="pcs-name">Custom</span>
+                                            <input type="color" id="offerCustomColorInput" value="#00f3ff" class="offer-color-native-input" aria-label="Custom Offer Color">
+                                        </label>
                                     </div>
                                 </div>
 
                                 <div class="adm-field">
-                                    <label class="adm-label">Photo URL</label>
+                                    <label class="adm-label">Banner / Photo URL *</label>
                                     <input type="url" id="offerImageUrl" class="cyber-input adm-input" placeholder="https://..." required>
                                 </div>
 
                                 <div class="adm-row-2">
                                     <div class="adm-field">
-                                        <label id="offerPriceLabel" class="adm-label">Offer Price</label>
+                                        <label class="adm-label">Offer Price *</label>
                                         <input type="text" id="offerPrice" class="cyber-input adm-input" placeholder="e.g. ₹149" required>
                                     </div>
-                                    <div id="offerOrigPriceField" class="adm-field">
+                                    <div class="adm-field">
                                         <label class="adm-label">Original Price (Optional)</label>
-                                        <input type="text" id="offerOriginalPrice" class="cyber-input adm-input" placeholder="e.g. ₹299 (Strikers)">
+                                        <input type="text" id="offerOriginalPrice" class="cyber-input adm-input" placeholder="e.g. ₹299">
                                     </div>
                                 </div>
 
                                 <div class="adm-row-2">
                                     <div class="adm-field">
                                         <label class="adm-label">Timer Days</label>
-                                        <input type="number" id="offerDays" class="cyber-input adm-input" min="0" max="60" value="3" required>
+                                        <input type="number" id="offerDays" class="cyber-input adm-input" min="0" max="90" value="3" required>
                                     </div>
                                     <div class="adm-field">
                                         <label class="adm-label">Extra Hours</label>
@@ -499,7 +509,7 @@
 
                                 <div class="adm-field">
                                     <label class="adm-label">Details (Glowing Neon Box)</label>
-                                    <textarea id="offerDesc" class="cyber-input adm-input" rows="3" placeholder="Striker power, aim, time stats or trail effects..." required></textarea>
+                                    <textarea id="offerDesc" class="cyber-input adm-input" rows="3" placeholder="Carrom Pass rewards, striker stats, event highlights..." required></textarea>
                                 </div>
 
                                 <div class="adm-form-actions">
@@ -1023,6 +1033,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=17.5"></script>
+    <script type="module" src="app.js?v=1.0"></script>
 </body>
 </html>

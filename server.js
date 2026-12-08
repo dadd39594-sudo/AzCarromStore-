@@ -306,7 +306,7 @@ const server = http.createServer(async (req, res) => {
         const key = String(process.env.GEMINI_API_KEY || '').trim();
         sendJson(res, 200, {
             ok: true,
-            version: '17.5',
+            version: '1.0',
             aiConfigured: Boolean(key),
             keyPrefix: key ? key.slice(0, 4) : ''
         });
@@ -355,5 +355,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log('AZ Carrom Store v17.5 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v1.0 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
 });
