@@ -9160,3 +9160,134 @@ body {
     border-color: rgba(15, 23, 42, 0.1);
 }
 /* AZ_V17_4_LIGHTMODE_CONTRAST_END */
+
+/* AZ_V17_5_BANNER_CARDS_START */
+/* 1. Full-Width Thumbnail Banner Cards (Store Products & Limited Offers) */
+.home-prod-card:not(.skeleton-card) {
+    padding: 0 !important;
+    align-items: stretch !important;
+    text-align: left !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-thumb-wrap {
+    width: 100% !important;
+    height: 126px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #0b1020 !important;
+    border-bottom: 1px solid rgba(0, 243, 255, 0.16);
+    overflow: hidden !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-thumb {
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    object-fit: cover !important;
+    object-position: center !important;
+    display: block !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-body {
+    padding: 11px 11px 12px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+    text-align: left !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-title {
+    margin-bottom: 8px !important;
+    min-height: 2.2em;
+    font-size: 0.88rem !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-stock,
+.home-prod-card:not(.skeleton-card) .lo-timer-pill {
+    margin: 0 0 9px 0 !important;
+    align-self: flex-start !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-footer {
+    padding-top: 9px !important;
+}
+
+/* Limited Time Offers: Extra Tall Showcase Banner */
+.limited-offer-card .hpc-thumb-wrap {
+    height: 168px !important;
+}
+.limited-offer-card .hpc-body {
+    padding: 12px 14px 14px !important;
+}
+.limited-offer-card .hpc-title {
+    font-size: 0.96rem !important;
+    min-height: 0 !important;
+}
+
+/* Keep Odd Last Card Full-Width Vertical Banner on Mobile (Matches Offers Layout) */
+@media (max-width: 679px) {
+    #productList.home-grid .home-prod-card:not(.skeleton-card):last-child:nth-child(odd),
+    #limitedOffersList.home-grid .home-prod-card:not(.skeleton-card):last-child:nth-child(odd) {
+        grid-column: 1 / -1 !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0 !important;
+        padding: 0 !important;
+    }
+    #productList.home-grid .home-prod-card:not(.skeleton-card):last-child:nth-child(odd) .hpc-thumb-wrap,
+    #limitedOffersList.home-grid .home-prod-card:not(.skeleton-card):last-child:nth-child(odd) .hpc-thumb-wrap {
+        width: 100% !important;
+        height: 168px !important;
+    }
+    #productList.home-grid .home-prod-card:not(.skeleton-card):last-child:nth-child(odd) .hpc-title,
+    #limitedOffersList.home-grid .home-prod-card:not(.skeleton-card):last-child:nth-child(odd) .hpc-title {
+        padding-right: 0 !important;
+        min-height: 0 !important;
+    }
+}
+
+/* Crisp High-Contrast Overlay Badges on Banner Photos (Works in Dark & Light Mode) */
+.home-prod-card:not(.skeleton-card) .hpc-badge,
+.home-prod-card:not(.skeleton-card) .lo-cat-badge {
+    background: rgba(11, 16, 32, 0.84) !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45) !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-badge.new {
+    color: #34d399 !important;
+    border-color: rgba(52, 211, 153, 0.55) !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-badge.vip,
+.home-prod-card:not(.skeleton-card) .hpc-badge.auto,
+.home-prod-card:not(.skeleton-card) .lo-cat-badge.striker {
+    color: #38bdf8 !important;
+    border-color: rgba(56, 189, 248, 0.55) !important;
+}
+.home-prod-card:not(.skeleton-card) .hpc-badge.hot,
+.home-prod-card:not(.skeleton-card) .lo-cat-badge.trail {
+    color: #d8b4fe !important;
+    border-color: rgba(216, 180, 254, 0.55) !important;
+}
+.home-prod-card:not(.skeleton-card) .lo-off-badge {
+    box-shadow: 0 2px 12px rgba(239, 68, 68, 0.55) !important;
+}
+
+/* 2. Full-Width Banner Hero in Product / Offer Details Modal + Tap-to-Zoom */
+.fsp-hero-card {
+    padding: 0 0 18px !important;
+}
+.fsp-hero-img {
+    width: 100% !important;
+    height: 196px !important;
+    border-radius: 0 !important;
+    margin: 0 0 14px !important;
+    border: none !important;
+    border-bottom: 1px solid var(--neon-border) !important;
+    box-shadow: none !important;
+    object-fit: cover !important;
+    object-position: center !important;
+    background: #0b1020 !important;
+    cursor: zoom-in !important;
+}
+.fsp-title {
+    padding: 0 16px !important;
+}
+.fsp-mini-badges {
+    padding: 0 14px 2px !important;
+}
+/* AZ_V17_5_BANNER_CARDS_END */

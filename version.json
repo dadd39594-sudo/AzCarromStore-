@@ -1,7 +1,7 @@
 {
-  "v": "17.4",
+  "v": "17.5",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "v17.4: Complete Light Mode contrast & readability polish across Store, Limited Offers, Drops, Tournament Bracket, Orders & Admin Panel.",
-  "updatedAt": 1796815000000
+  "notes": "v17.5: Full-Width Thumbnail Banner Cards for Store Products & Limited Offers with Tap-to-Zoom Full-Screen Preview!",
+  "updatedAt": 1796830000000
 }

@@ -1809,7 +1809,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '17.4';
+const AZ_APP_VERSION = '17.5';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -5088,7 +5088,19 @@ function openProductModal(prod) {
     if (!modal) return;
 
     stopUpiQrTimer();
-    document.getElementById('modalImg').src = prod.img || 'images/Logo.png';
+    const modalImgEl = document.getElementById('modalImg');
+    if (modalImgEl) {
+        modalImgEl.src = prod.img || 'images/Logo.png';
+        modalImgEl.title = 'Tap to zoom';
+        modalImgEl.onclick = () => {
+            openScreenshotLightbox(
+                prod.img || 'images/Logo.png',
+                prod.name || 'Item',
+                '',
+                prod.isLimitedOffer ? '🔥 Limited Time Offer' : 'Product Preview'
+            );
+        };
+    }
     const modalTitleEl = document.getElementById('modalTitle');
     if (modalTitleEl) {
         modalTitleEl.textContent = prod.name || 'Item';
