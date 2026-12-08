@@ -1,4 +1,4 @@
-// AZ Carrom Store v1.2.1 — Quota-Safe Smart-Fallback Gemini Vision Scanner
+// AZ Carrom Store v1.2.2 — Active Gemini 3.5/3.8/4 Vision Scanner (No Deprecated 2.5 Models)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -31,15 +31,13 @@ const CARROM_VISION_PROMPT =
     'If YES, extract exact visible values and return ONLY raw JSON: ' +
     '{"isCarromProfile":true,"rejectionReason":null,"playerName":string|null,"gameUid":string|null,"rankName":string|null,"rankTierScore":1-10,"level":number,"totalWinningsRaw":string|null,"totalWinningsNumeric":number}.';
 
+// Active models ONLY (gemini-2.5-* retired for new users)
 const MODEL_PRIORITY = [
-    'gemini-2.5-flash-lite',
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-2.0-flash-lite',
-    'gemini-3.5-flash-lite'
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen'
 ];
 
-// Remember healthy model & temporarily skip busy/404 models to save quota and latency
 let lastHealthyModel = MODEL_PRIORITY[0];
 const modelCooldownUntil = new Map();
 
@@ -130,7 +128,6 @@ async function callSingleModel(apiKey, model, parts, expectJson, timeoutMs) {
             maxOutputTokens: expectJson ? 1024 : 32
         };
         if (expectJson) genCfg.responseMimeType = 'application/json';
-        if (model.startsWith('gemini-2.5')) genCfg.thinkingConfig = { thinkingBudget: 0 };
 
         const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
             method: 'POST',
@@ -184,7 +181,7 @@ async function runSmartGemini(apiKey, parts, expectJson = true) {
 
     for (const model of tryList) {
         try {
-            const res = await callSingleModel(apiKey, model, parts, expectJson, 15000);
+            const res = await callSingleModel(apiKey, model, parts, expectJson, 25000);
             lastHealthyModel = model;
             modelCooldownUntil.delete(model);
             return res;
@@ -193,13 +190,13 @@ async function runSmartGemini(apiKey, parts, expectJson = true) {
             const msg = (err && err.message) ? err.message : String(err);
             errors.push(msg);
 
-            if (status === 404) {
-                modelCooldownUntil.set(model, Date.now() + 10 * 60 * 1000);
+            if (status === 404 || /no longer available|not found/i.test(msg)) {
+                modelCooldownUntil.set(model, Date.now() + 60 * 60 * 1000);
             } else if (status === 429 || /quota|resource_exhausted|rate/i.test(msg)) {
                 quotaCount++;
                 modelCooldownUntil.set(model, Date.now() + 60 * 1000);
             } else if (status === 503 || /high demand|unavailable|overloaded/i.test(msg)) {
-                modelCooldownUntil.set(model, Date.now() + 30 * 1000);
+                modelCooldownUntil.set(model, Date.now() + 25 * 1000);
             } else if (status === 401 || status === 403) {
                 const authErr = new Error('API Key rejected (' + status + '). Check GEMINI_API_KEY in Render.');
                 authErr.allErrors = errors;
@@ -209,7 +206,7 @@ async function runSmartGemini(apiKey, parts, expectJson = true) {
     }
 
     const summary = quotaCount > 0
-        ? 'Gemini Free API Quota Limit (429). Wait 1 min or update GEMINI_API_KEY in Render.'
+        ? 'Gemini Free Quota Limit (429). Wait 1 min and retry.'
         : (errors[0] || 'AI scan failed. Please retry.');
     const finalErr = new Error(summary);
     finalErr.allErrors = errors;
@@ -325,11 +322,33 @@ const server = http.createServer(async (req, res) => {
         const key = String(process.env.GEMINI_API_KEY || '').trim();
         sendJson(res, 200, {
             ok: true,
-            version: '1.2.1',
+            version: '1.2.2',
             aiConfigured: Boolean(key),
             keyPrefix: key ? key.slice(0, 4) : '',
             activeModel: lastHealthyModel
         });
+        return;
+    }
+
+    if (pathname === '/api/models') {
+        const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+        if (!apiKey) {
+            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing' });
+            return;
+        }
+        try {
+            const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models', {
+                headers: { 'x-goog-api-key': apiKey },
+                signal: AbortSignal.timeout(12000)
+            });
+            const d = await r.json().catch(() => ({}));
+            const names = Array.isArray(d.models)
+                ? d.models.filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent')).map(m => m.name)
+                : [];
+            sendJson(res, r.ok ? 200 : 502, { ok: r.ok, count: names.length, models: names.slice(0, 20) });
+        } catch (err) {
+            sendJson(res, 502, { ok: false, error: err.message });
+        }
         return;
     }
 
@@ -379,5 +398,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log('AZ Carrom Store v1.2.1 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v1.2.2 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
 });
