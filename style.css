@@ -8698,3 +8698,204 @@ body {
     font-size: 0.76rem;
 }
 /* AZ_V17_1_POLISH_END */
+
+/* AZ_V17_3_UI_BRACKET_START */
+/* 1. Smart Avatar Shape: Circular when frameless, crisp Square (78%) inside Carrom Frames */
+.az-av-box.has-frame .az-av-photo {
+    width: 78% !important;
+    height: 78% !important;
+    border-radius: 10% !important;
+    object-fit: cover !important;
+    object-position: center !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+/* Fix Edit Profile & Popup Close Button Alignment (Never Clips on Scroll) */
+.az-pprof-card {
+    max-height: 88dvh !important;
+}
+.az-pe-card {
+    padding-top: 22px !important;
+}
+.az-rankup-close-red {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    z-index: 10 !important;
+}
+
+/* 2. Full-Screen Uncropped Carrom ID Screenshot Viewer (No Circular Crop) */
+.az-shot-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 9650;
+    background: rgba(3, 6, 13, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.az-shot-lb-shell {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    animation: azDialogPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.az-shot-lb-topbar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.az-shot-lb-title {
+    font-size: 0.9rem;
+    font-weight: 800;
+    color: #ffffff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.az-shot-lb-close {
+    position: static !important;
+    width: 34px !important;
+    height: 34px !important;
+    flex-shrink: 0;
+}
+.az-shot-lb-stage {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px;
+    border-radius: 16px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1.5px solid var(--neon-border);
+    box-shadow: 0 0 32px rgba(0, 243, 255, 0.22);
+}
+.az-shot-lb-img {
+    display: block;
+    max-width: 90vw;
+    max-height: 70dvh;
+    width: auto;
+    height: auto;
+    border-radius: 11px;
+    object-fit: contain;
+    background: #070b16;
+}
+.az-shot-lb-footer {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    background: rgba(17, 24, 44, 0.92);
+    border: 1px solid rgba(0, 243, 255, 0.28);
+}
+.az-shot-lb-meta {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #cbd5e1;
+    min-width: 0;
+    flex: 1;
+    text-align: left;
+}
+
+/* 3. Admin Bracket Controls (Centered SVG Arrows & Centered X Button) */
+.tb-round-col {
+    width: 242px !important;
+}
+.tb-champ-col {
+    width: 196px !important;
+}
+.tb-admin-ctrl-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-left: 2px;
+}
+.tb-slot-ctrl-btn {
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.14s ease, background 0.15s ease;
+}
+.tb-slot-ctrl-btn svg {
+    display: block;
+    flex-shrink: 0;
+}
+.tb-slot-ctrl-btn:active {
+    transform: scale(0.9);
+}
+.tb-slot-prev-btn {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fbbf24;
+    border: 1px solid rgba(251, 191, 36, 0.52);
+}
+.tb-slot-prev-btn:active {
+    background: #f59e0b;
+    color: #0f172a;
+}
+.tb-slot-next-btn {
+    background: rgba(16, 185, 129, 0.2);
+    color: #34d399;
+    border: 1px solid rgba(16, 185, 129, 0.58);
+}
+.tb-slot-next-btn:active {
+    background: #10b981;
+    color: #ffffff;
+}
+.tb-slot-del-btn {
+    width: 22px !important;
+    height: 22px !important;
+    padding: 0 !important;
+    line-height: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+.tb-slot-del-btn svg {
+    display: block;
+    flex-shrink: 0;
+}
+.tb-champ-undo-btn {
+    margin-top: 10px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    color: #fbbf24;
+    border: 1px solid rgba(251, 191, 36, 0.5);
+    font-size: 0.7rem;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+}
+.tb-champ-undo-btn:active {
+    background: #f59e0b;
+    color: #0f172a;
+}
+/* AZ_V17_3_UI_BRACKET_END */

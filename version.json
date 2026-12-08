@@ -1,7 +1,7 @@
 {
-  "v": "17.2",
+  "v": "17.3",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Strict Fail-Closed AI Carrom Profile Scanner (blocks fake screenshots, fixes Gemini 2.5 token truncation, adds Retry Scan & /api/test-ai).",
-  "updatedAt": 1796780000000
+  "notes": "v17.3: Admin 1-Click Bracket Forward/Back SVG Arrows & Centered X, Full-Screen Uncropped Carrom ID Screenshot Viewer, and Square Avatars inside Carrom Frames!",
+  "updatedAt": 1796800000000
 }

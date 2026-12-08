@@ -1809,7 +1809,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '17.2';
+const AZ_APP_VERSION = '17.3';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -1843,7 +1843,7 @@ function isAnyBlockingModalOpen() {
         'adminDashboard', 'productModal', 'leaderboardModal', 'azPurchaseHistoryModal',
         'azRecorderSettingsModal', 'tourneyMatchModal', 'tourneyJoinModal',
         'tourneyRosterModal', 'azProfileEditorOverlay', 'azPlayerProfileOverlay',
-        'azCustomDialogOverlay', 'azAvatarLightbox', 'refShareSheet', 'loginGateModal',
+        'azCustomDialogOverlay', 'azAvatarLightbox', 'azScreenshotLightbox', 'refShareSheet', 'loginGateModal',
         'azUniversalLoginOverlay', 'azRecLaunchCountdownOverlay'
     ];
     for (const id of ids) {
@@ -4456,6 +4456,60 @@ function openAvatarLightbox(imgSrc, playerName, frameSrc = '') {
 
     lbOverlay.classList.remove('hidden');
 }
+
+
+function openScreenshotLightbox(imgSrc, playerName, carromUid = '', metaLine = '') {
+    let overlay = document.getElementById('azScreenshotLightbox');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azScreenshotLightbox';
+        overlay.className = 'az-shot-lightbox hidden';
+        document.body.appendChild(overlay);
+    }
+
+    const cleanUid = String(carromUid || '').trim();
+    const titleText = String(playerName || 'Carrom Profile Screenshot').trim();
+    const metaText = String(metaLine || (cleanUid ? ('Game UID: ' + cleanUid) : 'Full-size uncropped screenshot')).trim();
+
+    overlay.innerHTML =
+        '<div class="az-shot-lb-shell">' +
+            '<div class="az-shot-lb-topbar">' +
+                '<div class="az-shot-lb-title">📸 ' + escapeHtml(titleText) + '</div>' +
+                '<button type="button" id="azShotLbCloseBtn" class="az-rankup-close-red az-shot-lb-close" aria-label="Close">' +
+                    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
+                '</button>' +
+            '</div>' +
+            '<div class="az-shot-lb-stage">' +
+                '<img id="azShotLbImg" class="az-shot-lb-img" alt="Carrom Profile Screenshot">' +
+            '</div>' +
+            '<div class="az-shot-lb-footer">' +
+                '<div class="az-shot-lb-meta">' + escapeHtml(metaText) + '</div>' +
+                (cleanUid ? '<button type="button" id="azShotLbCopyUidBtn" class="upi-copy-btn">📋 Copy UID</button>' : '') +
+            '</div>' +
+        '</div>';
+
+    const imgEl = document.getElementById('azShotLbImg');
+    if (imgEl) {
+        imgEl.src = imgSrc || 'images/Logo.png';
+        imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = 'images/Logo.png'; };
+    }
+
+    const closeViewer = () => overlay.classList.add('hidden');
+    document.getElementById('azShotLbCloseBtn')?.addEventListener('click', closeViewer);
+    overlay.onclick = (e) => { if (e.target === overlay) closeViewer(); };
+
+    const copyBtn = document.getElementById('azShotLbCopyUidBtn');
+    if (copyBtn && cleanUid) {
+        copyBtn.addEventListener('click', () => {
+            navigator.clipboard.writeText(cleanUid).catch(() => {});
+            copyBtn.textContent = '✅ Copied';
+            setTimeout(() => { copyBtn.textContent = '📋 Copy UID'; }, 1400);
+        });
+    }
+
+    overlay.classList.remove('hidden');
+}
+window.openScreenshotLightbox = openScreenshotLightbox;
 
 function getPlayerTierInfo(rank, points) {
     if (rank === 1) return { label: '👑 Champion', cls: 'tier-gold' };
@@ -8253,7 +8307,7 @@ function openJoinTournamentModal(t) {
         shotPreview.src = '';
         shotPreview.classList.add('hidden');
         shotPreview.onclick = () => {
-            if (uploadedShotData) openAvatarLightbox(uploadedShotData, 'Game ID Screenshot', '');
+            if (uploadedShotData) openScreenshotLightbox(uploadedShotData, (ignInput?.value || 'Your Carrom Profile').trim(), (uidInput?.value || '').trim(), 'Full Carrom Pool Profile Screenshot');
         };
     }
     if (aiStatusEl) {
@@ -8656,12 +8710,16 @@ function renderTournamentBracket() {
             '<span>' + escapeHtml(fee.display) + ' • ' + players.length + '/' + (tourney.maxPlayers || 8) + ' Seated</span>';
     }
 
-    // ALWAYS render the full visual bracket tree (live rounds OR preview with seated approved players!)
     const rounds = (Array.isArray(tourney.rounds) && tourney.rounds.length > 0)
         ? tourney.rounds
         : buildEmptyBracketRounds(tourney.maxPlayers || 8, players);
 
     const myUid = auth.currentUser ? auth.currentUser.uid : '';
+    const isAdminUser = isSuperAdmin();
+    const svgPrev = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>';
+    const svgNext = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>';
+    const svgClose = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+
     const tree = document.createElement('div');
     tree.className = 'tb-tree';
 
@@ -8683,10 +8741,9 @@ function renderTournamentBracket() {
             const isMine = Boolean(myUid && ((m.p1 && m.p1.uid === myUid) || (m.p2 && m.p2.uid === myUid)));
             const recentPromo1 = m.p1 && m.p1.promotedAt && (Date.now() - m.p1.promotedAt < 15000);
             const recentPromo2 = m.p2 && m.p2.promotedAt && (Date.now() - m.p2.promotedAt < 15000);
-            const p1Win = m.winnerUid && m.p1 && m.winnerUid === m.p1.uid;
-            const p2Win = m.winnerUid && m.p2 && m.winnerUid === m.p2.uid;
+            const p1Win = Boolean(m.winnerUid && m.p1 && m.winnerUid === m.p1.uid);
+            const p2Win = Boolean(m.winnerUid && m.p2 && m.winnerUid === m.p2.uid);
 
-            const ownerCanDel = isSuperAdmin();
             const buildSlotHtml = (pObj, isWin, isPromo, slotNum, slotKey) => {
                 if (!pObj) {
                     return '<div class="tb-slot empty">' +
@@ -8697,17 +8754,25 @@ function renderTournamentBracket() {
                         '</div>' +
                     '</div>';
                 }
-                const delBtn = (ownerCanDel && pObj.uid)
-                    ? '<button type="button" class="tb-slot-del-btn" data-slot="' + slotKey + '" data-uid="' + escapeHtml(pObj.uid) + '" title="Remove from Bracket">✕</button>'
-                    : '';
+
+                let adminBtnsHtml = '';
+                if (isAdminUser && pObj.uid) {
+                    const prevBtn = (rIdx > 0)
+                        ? '<button type="button" class="tb-slot-ctrl-btn tb-slot-prev-btn" data-slot="' + slotKey + '" title="Move Back to Previous Round">' + svgPrev + '</button>'
+                        : '';
+                    const nextBtn = '<button type="button" class="tb-slot-ctrl-btn tb-slot-next-btn" data-slot="' + slotKey + '" title="' + (isFinal ? 'Crown Champion' : 'Advance to Next Round') + '">' + svgNext + '</button>';
+                    const delBtn = '<button type="button" class="tb-slot-ctrl-btn tb-slot-del-btn" data-slot="' + slotKey + '" data-uid="' + escapeHtml(pObj.uid) + '" title="Remove from Bracket">' + svgClose + '</button>';
+                    adminBtnsHtml = '<div class="tb-admin-ctrl-group">' + prevBtn + nextBtn + delBtn + '</div>';
+                }
+
                 return '<div class="tb-slot' + (isWin ? ' winner' : '') + (isPromo ? ' promoted' : '') + '">' +
-                    '<img src="' + escapeHtml(pObj.logo || 'images/Logo.png') + '" class="tb-slot-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
+                    '<img src="' + escapeHtml(pObj.logo || 'images/Logo.png') + '" class="tb-slot-logo" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
                     '<div class="tb-slot-meta">' +
                         '<span class="tb-slot-name">' + escapeHtml(pObj.name || 'Player') + '</span>' +
                         '<span class="tb-slot-uid">' + escapeHtml(pObj.carromUid || 'UID') + '</span>' +
                     '</div>' +
-                    (isWin ? '<span>👑</span>' : '') +
-                    delBtn +
+                    (isWin ? '<span style="font-size:0.75rem;">👑</span>' : '') +
+                    adminBtnsHtml +
                 '</div>';
             };
 
@@ -8721,6 +8786,22 @@ function renderTournamentBracket() {
                 buildSlotHtml(m.p1, p1Win, recentPromo1, mIdx * 2 + 1, 'p1') +
                 buildSlotHtml(m.p2, p2Win, recentPromo2, mIdx * 2 + 2, 'p2');
 
+            mCard.querySelectorAll('.tb-slot-prev-btn').forEach(btn => {
+                btn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    adminStepBackBracketPlayer(tourney.id, rIdx, mIdx, btn.dataset.slot, false);
+                });
+            });
+            mCard.querySelectorAll('.tb-slot-next-btn').forEach(btn => {
+                btn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    const sk = btn.dataset.slot;
+                    const targetP = sk === 'p1' ? m.p1 : m.p2;
+                    if (targetP && targetP.uid) {
+                        advanceMatchWinner(tourney.id, rIdx, mIdx, targetP.uid);
+                    }
+                });
+            });
             mCard.querySelectorAll('.tb-slot-del-btn').forEach(delEl => {
                 delEl.addEventListener('click', (ev) => {
                     ev.stopPropagation();
@@ -8745,21 +8826,31 @@ function renderTournamentBracket() {
         tree.appendChild(col);
     });
 
-    // Champion Pedestal Column
+    // Champion Pedestal Column (Admin gets ONLY Back arrow here — Forward arrow disappears!)
     const champCol = document.createElement('div');
     champCol.className = 'tb-champ-col';
+    const champBackBtnHtml = (isAdminUser && tourney.winner && tourney.winner.uid)
+        ? '<button type="button" id="tbChampStepBackBtn" class="tb-champ-undo-btn" title="Move Champion Back to Final">' + svgPrev + '<span>Step Back</span></button>'
+        : '';
+
     champCol.innerHTML =
         '<div class="tb-round-head tb-champ-head">👑 Champion</div>' +
         '<div class="tb-round-matches"><div class="tb-match-wrap">' +
             '<div class="tb-champ-card">' +
                 '<div style="font-size:1.8rem;">🏆</div>' +
-                (tourney.winner ? ('<img src="' + escapeHtml(tourney.winner.logo || 'images/Logo.png') + '" class="tb-champ-logo" alt="" onerror="this.src=\'images/Logo.png\'">') : '') +
+                (tourney.winner ? ('<img src="' + escapeHtml(tourney.winner.logo || 'images/Logo.png') + '" class="tb-champ-logo" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">') : '') +
                 '<div style="font-size:0.9rem; font-weight:800; color:var(--text-primary); margin-top:4px;">' + escapeHtml(tourney.winner ? tourney.winner.name : 'Awaiting Final') + '</div>' +
                 (tourney.winner && tourney.winner.carromUid ? '<div style="font-size:0.68rem; font-weight:700; color:var(--accent-cyan); margin-top:2px;">' + escapeHtml(tourney.winner.carromUid) + '</div>' : '') +
+                champBackBtnHtml +
             '</div>' +
         '</div></div>';
-    tree.appendChild(champCol);
 
+    champCol.querySelector('#tbChampStepBackBtn')?.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        adminStepBackBracketPlayer(tourney.id, rounds.length, 0, 'champ', true);
+    });
+
+    tree.appendChild(champCol);
     stage.replaceChildren(tree);
 }
 
@@ -9194,7 +9285,10 @@ function renderAdminJoinRequests() {
 
         const thumbEl = div.querySelector('.adm-req-shot-thumb');
         if (thumbEl) {
-            thumbEl.addEventListener('click', () => openAvatarLightbox(shotSrc, (req.name || 'Player') + ' • ' + (req.carromUid || ''), ''));
+            thumbEl.addEventListener('click', () => {
+                const aiMeta = ai ? ((ai.rankName || 'Unranked') + (ai.level > 0 ? (' • Lv.' + ai.level) : '') + (ai.totalWinningsRaw ? (' • 🪙 ' + ai.totalWinningsRaw) : '')) : ('UID: ' + (req.carromUid || ''));
+                openScreenshotLightbox(shotSrc, req.name || 'Player', req.carromUid || '', aiMeta);
+            });
         }
         list.appendChild(div);
     });
@@ -9562,46 +9656,90 @@ function renderAdminMatches() {
     }
 }
 
+function rollbackChampionPointsSafely(champUid) {
+    if (!champUid) return;
+    const u = allUsers.find(x => (x.uid || x.id) === champUid);
+    if (!u) return;
+    const curPts = Math.max(0, Number(u.tourneyPoints) || 0);
+    const curWins = Math.max(0, Number(u.tournamentWins) || 0);
+    updateDoc(doc(db, "users", champUid), {
+        tourneyPoints: Math.max(0, curPts - 100),
+        tournamentWins: Math.max(0, curWins - 1)
+    }).catch(() => {});
+}
+
 async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
     if (!isSuperAdmin()) return;
     const t = tournaments.find(x => x.id === tourneyId);
-    if (!t || !Array.isArray(t.rounds)) return;
+    if (!t) return;
 
-    const roundsCopy = JSON.parse(JSON.stringify(t.rounds));
-    const match = roundsCopy[rIdx].matches[mIdx];
-    const winPlayer = (match.p1 && match.p1.uid === winnerUid) ? match.p1 : match.p2;
+    const roundsCopy = (Array.isArray(t.rounds) && t.rounds.length > 0)
+        ? JSON.parse(JSON.stringify(t.rounds))
+        : buildEmptyBracketRounds(t.maxPlayers || 8, t.players || []);
+    const match = roundsCopy[rIdx] && roundsCopy[rIdx].matches && roundsCopy[rIdx].matches[mIdx];
+    if (!match) return;
+
+    const winPlayer = (match.p1 && match.p1.uid === winnerUid) ? match.p1 : ((match.p2 && match.p2.uid === winnerUid) ? match.p2 : null);
     if (!winPlayer) return;
 
+    const prevWinnerUid = match.winnerUid || '';
     match.winnerUid = winnerUid;
     const updates = { rounds: roundsCopy };
 
     const isFinalRound = (rIdx + 1 >= roundsCopy.length);
     if (!isFinalRound) {
+        if ((t.status || 'open') === 'open') updates.status = 'live';
         const nextM = roundsCopy[rIdx + 1].matches[Math.floor(mIdx / 2)];
-        const promotedPlayer = { ...winPlayer, promotedAt: Date.now() };
-        if (mIdx % 2 === 0) nextM.p1 = promotedPlayer;
-        else nextM.p2 = promotedPlayer;
+        const nextSlotKey = (mIdx % 2 === 0) ? 'p1' : 'p2';
+        const displacedUid = nextM[nextSlotKey] ? nextM[nextSlotKey].uid : '';
+
+        // If replacing a different previous winner, clear them cleanly from any later rounds
+        if (displacedUid && displacedUid !== winnerUid) {
+            for (let nr = rIdx + 1; nr < roundsCopy.length; nr++) {
+                (roundsCopy[nr].matches || []).forEach(nm => {
+                    if (nr > rIdx + 1) {
+                        if (nm.p1 && nm.p1.uid === displacedUid) nm.p1 = null;
+                        if (nm.p2 && nm.p2.uid === displacedUid) nm.p2 = null;
+                    }
+                    if (nm.winnerUid === displacedUid) nm.winnerUid = '';
+                });
+            }
+            if (t.winner && t.winner.uid === displacedUid) {
+                rollbackChampionPointsSafely(displacedUid);
+                updates.winner = null;
+                updates.status = 'live';
+            }
+        }
+
+        nextM[nextSlotKey] = { ...winPlayer, promotedAt: Date.now() };
         updates.lastAdvanceEvent = {
             playerName: winPlayer.name || 'Player',
             roundName: getRoundName(rIdx + 1, roundsCopy.length),
             at: Date.now()
         };
     } else {
-        updates.status = 'completed';
-        updates.winner = winPlayer;
-        updates.completedAt = Date.now();
-        const existingWinner = allUsers.find(u => (u.uid || u.id) === winnerUid);
-        const winUpdates = {
-            tourneyPoints: increment(100),
-            tournamentWins: increment(1),
-            lastWinAt: Date.now()
-        };
-        if (!existingWinner || !existingWinner.firstWinAt) winUpdates.firstWinAt = Date.now();
-        if (!existingWinner || !(Number(existingWinner.tournamentsPlayed) > 0)) {
-            winUpdates.tournamentsPlayed = increment(1);
-            winUpdates.firstTourneyAt = Date.now();
+        const oldChampUid = (t.winner && t.winner.uid) ? t.winner.uid : '';
+        if (oldChampUid && oldChampUid !== winnerUid) {
+            rollbackChampionPointsSafely(oldChampUid);
         }
-        updateDoc(doc(db, "users", winnerUid), winUpdates).catch(() => {});
+        updates.status = 'completed';
+        updates.winner = { ...winPlayer, promotedAt: Date.now() };
+        updates.completedAt = Date.now();
+
+        if (oldChampUid !== winnerUid) {
+            const existingWinner = allUsers.find(u => (u.uid || u.id) === winnerUid);
+            const winUpdates = {
+                tourneyPoints: increment(100),
+                tournamentWins: increment(1),
+                lastWinAt: Date.now()
+            };
+            if (!existingWinner || !existingWinner.firstWinAt) winUpdates.firstWinAt = Date.now();
+            if (!existingWinner || !(Number(existingWinner.tournamentsPlayed) > 0)) {
+                winUpdates.tournamentsPlayed = increment(1);
+                winUpdates.firstTourneyAt = Date.now();
+            }
+            updateDoc(doc(db, "users", winnerUid), winUpdates).catch(() => {});
+        }
     }
 
     try {
@@ -9610,9 +9748,68 @@ async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
             window.azPlaySound(isFinalRound ? 'champion' : 'advance');
         }
     } catch (err) {
-        showCustomAlert('Could not advance winner.');
+        showCustomAlert('Could not advance player.');
     }
 }
+
+async function adminStepBackBracketPlayer(tourneyId, rIdx, mIdx, slotKey, isChampion = false) {
+    if (!isSuperAdmin()) return;
+    const t = tournaments.find(x => x.id === tourneyId);
+    if (!t || !Array.isArray(t.rounds) || t.rounds.length === 0) return;
+
+    const roundsCopy = JSON.parse(JSON.stringify(t.rounds));
+    const updates = { rounds: roundsCopy };
+
+    if (isChampion) {
+        const oldChamp = t.winner;
+        if (!oldChamp || !oldChamp.uid) return;
+        const finalMatch = roundsCopy[roundsCopy.length - 1].matches[0];
+        if (finalMatch) finalMatch.winnerUid = '';
+        updates.winner = null;
+        updates.status = 'live';
+        rollbackChampionPointsSafely(oldChamp.uid);
+    } else {
+        if (rIdx <= 0) return;
+        const match = roundsCopy[rIdx] && roundsCopy[rIdx].matches && roundsCopy[rIdx].matches[mIdx];
+        if (!match || !match[slotKey]) return;
+
+        const targetUid = match[slotKey].uid;
+        match[slotKey] = null;
+        if (match.winnerUid === targetUid) match.winnerUid = '';
+        if (match.claimedWinnerUid === targetUid) match.claimedWinnerUid = '';
+
+        // Cascade remove player from any future rounds if they had moved even further
+        for (let nr = rIdx + 1; nr < roundsCopy.length; nr++) {
+            (roundsCopy[nr].matches || []).forEach(nm => {
+                if (nm.p1 && nm.p1.uid === targetUid) nm.p1 = null;
+                if (nm.p2 && nm.p2.uid === targetUid) nm.p2 = null;
+                if (nm.winnerUid === targetUid) nm.winnerUid = '';
+                if (nm.claimedWinnerUid === targetUid) nm.claimedWinnerUid = '';
+            });
+        }
+        if (t.winner && t.winner.uid === targetUid) {
+            rollbackChampionPointsSafely(targetUid);
+            updates.winner = null;
+            updates.status = 'live';
+        }
+
+        // Unlock the feeding match in previous round
+        const prevMIdx = mIdx * 2 + (slotKey === 'p1' ? 0 : 1);
+        const prevMatch = roundsCopy[rIdx - 1] && roundsCopy[rIdx - 1].matches && roundsCopy[rIdx - 1].matches[prevMIdx];
+        if (prevMatch && prevMatch.winnerUid === targetUid) {
+            prevMatch.winnerUid = '';
+        }
+    }
+
+    try {
+        await updateDoc(doc(db, "tournaments", tourneyId), updates);
+        if (typeof window.azPlaySound === 'function') window.azPlaySound('tap');
+    } catch (err) {
+        console.error('Step back bracket error:', err);
+        showCustomAlert('Could not move player back.');
+    }
+}
+window.adminStepBackBracketPlayer = adminStepBackBracketPlayer;
 
 function renderAdminRulesList() {
     const list = document.getElementById('adminRulesList');
@@ -10450,6 +10647,7 @@ window.adminRemovePlayerFromBracket = adminRemovePlayerFromBracket;
 // Closes ONLY top-level floating sheets/overlays (returns true if one was closed)
 window.__azCloseTopSheetOnly = function() {
     const simpleIds = [
+        'azScreenshotLightbox',
         'azAvatarLightbox',
         'azRecLaunchCountdownOverlay',
         'azCustomDialogOverlay',
