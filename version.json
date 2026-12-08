@@ -1,7 +1,7 @@
 {
-  "v": "1.3",
+  "v": "1.4",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "AZ Carrom Store v1.3: Public Player Scouting Profiles (Full Zoomable Carrom ID + Direct WhatsApp/Telegram DM), Ultra-Fast AI Scanner Warmup & Zero-Lag Smooth Swipe Pager!",
-  "updatedAt": 1796890000000
+  "notes": "AZ Carrom Store v1.4: Fixed page swipe snap-back bug & halfway stuck glitch for silky-smooth 60fps page transitions!",
+  "updatedAt": 1796905000000
 }

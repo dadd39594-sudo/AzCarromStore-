@@ -1809,7 +1809,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.3';
+const AZ_APP_VERSION = '1.4';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -1875,7 +1875,7 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
     let startTime = 0;
     let startIdx = 0;
     let dragRafId = 0;
-    let pendingTx = 0;
+    let pendingPct = 0;
     let animClearTimer = null;
     let snapGuardTimer = null;
     let mode = 'idle'; // idle | undecided | horizontal | blocked
@@ -1890,14 +1890,16 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         }
     };
 
-    const forceExactVisualAlignment = (idx) => {
-        const safeIdx = clampIdx(idx);
-        const w = getPageWidth();
-        innerEl.style.transition = 'none';
-        innerEl.style.transform = 'translate3d(' + (-safeIdx * w) + 'px, 0, 0)';
+    const markAnimatingBriefly = () => {
+        innerEl.classList.add('is-animating');
+        if (animClearTimer) clearTimeout(animClearTimer);
+        animClearTimer = setTimeout(() => {
+            innerEl.classList.remove('is-animating');
+            animClearTimer = null;
+        }, 300);
     };
 
-    const scheduleSnapWatchdog = () => {
+    const schedulePostSnapGuard = () => {
         if (snapGuardTimer) clearTimeout(snapGuardTimer);
         snapGuardTimer = setTimeout(() => {
             snapGuardTimer = null;
@@ -1909,46 +1911,13 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
             if (vpRect.width > 0) {
                 const actualOffset = inRect.left - vpRect.left;
                 const expectedOffset = -cur * w;
-                if (Math.abs(actualOffset - expectedOffset) > 2) {
-                    forceExactVisualAlignment(cur);
+                if (Math.abs(actualOffset - expectedOffset) > 4) {
+                    innerEl.classList.remove('is-dragging');
+                    innerEl.style.transition = '';
+                    innerEl.style.transform = 'translate3d(' + (-cur * 100) + '%, 0, 0)';
                 }
             }
-        }, 280);
-    };
-
-    const snapToIndex = (targetIdx, animate = true) => {
-        cancelDragRaf();
-        const safeIdx = clampIdx(targetIdx);
-        const w = getPageWidth();
-        mode = 'idle';
-        activeTouchId = null;
-        innerEl.classList.remove('is-dragging');
-
-        if (animClearTimer) {
-            clearTimeout(animClearTimer);
-            animClearTimer = null;
-        }
-
-        if (animate) {
-            innerEl.classList.add('is-animating');
-            innerEl.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
-            innerEl.style.transform = 'translate3d(' + (-safeIdx * w) + 'px, 0, 0)';
-            if (typeof onCommitIndex === 'function') {
-                onCommitIndex(safeIdx);
-            }
-            animClearTimer = setTimeout(() => {
-                innerEl.classList.remove('is-animating');
-                innerEl.style.transition = '';
-                animClearTimer = null;
-            }, 240);
-            scheduleSnapWatchdog();
-        } else {
-            innerEl.classList.remove('is-animating');
-            forceExactVisualAlignment(safeIdx);
-            if (typeof onCommitIndex === 'function') {
-                onCommitIndex(safeIdx);
-            }
-        }
+        }, 360);
     };
 
     const shouldBlockStart = (target) => {
@@ -1972,9 +1941,46 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         return null;
     };
 
+    const finishDrag = (cancelled = false) => {
+        cancelDragRaf();
+        if (mode !== 'horizontal') {
+            mode = 'idle';
+            activeTouchId = null;
+            return;
+        }
+        mode = 'idle';
+        activeTouchId = null;
+
+        const w = getPageWidth();
+        const dt = Math.max(1, Date.now() - startTime);
+        const velocity = Math.abs(lastDx) / dt;
+        let nextIdx = startIdx;
+
+        if (!cancelled) {
+            if (Math.abs(lastDx) > w * 0.20 || (Math.abs(lastDx) > 38 && velocity > 0.32)) {
+                const step = lastDx < 0 ? 1 : -1;
+                nextIdx = clampIdx(startIdx + step);
+            }
+        }
+
+        const changed = nextIdx !== startIdx;
+
+        // Re-enable smooth CSS transition cleanly BEFORE setting target transform
+        innerEl.style.transition = '';
+        innerEl.classList.remove('is-dragging');
+        markAnimatingBriefly();
+        void innerEl.offsetWidth;
+        innerEl.style.transform = 'translate3d(' + (-nextIdx * 100) + '%, 0, 0)';
+
+        if (typeof onCommitIndex === 'function') {
+            onCommitIndex(nextIdx, changed);
+        }
+        schedulePostSnapGuard();
+    };
+
     viewportEl.addEventListener('touchstart', (e) => {
         if (!e.touches || e.touches.length !== 1) {
-            if (mode === 'horizontal') snapToIndex(startIdx, true);
+            if (mode === 'horizontal') finishDrag(true);
             mode = 'blocked';
             return;
         }
@@ -1994,6 +2000,7 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         mode = 'undecided';
     }, { passive: true });
 
+    // PASSIVE: TRUE -> Keeps 100% hardware GPU vertical scrolling smooth on Android WebView
     viewportEl.addEventListener('touchmove', (e) => {
         if (mode === 'blocked' || mode === 'idle') return;
         const t = findTrackedTouch(e.touches);
@@ -2001,80 +2008,55 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
 
         const dx = t.clientX - startX;
         const dy = t.clientY - startY;
-        const absDx = Math.abs(dx);
-        const absDy = Math.abs(dy);
 
         if (mode === 'undecided') {
-            if (absDx < 9 && absDy < 9) return;
-            if (absDy * 1.12 >= absDx) {
+            if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+            if ((Date.now() - startTime > 280) || hasActiveTextSelection() || isEditableElement(document.activeElement)) {
+                mode = 'blocked';
+                return;
+            }
+            if (Math.abs(dy) * 1.4 >= Math.abs(dx)) {
                 mode = 'blocked';
                 return;
             }
             mode = 'horizontal';
-            innerEl.classList.remove('is-animating');
+            innerEl.style.transition = '';
             innerEl.classList.add('is-dragging');
-            innerEl.style.transition = 'none';
         }
 
         if (mode === 'horizontal') {
-            if (e.cancelable) e.preventDefault();
             const w = getPageWidth();
             let clampedDx = Math.max(-w, Math.min(w, dx));
             if ((startIdx === 0 && clampedDx > 0) || (startIdx === pageCount - 1 && clampedDx < 0)) {
-                clampedDx = clampedDx * 0.22;
+                clampedDx *= 0.22;
             }
             lastDx = clampedDx;
-            pendingTx = (-startIdx * w) + clampedDx;
+            pendingPct = (-startIdx * 100) + ((clampedDx / w) * 100);
 
             if (!dragRafId) {
                 dragRafId = requestAnimationFrame(() => {
                     dragRafId = 0;
-                    if (mode !== 'horizontal') return;
-                    innerEl.style.transform = 'translate3d(' + pendingTx + 'px, 0, 0)';
+                    if (mode === 'horizontal') {
+                        innerEl.style.transform = 'translate3d(' + pendingPct.toFixed(3) + '%, 0, 0)';
+                    }
                 });
             }
         }
-    }, { passive: false });
-
-    const finishGesture = (cancelled = false) => {
-        if (mode !== 'horizontal') {
-            mode = 'idle';
-            activeTouchId = null;
-            return;
-        }
-        const w = getPageWidth();
-        const elapsed = Math.max(1, Date.now() - startTime);
-        const velocity = Math.abs(lastDx) / elapsed;
-        let targetIdx = startIdx;
-
-        if (!cancelled) {
-            const distThreshold = Math.max(44, w * 0.17);
-            const isFastFlick = velocity >= 0.34 && Math.abs(lastDx) >= 24;
-            if (lastDx < 0 && (Math.abs(lastDx) >= distThreshold || isFastFlick)) {
-                targetIdx = Math.min(pageCount - 1, startIdx + 1);
-            } else if (lastDx > 0 && (Math.abs(lastDx) >= distThreshold || isFastFlick)) {
-                targetIdx = Math.max(0, startIdx - 1);
-            }
-        }
-        snapToIndex(targetIdx, true);
-    };
+    }, { passive: true });
 
     viewportEl.addEventListener('touchend', (e) => {
         if (activeTouchId !== null && findTrackedTouch(e.touches)) return;
-        finishGesture(false);
+        finishDrag(false);
     }, { passive: true });
 
-    viewportEl.addEventListener('touchcancel', () => finishGesture(true), { passive: true });
+    viewportEl.addEventListener('touchcancel', () => finishDrag(true), { passive: true });
 
     window.addEventListener('blur', () => {
-        if (mode === 'horizontal') finishGesture(true);
+        if (mode === 'horizontal') finishDrag(true);
     });
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden && mode === 'horizontal') finishGesture(true);
+        if (document.hidden && mode === 'horizontal') finishDrag(true);
     });
-    window.addEventListener('resize', () => {
-        if (mode === 'idle') forceExactVisualAlignment(getIndex());
-    }, { passive: true });
 }
 
 function normalizeSpaRoute(pathOrHref) {

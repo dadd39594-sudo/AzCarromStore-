@@ -9357,26 +9357,9 @@ body {
 /* AZ_V1_0_OFFER_THEME_END */
 
 /* AZ_V1_3_SCOUT_AND_SMOOTH_SWIPE_START */
-/* 1. Hardware-Accelerated Smooth Swipe Pager (Zero Lag, Zero Halfway Stuck) */
-.adm-swipe-viewport,
-.tourney-swipe-viewport,
-.az-swipe-viewport {
-    touch-action: pan-y;
-    overscroll-behavior-x: none;
-}
-.adm-swipe-track.is-dragging,
-.adm-swipe-track.is-animating,
-.tourney-swipe-track.is-dragging,
-.tourney-swipe-track.is-animating,
-.az-swipe-track.is-dragging,
-.az-swipe-track.is-animating {
-    will-change: transform;
-    backface-visibility: hidden;
-    -webkit-backface-visibility: hidden;
-}
-.adm-swipe-track.is-dragging *,
-.tourney-swipe-track.is-dragging *,
-.az-swipe-track.is-dragging * {
+/* 1. Hardware-Accelerated Smooth Swipe Pager (Matches real .az-spa-inner & .adm-swipe-inner) */
+.az-spa-inner.is-dragging *,
+.adm-swipe-inner.is-dragging * {
     pointer-events: none !important;
 }
 
