@@ -1,7 +1,7 @@
 {
-  "v": "17.0",
+  "v": "17.1",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "AZ Carrom Store v17.0: Time-Limited Striker & Trail Offers, Universal Glowing Neon Details, AI Carrom Profile Scanner & Auto-UID Fill, Help Drawer, Payment-Locked Registration, and 1-Click AI Skill Matchmaking!",
-  "updatedAt": 1796750000000
+  "notes": "Fixed GitHub APK Download link, removed hardcoded banner version, fixed Profile Avatar loading & no-referrer handling, and fixed Limited Offer stock status.",
+  "updatedAt": 1796765000000
 }

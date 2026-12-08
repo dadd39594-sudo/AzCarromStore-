@@ -8688,3 +8688,13 @@ body {
     border: none !important;
 }
 /* AZ_V17_0_PRO_UPGRADE_END */
+
+/* AZ_V17_1_POLISH_START */
+#storeFilterChips.filter-chips-bar {
+    gap: 7px;
+}
+#storeFilterChips .filter-chip {
+    padding: 7px 13px;
+    font-size: 0.76rem;
+}
+/* AZ_V17_1_POLISH_END */

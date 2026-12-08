@@ -448,7 +448,12 @@ async function ensureUserProfileInFirestore(user) {
             currentUserProfile = newProfile;
             saveCache('az_cache_user_profile', currentUserProfile);
         } else {
-            currentUserProfile = { id: snap.id, ...snap.data() };
+            const existingData = snap.data() || {};
+            if (user.photoURL && user.photoURL !== existingData.photoURL) {
+                existingData.photoURL = user.photoURL;
+                updateDoc(userRef, { photoURL: user.photoURL }).catch(() => {});
+            }
+            currentUserProfile = { id: snap.id, ...existingData };
             saveCache('az_cache_user_profile', currentUserProfile);
         }
     } catch (err) {
@@ -676,7 +681,7 @@ function buildAvatarBoxHtml(avatarSrc, frameSrc, sizeClass = 'az-av-row') {
     const hasFrame = Boolean(frameSrc);
     return (
         '<span class="az-av-box ' + sizeClass + (hasFrame ? ' has-frame' : '') + '">' +
-            '<img src="' + escapeHtml(avatarSrc || AZ_DEFAULT_AVATAR_URI) + '" class="az-av-photo" alt="" onerror="this.src=\'images/Logo.png\'">' +
+            '<img src="' + escapeHtml(avatarSrc || AZ_DEFAULT_AVATAR_URI) + '" class="az-av-photo" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
             (hasFrame ? '<img src="' + escapeHtml(frameSrc) + '" class="az-av-frame-img" alt="">' : '') +
         '</span>'
     );
@@ -856,7 +861,7 @@ function openProfileEditorModal() {
             '<h3 class="pe-heading">Edit Profile</h3>' +
             '<div class="pe-preview-box">' +
                 '<div id="pePreviewBox" class="az-av-box az-av-editor' + (initialFrameSrc ? ' has-frame' : '') + '">' +
-                    '<img id="pePreviewImg" src="' + getPreviewAvatarSrc() + '" class="az-av-photo" alt="Preview">' +
+                    '<img id="pePreviewImg" src="' + getPreviewAvatarSrc() + '" class="az-av-photo" alt="Preview" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
                     '<img id="pePreviewFrameImg" src="' + initialFrameSrc + '" class="az-av-frame-img' + (initialFrameSrc ? '' : ' hidden') + '" alt="">' +
                 '</div>' +
                 '<div id="pePreviewName" class="pe-preview-name">' + escapeHtml(draftName) + '</div>' +
@@ -1804,7 +1809,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '17.0';
+const AZ_APP_VERSION = '17.1';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -5064,6 +5069,9 @@ function openProductModal(prod) {
             if (!tier) {
                 fspStockPill.innerHTML = '<span class="live-dot out"></span>Unavailable';
                 fspStockPill.classList.add('out-of-stock');
+            } else if (prod.isLimitedOffer) {
+                fspStockPill.innerHTML = '<span class="live-dot"></span>Limited Offer';
+                fspStockPill.classList.remove('out-of-stock');
             } else {
                 const cnt = getPlanStockCount(prod, tier.duration);
                 if (cnt > 0) {
@@ -5088,10 +5096,13 @@ function openProductModal(prod) {
             if (index === 0) syncSelectedSummary(tier);
 
             const tierStock = getPlanStockCount(prod, tier.duration);
+            const stockLineHtml = prod.isLimitedOffer
+                ? '<span class="plan-chip-stock in">🔥 Limited Time</span>'
+                : ('<span class="plan-chip-stock ' + (tierStock > 0 ? 'in' : 'out') + '">' + (tierStock > 0 ? (tierStock + ' In Stock') : 'Out of Stock') + '</span>');
             chip.innerHTML =
                 '<span class="plan-chip-dur">' + escapeHtml(tier.duration || 'Plan') + '</span>' +
                 '<span class="plan-chip-pri">' + escapeHtml(tier.price || '') + '</span>' +
-                '<span class="plan-chip-stock ' + (tierStock > 0 ? 'in' : 'out') + '">' + (tierStock > 0 ? (tierStock + ' In Stock') : 'Out of Stock') + '</span>';
+                stockLineHtml;
 
             chip.addEventListener('click', () => {
                 tiersContainer.querySelectorAll('.plan-chip').forEach((c) => c.classList.remove('selected'));
@@ -5135,8 +5146,12 @@ function openProductModal(prod) {
             const stPrice = document.getElementById('buySheetPrice');
             if (stTitle) stTitle.textContent = prod.name || 'Item';
             if (stPlan) {
-                const sCnt = getPlanStockCount(prod, selectedTier.duration);
-                stPlan.textContent = (selectedTier.duration || 'Plan') + ' • ' + (sCnt > 0 ? (sCnt + ' In Stock') : 'Out of Stock');
+                if (prod.isLimitedOffer) {
+                    stPlan.textContent = (selectedTier.duration || 'Offer') + ' • 🔥 Limited Time';
+                } else {
+                    const sCnt = getPlanStockCount(prod, selectedTier.duration);
+                    stPlan.textContent = (selectedTier.duration || 'Plan') + ' • ' + (sCnt > 0 ? (sCnt + ' In Stock') : 'Out of Stock');
+                }
             }
             if (stPrice) stPrice.textContent = selectedTier.price || '---';
 
@@ -10652,6 +10667,7 @@ function openLimitedOfferModal(offer) {
 
     openProductModal({
         id: 'offer_' + offer.id,
+        isLimitedOffer: true,
         name: offer.name || 'Limited Offer',
         nameColor: offer.nameColor || '',
         img: offer.img || 'images/Logo.png',
