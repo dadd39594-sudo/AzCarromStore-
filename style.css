@@ -8899,3 +8899,264 @@ body {
     color: #0f172a;
 }
 /* AZ_V17_3_UI_BRACKET_END */
+
+/* AZ_V17_4_LIGHTMODE_CONTRAST_START */
+/* 1. Stronger muted text & clean dropdowns in Light Mode (Zero Dark Mode changes) */
+:is(body.light-mode, html.light-mode body) {
+    --text-muted: #475569;
+}
+:is(body.light-mode, html.light-mode body) select.adm-input option {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+/* 2. Replace washed-out Yellow/Amber (#fbbf24) with crisp Deep Amber (#b45309) */
+:is(body.light-mode, html.light-mode body) :is(
+    .earn-lb-btn,
+    .earn-rank-tag,
+    .lo-head-pill,
+    .lo-timer-pill,
+    .ec-spot-label,
+    .tc-prizes-head,
+    .tc-prize-chip.rank-1 .tc-prize-rank,
+    .tc-info-box strong.prize,
+    .tc-champ-banner,
+    .tb-round-head.tb-champ-head,
+    .tm-vs-pill,
+    .lb-wins-chip,
+    .adm-order-status.pending,
+    .ph-status-badge.pending,
+    .ph-stat-num.amber,
+    .hpc-stock.out-stock,
+    .plan-chip-stock.out,
+    .fsp-status-pill.out-of-stock,
+    .pprof-rew-status.pending,
+    .upi-warning-banner,
+    .upi-timer-pill.warning,
+    .tj-ai-pill.scanning,
+    .tb-slot-prev-btn,
+    .tb-champ-undo-btn,
+    .ecc-action-btn.task-pending,
+    .rec-sd-status.missing,
+    .smartlink-status-pill.paused,
+    .tc-status-pill.completed,
+    #tjPayAmountText,
+    #tjStepSent .upi-success-title
+) {
+    color: #b45309 !important;
+}
+:is(body.light-mode, html.light-mode body) .upi-warning-banner.urgent {
+    color: #c2410c !important;
+    background: rgba(234, 88, 12, 0.14);
+    border-color: rgba(234, 88, 12, 0.42);
+}
+:is(body.light-mode, html.light-mode body) .earn-lb-btn {
+    border-color: rgba(180, 83, 9, 0.4) !important;
+}
+:is(body.light-mode, html.light-mode body) .earn-rank-tag,
+:is(body.light-mode, html.light-mode body) .lo-head-pill,
+:is(body.light-mode, html.light-mode body) .lo-timer-pill,
+:is(body.light-mode, html.light-mode body) .tc-champ-banner,
+:is(body.light-mode, html.light-mode body) .hpc-stock.out-stock,
+:is(body.light-mode, html.light-mode body) .ph-status-badge.pending,
+:is(body.light-mode, html.light-mode body) .adm-order-status.pending {
+    background: rgba(217, 119, 6, 0.14);
+    border-color: rgba(180, 83, 9, 0.42);
+}
+
+/* 3. Replace pale Mint Green (#34d399) with crisp Deep Emerald (#047857) */
+:is(body.light-mode, html.light-mode body) :is(
+    .hpc-badge.new,
+    .hpc-stock.in-stock,
+    .plan-chip-stock.in,
+    .upi-badge-live,
+    .upi-success-title,
+    .key-emailed-pill,
+    .ph-stat-num.green,
+    .ph-status-badge.approved,
+    .ph-key-label,
+    .ph-support-btn,
+    .adm-order-status.approved,
+    .adm-mini-btn.approve,
+    .ks-chip strong,
+    .tourney-shield-pill,
+    .tc-status-pill.live,
+    .ec-entry-val.free,
+    .ec-meta-item.shield,
+    .tb-slot.winner .tb-slot-name,
+    .tm-fp-head,
+    .tm-fp-pill,
+    .tr-live-tag,
+    .rec-sd-status,
+    .tj-ai-pill.ok,
+    .adm-dm-btn,
+    .tb-slot-next-btn,
+    .ru-new,
+    .ru-delta,
+    .pprof-rew-status.collected,
+    .lb-claimed-tag,
+    .lb-move-chip.up,
+    .lb-move-inline.up,
+    .tcc-reward-pill,
+    .td-reward-pill,
+    .td-submit-head,
+    .ecc-new-tag
+) {
+    color: #047857 !important;
+}
+:is(body.light-mode, html.light-mode body) :is(
+    .hpc-badge.new,
+    .hpc-stock.in-stock,
+    .ph-status-badge.approved,
+    .adm-order-status.approved,
+    .tj-ai-pill.ok,
+    .tc-status-pill.live
+) {
+    background: rgba(5, 150, 105, 0.14);
+    border-color: rgba(4, 120, 87, 0.4);
+}
+
+/* 4. Replace washed-out Coral/Pink Red (#f87171/#fca5a5) with crisp Deep Red (#dc2626) */
+:is(body.light-mode, html.light-mode body) :is(
+    .adm-cancel-btn,
+    .adm-mini-btn.del,
+    .adm-order-status.rejected,
+    .ph-status-badge.rejected,
+    .ph-clear-all-btn,
+    .upi-timer-pill.expired,
+    .upi-warning-banner.expired,
+    .lo-timer-pill.urgent,
+    .tj-ai-pill.err,
+    .adm-ai-chip.warn,
+    .tb-slot-del-btn,
+    .tm-admin-del-btn,
+    .ec-btn-rec,
+    .az-warn-title,
+    .tm-fp-pill.alert,
+    .lb-move-chip.down,
+    .lb-move-inline.down,
+    .ru-pos.down,
+    .ecc-action-btn.task-retry
+) {
+    color: #dc2626 !important;
+    -webkit-text-fill-color: #dc2626;
+}
+:is(body.light-mode, html.light-mode body) .adm-cancel-btn,
+:is(body.light-mode, html.light-mode body) .ph-clear-all-btn,
+:is(body.light-mode, html.light-mode body) .ec-btn-rec,
+:is(body.light-mode, html.light-mode body) .tj-ai-pill.err,
+:is(body.light-mode, html.light-mode body) .adm-ai-chip.warn,
+:is(body.light-mode, html.light-mode body) .lo-timer-pill.urgent {
+    background: rgba(220, 38, 38, 0.12) !important;
+    border-color: rgba(220, 38, 38, 0.42) !important;
+}
+
+/* 5. Replace pale Purple/Cyan Badges (#d8b4fe, #c084fc, #00f3ff, #38bdf8) with deep tones */
+:is(body.light-mode, html.light-mode body) .lo-cat-badge.trail,
+:is(body.light-mode, html.light-mode body) .hpc-badge.hot {
+    color: #6d28d9 !important;
+    background: rgba(124, 58, 237, 0.13);
+    border-color: rgba(109, 40, 217, 0.42);
+}
+:is(body.light-mode, html.light-mode body) #btnDownloadUpdate {
+    color: #6d28d9 !important;
+    background: rgba(124, 58, 237, 0.14) !important;
+    border-color: rgba(109, 40, 217, 0.42) !important;
+}
+:is(body.light-mode, html.light-mode body) .hpc-badge.vip,
+:is(body.light-mode, html.light-mode body) .hpc-badge.auto {
+    color: #0369a1 !important;
+    background: rgba(2, 132, 199, 0.13);
+    border-color: rgba(3, 105, 161, 0.42);
+    box-shadow: none;
+}
+
+/* Keep badges sitting on DARK tournament banner scrim bright & readable */
+:is(body.light-mode, html.light-mode body) .ec-banner-overlay-top .ec-game-tag,
+:is(body.light-mode, html.light-mode body) .ec-banner-overlay-top .tc-status-pill.open {
+    color: #38bdf8 !important;
+    background: rgba(11, 16, 32, 0.86) !important;
+    border-color: rgba(56, 189, 248, 0.5) !important;
+}
+:is(body.light-mode, html.light-mode body) .ec-banner-overlay-top .tc-status-pill.live {
+    color: #34d399 !important;
+    background: rgba(11, 16, 32, 0.86) !important;
+    border-color: rgba(52, 211, 153, 0.5) !important;
+}
+:is(body.light-mode, html.light-mode body) .ec-banner-overlay-top .tc-status-pill.completed {
+    color: #fbbf24 !important;
+    background: rgba(11, 16, 32, 0.86) !important;
+    border-color: rgba(251, 191, 36, 0.5) !important;
+}
+
+/* 6. Crisp Custom Colored Titles, Dividers, Sheet Handle, Rank Chip & Bracket Lines */
+:is(body.light-mode, html.light-mode body) .hpc-title.has-custom-color,
+:is(body.light-mode, html.light-mode body) #modalTitle.has-custom-color,
+:is(body.light-mode, html.light-mode body) .tg-title.has-custom-color,
+:is(body.light-mode, html.light-mode body) .ecc-title.has-custom-color {
+    filter: brightness(0.68) contrast(1.18) saturate(1.25);
+    text-shadow: none;
+}
+:is(body.light-mode, html.light-mode body) .fsp-sheet-handle {
+    background: rgba(15, 23, 42, 0.22);
+}
+:is(body.light-mode, html.light-mode body) .adm-divider {
+    background: rgba(15, 23, 42, 0.12);
+}
+:is(body.light-mode, html.light-mode body) .hpc-footer,
+:is(body.light-mode, html.light-mode body) .ecc-bottom-row,
+:is(body.light-mode, html.light-mode body) .pprof-keys-section {
+    border-top-color: rgba(15, 23, 42, 0.1);
+}
+:is(body.light-mode, html.light-mode body) .adm-pager-tabs {
+    border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+:is(body.light-mode, html.light-mode body) .tab-btn:hover,
+:is(body.light-mode, html.light-mode body) .close-btn:hover {
+    color: var(--text-primary);
+}
+:is(body.light-mode, html.light-mode body) .tc-prize-chip.rank-1 {
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(251, 191, 36, 0.08) 100%);
+    border-color: rgba(180, 83, 9, 0.45);
+}
+:is(body.light-mode, html.light-mode body) .limited-offer-card {
+    border-color: rgba(217, 119, 6, 0.45) !important;
+    box-shadow: var(--neu-shadow-out), 0 4px 16px rgba(217, 119, 6, 0.14) !important;
+}
+:is(body.light-mode, html.light-mode body) .pprof-rank-chip:not(.frame-gold):not(.frame-silver):not(.frame-bronze) {
+    background: #0f172a;
+    color: #38bdf8;
+}
+:is(body.light-mode, html.light-mode body) .tb-match-card {
+    border-color: rgba(2, 132, 199, 0.32);
+}
+:is(body.light-mode, html.light-mode body) .tb-round-col:not(.is-final) .tb-match-wrap:nth-child(odd)::after,
+:is(body.light-mode, html.light-mode body) .tb-round-col:not(.is-final) .tb-match-wrap:nth-child(even)::after {
+    border-color: rgba(2, 132, 199, 0.55);
+}
+:is(body.light-mode, html.light-mode body) .tb-round-col:not(:first-child) .tb-match-wrap::before {
+    background: rgba(2, 132, 199, 0.55);
+}
+:is(body.light-mode, html.light-mode body) .tb-round-col.is-final .tb-match-wrap::after {
+    background: linear-gradient(90deg, rgba(2, 132, 199, 0.65), rgba(180, 83, 9, 0.85));
+}
+:is(body.light-mode, html.light-mode body) .tb-champ-card {
+    border-color: rgba(180, 83, 9, 0.5);
+    box-shadow: var(--neu-shadow-out), 0 4px 18px rgba(180, 83, 9, 0.16);
+}
+:is(body.light-mode, html.light-mode body) :is(
+    .adm-item-card,
+    .adm-order-card,
+    .adm-tab-btn,
+    .filter-chip,
+    .plan-chip,
+    .rec-opt-chip,
+    .sound-preset-chip,
+    .theme-swatch-btn,
+    .pe-frame-tile,
+    .pe-avatar-item,
+    .upi-app-chip
+) {
+    border-color: rgba(15, 23, 42, 0.1);
+}
+/* AZ_V17_4_LIGHTMODE_CONTRAST_END */

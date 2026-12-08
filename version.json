@@ -1,7 +1,7 @@
 {
-  "v": "17.3",
+  "v": "17.4",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "v17.3: Admin 1-Click Bracket Forward/Back SVG Arrows & Centered X, Full-Screen Uncropped Carrom ID Screenshot Viewer, and Square Avatars inside Carrom Frames!",
-  "updatedAt": 1796800000000
+  "notes": "v17.4: Complete Light Mode contrast & readability polish across Store, Limited Offers, Drops, Tournament Bracket, Orders & Admin Panel.",
+  "updatedAt": 1796815000000
 }
