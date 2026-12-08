@@ -1,4 +1,4 @@
-// AZ Carrom Store v17.2.2 — Ultra-Fast Parallel Gemini Vision Scanner
+// AZ Carrom Store v1.2.1 — Quota-Safe Smart-Fallback Gemini Vision Scanner
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -25,12 +25,23 @@ const MIME_TYPES = {
     '.xml': 'application/xml; charset=utf-8'
 };
 
-// Ultra-short prompt for minimum latency
 const CARROM_VISION_PROMPT =
     'Check if this image is a Miniclip Carrom Pool in-game profile screenshot. ' +
     'If NOT, return {"isCarromProfile":false,"rejectionReason":"Invalid Carrom Pool profile screenshot"}. ' +
-    'If YES, extract exact data and return ONLY raw JSON: ' +
+    'If YES, extract exact visible values and return ONLY raw JSON: ' +
     '{"isCarromProfile":true,"rejectionReason":null,"playerName":string|null,"gameUid":string|null,"rankName":string|null,"rankTierScore":1-10,"level":number,"totalWinningsRaw":string|null,"totalWinningsNumeric":number}.';
+
+const MODEL_PRIORITY = [
+    'gemini-2.5-flash-lite',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash',
+    'gemini-2.0-flash-lite',
+    'gemini-3.5-flash-lite'
+];
+
+// Remember healthy model & temporarily skip busy/404 models to save quota and latency
+let lastHealthyModel = MODEL_PRIORITY[0];
+const modelCooldownUntil = new Map();
 
 function setCorsHeaders(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -109,19 +120,14 @@ function extractJsonObject(text) {
     return JSON.parse(cleaned.slice(start, end + 1));
 }
 
-async function callSingleModel(apiKey, model, parts, expectJson, parentSignal, timeoutMs) {
+async function callSingleModel(apiKey, model, parts, expectJson, timeoutMs) {
     const ctrl = new AbortController();
-    const onParentAbort = () => ctrl.abort();
-    if (parentSignal) {
-        if (parentSignal.aborted) ctrl.abort();
-        else parentSignal.addEventListener('abort', onParentAbort, { once: true });
-    }
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
     try {
         const genCfg = {
             temperature: 0,
-            maxOutputTokens: expectJson ? 256 : 32
+            maxOutputTokens: expectJson ? 1024 : 32
         };
         if (expectJson) genCfg.responseMimeType = 'application/json';
         if (model.startsWith('gemini-2.5')) genCfg.thinkingConfig = { thinkingBudget: 0 };
@@ -141,15 +147,21 @@ async function callSingleModel(apiKey, model, parts, expectJson, parentSignal, t
 
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok) {
-            const msg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resp.status);
-            throw new Error(model + ': ' + msg);
+            const rawMsg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resp.status);
+            const err = new Error(model + ' (' + resp.status + '): ' + rawMsg);
+            err.httpStatus = resp.status;
+            throw err;
         }
 
         const outParts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
         const rawText = Array.isArray(outParts)
             ? outParts.filter(p => !p.thought).map(p => p.text || '').join('\n').trim()
             : '';
-        if (!rawText) throw new Error(model + ': Empty response');
+        if (!rawText) {
+            const err = new Error(model + ': Empty response');
+            err.httpStatus = 502;
+            throw err;
+        }
 
         if (expectJson) {
             const parsed = extractJsonObject(rawText);
@@ -158,43 +170,50 @@ async function callSingleModel(apiKey, model, parts, expectJson, parentSignal, t
         return { provider: 'aistudio', model, text: rawText, parsed: null };
     } finally {
         clearTimeout(timer);
-        if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort);
     }
 }
 
-async function raceModels(apiKey, models, parts, expectJson, timeoutMs) {
-    const raceCtrl = new AbortController();
-    try {
-        const winner = await Promise.any(
-            models.map((m) => callSingleModel(apiKey, m, parts, expectJson, raceCtrl.signal, timeoutMs))
-        );
-        raceCtrl.abort(); // Cancel slower losing requests immediately
-        return winner;
-    } catch (aggErr) {
-        raceCtrl.abort();
-        const msgs = (aggErr && Array.isArray(aggErr.errors))
-            ? aggErr.errors.map(e => (e && e.message) ? e.message : String(e))
-            : [String(aggErr)];
-        const err = new Error(msgs[0] || 'AI busy, please retry');
-        err.allErrors = msgs;
-        throw err;
-    }
-}
+async function runSmartGemini(apiKey, parts, expectJson = true) {
+    const now = Date.now();
+    const ordered = [lastHealthyModel, ...MODEL_PRIORITY.filter(m => m !== lastHealthyModel)];
+    const activeList = ordered.filter(m => (modelCooldownUntil.get(m) || 0) <= now);
+    const tryList = activeList.length > 0 ? activeList : ordered;
 
-async function runFastGemini(apiKey, parts, expectJson = true) {
-    // Tier 1: Race the 2 fastest lite models in parallel (if one has a demand spike, the other wins instantly!)
-    try {
-        return await raceModels(apiKey, ['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'], parts, expectJson, 9000);
-    } catch (firstErr) {
-        // Tier 2: Instant fallback race on full flash models
+    const errors = [];
+    let quotaCount = 0;
+
+    for (const model of tryList) {
         try {
-            return await raceModels(apiKey, ['gemini-2.5-flash', 'gemini-3.8-flash'], parts, expectJson, 12000);
-        } catch (secondErr) {
-            const err = new Error('AI server busy right now. Please tap Retry.');
-            err.allErrors = [...(firstErr.allErrors || []), ...(secondErr.allErrors || [])];
-            throw err;
+            const res = await callSingleModel(apiKey, model, parts, expectJson, 15000);
+            lastHealthyModel = model;
+            modelCooldownUntil.delete(model);
+            return res;
+        } catch (err) {
+            const status = Number(err && err.httpStatus) || 0;
+            const msg = (err && err.message) ? err.message : String(err);
+            errors.push(msg);
+
+            if (status === 404) {
+                modelCooldownUntil.set(model, Date.now() + 10 * 60 * 1000);
+            } else if (status === 429 || /quota|resource_exhausted|rate/i.test(msg)) {
+                quotaCount++;
+                modelCooldownUntil.set(model, Date.now() + 60 * 1000);
+            } else if (status === 503 || /high demand|unavailable|overloaded/i.test(msg)) {
+                modelCooldownUntil.set(model, Date.now() + 30 * 1000);
+            } else if (status === 401 || status === 403) {
+                const authErr = new Error('API Key rejected (' + status + '). Check GEMINI_API_KEY in Render.');
+                authErr.allErrors = errors;
+                throw authErr;
+            }
         }
     }
+
+    const summary = quotaCount > 0
+        ? 'Gemini Free API Quota Limit (429). Wait 1 min or update GEMINI_API_KEY in Render.'
+        : (errors[0] || 'AI scan failed. Please retry.');
+    const finalErr = new Error(summary);
+    finalErr.allErrors = errors;
+    throw finalErr;
 }
 
 async function callGeminiVision(apiKey, mimeType, base64Data) {
@@ -202,7 +221,7 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         { text: CARROM_VISION_PROMPT },
         { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
     ];
-    const res = await runFastGemini(apiKey, parts, true);
+    const res = await runSmartGemini(apiKey, parts, true);
     const parsed = res.parsed;
 
     const winningsNum = Number(parsed.totalWinningsNumeric) > 0
@@ -306,9 +325,10 @@ const server = http.createServer(async (req, res) => {
         const key = String(process.env.GEMINI_API_KEY || '').trim();
         sendJson(res, 200, {
             ok: true,
-            version: '1.2',
+            version: '1.2.1',
             aiConfigured: Boolean(key),
-            keyPrefix: key ? key.slice(0, 4) : ''
+            keyPrefix: key ? key.slice(0, 4) : '',
+            activeModel: lastHealthyModel
         });
         return;
     }
@@ -321,10 +341,10 @@ const server = http.createServer(async (req, res) => {
         }
         const t0 = Date.now();
         try {
-            const ping = await runFastGemini(apiKey, [{ text: 'Reply ONLY: READY' }], false);
+            const ping = await runSmartGemini(apiKey, [{ text: 'Reply ONLY: READY' }], false);
             sendJson(res, 200, { ok: true, model: ping.model, ms: Date.now() - t0, reply: ping.text.slice(0, 20) });
         } catch (err) {
-            sendJson(res, 502, { ok: false, ms: Date.now() - t0, error: err.message, details: (err.allErrors || []).slice(0, 4) });
+            sendJson(res, 502, { ok: false, ms: Date.now() - t0, error: err.message, details: (err.allErrors || []).slice(0, 5) });
         }
         return;
     }
@@ -346,7 +366,11 @@ const server = http.createServer(async (req, res) => {
             const profile = await callGeminiVision(apiKey, match[1], match[2]);
             sendJson(res, 200, { ok: true, profile });
         } catch (err) {
-            sendJson(res, 502, { ok: false, error: err && err.message ? err.message : 'AI scan failed' });
+            sendJson(res, 502, {
+                ok: false,
+                error: err && err.message ? err.message : 'AI scan failed',
+                details: (err && Array.isArray(err.allErrors)) ? err.allErrors.slice(0, 3) : []
+            });
         }
         return;
     }
@@ -355,5 +379,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log('AZ Carrom Store v1.2 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v1.2.1 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
 });
