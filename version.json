@@ -1,7 +1,7 @@
 {
-  "v": "1.0",
+  "v": "1.1",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "AZ Carrom Store v1.0 Official Release: Free-type Limited Offers (Carrom Pass, Strikers & Events) with Custom Theme Color Picker, Full-Width Banners, AI Tournament Matchmaking & Light/Dark Polish!",
-  "updatedAt": 1796845000000
+  "notes": "AZ Carrom Store v1.1: Automatic Tournament Lifecycle (Always Open until slots fill -> Auto AI Matchmake & LIVE on Full), Zero-Admin Free Auto-Join, and 1-Tap Admin +Add Player!",
+  "updatedAt": 1796860000000
 }
