@@ -1,4 +1,4 @@
-// AZ Carrom Store v1.2.3 — Auto-Discovering & 503-Resilient Gemini Vision Scanner
+// AZ Carrom Store v1.3 — Instant-Hit Resilient Gemini Vision Scanner
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -34,8 +34,9 @@ const CARROM_VISION_PROMPT =
 const FALLBACK_SEED_MODELS = ['gemini-3.5-flash-lite'];
 let cachedDiscoveredModels = [];
 let discoveredAt = 0;
+let discoveryInFlight = null;
 let lastHealthyModel = 'gemini-3.5-flash-lite';
-const deadModelsUntil = new Map(); // Only for 404 / retired models (never for 503 spikes)
+const deadModelsUntil = new Map();
 
 function setCorsHeaders(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -127,7 +128,7 @@ function scoreVisionModel(id) {
     else if (s.includes('flash')) score += 220;
     else if (s.includes('pro')) score += 60;
     else score += 100;
-    if (s.includes('gemini-2.5')) score -= 250; // Retired for new keys
+    if (s.includes('gemini-2.5')) score -= 250;
     if (s.includes('preview') || s.includes('exp')) score -= 12;
     if (s === 'gemini-3.5-flash-lite') score += 50;
     return score;
@@ -135,35 +136,39 @@ function scoreVisionModel(id) {
 
 async function getLiveGeminiModels(apiKey, forceRefresh = false) {
     const now = Date.now();
-    if (!forceRefresh && cachedDiscoveredModels.length > 0 && (now - discoveredAt) < 15 * 60 * 1000) {
+    if (!forceRefresh && cachedDiscoveredModels.length > 0 && (now - discoveredAt) < 20 * 60 * 1000) {
         return cachedDiscoveredModels;
     }
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 7000);
-    try {
-        const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
-            headers: { 'x-goog-api-key': apiKey },
-            signal: ctrl.signal
-        });
-        const data = await resp.json().catch(() => ({}));
-        if (resp.ok && Array.isArray(data.models)) {
-            const banned = /embedding|aqa|imagen|veo|tts|audio|live|robotics|computer-use|deep-research|learnlm|gemma|bison|gecko|image-generation|gemini-1\./i;
-            const list = data.models
-                .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-                .map(m => String(m.name || '').replace(/^models\//, '').trim())
-                .filter(id => id.startsWith('gemini-') && !banned.test(id));
-            const unique = Array.from(new Set([...list, ...FALLBACK_SEED_MODELS]));
-            unique.sort((a, b) => scoreVisionModel(b) - scoreVisionModel(a));
-            cachedDiscoveredModels = unique;
-            discoveredAt = Date.now();
-            return cachedDiscoveredModels;
+    if (discoveryInFlight && !forceRefresh) return discoveryInFlight;
+
+    discoveryInFlight = (async () => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 5000);
+        try {
+            const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100', {
+                headers: { 'x-goog-api-key': apiKey },
+                signal: ctrl.signal
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (resp.ok && Array.isArray(data.models)) {
+                const banned = /embedding|aqa|imagen|veo|tts|audio|live|robotics|computer-use|deep-research|learnlm|gemma|bison|gecko|image-generation|gemini-1\./i;
+                const list = data.models
+                    .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+                    .map(m => String(m.name || '').replace(/^models\//, '').trim())
+                    .filter(id => id.startsWith('gemini-') && !banned.test(id));
+                const unique = Array.from(new Set([...list, ...FALLBACK_SEED_MODELS]));
+                unique.sort((a, b) => scoreVisionModel(b) - scoreVisionModel(a));
+                cachedDiscoveredModels = unique;
+                discoveredAt = Date.now();
+                return cachedDiscoveredModels;
+            }
+        } catch (e) {} finally {
+            clearTimeout(timer);
+            discoveryInFlight = null;
         }
-    } catch (e) {
-        // Fallback to seed list if discovery temporarily fails
-    } finally {
-        clearTimeout(timer);
-    }
-    return cachedDiscoveredModels.length > 0 ? cachedDiscoveredModels : FALLBACK_SEED_MODELS;
+        return cachedDiscoveredModels.length > 0 ? cachedDiscoveredModels : FALLBACK_SEED_MODELS;
+    })();
+    return discoveryInFlight;
 }
 
 async function callSingleModel(apiKey, model, parts, expectJson, timeoutMs) {
@@ -173,7 +178,7 @@ async function callSingleModel(apiKey, model, parts, expectJson, timeoutMs) {
     try {
         const genCfg = {
             temperature: 0,
-            maxOutputTokens: expectJson ? 1024 : 32
+            maxOutputTokens: expectJson ? 512 : 32
         };
         if (expectJson) genCfg.responseMimeType = 'application/json';
 
@@ -225,32 +230,59 @@ async function callSingleModel(apiKey, model, parts, expectJson, timeoutMs) {
     }
 }
 
-async function runSmartGemini(apiKey, parts, expectJson = true) {
-    const discovered = await getLiveGeminiModels(apiKey);
-    const now = Date.now();
-    const alive = discovered.filter(m => (deadModelsUntil.get(m) || 0) <= now);
-    const basePool = alive.length > 0 ? alive : FALLBACK_SEED_MODELS;
-    const ordered = basePool.includes(lastHealthyModel)
-        ? [lastHealthyModel, ...basePool.filter(m => m !== lastHealthyModel)]
-        : basePool;
-    const candidates = ordered.slice(0, 4);
-
+async function runFastDirectGemini(apiKey, parts, expectJson = true) {
     const errors = [];
     let had503 = false;
     let had429 = false;
     let retryCandidate = null;
+    const tried = new Set();
 
-    for (const model of candidates) {
+    // STEP 1: Zero-delay direct hit on lastHealthyModel (no waiting for /models discovery!)
+    const primary = lastHealthyModel || 'gemini-3.5-flash-lite';
+    if ((deadModelsUntil.get(primary) || 0) <= Date.now()) {
+        tried.add(primary);
         try {
-            const res = await callSingleModel(apiKey, model, parts, expectJson, 14000);
+            const fastRes = await callSingleModel(apiKey, primary, parts, expectJson, 12000);
+            lastHealthyModel = primary;
+            return fastRes;
+        } catch (err) {
+            const status = Number(err && err.httpStatus) || 0;
+            const msg = (err && err.message) ? err.message : String(err);
+            errors.push(msg);
+            if (status === 401 || status === 403) {
+                const authErr = new Error('API Key rejected (' + status + '). Check GEMINI_API_KEY in Render.');
+                authErr.allErrors = errors;
+                throw authErr;
+            }
+            if (status === 404 || (status === 400 && /no longer available|not found|not supported/i.test(msg))) {
+                deadModelsUntil.set(primary, Date.now() + 6 * 60 * 60 * 1000);
+            } else if (status === 503 || /high demand|unavailable|overloaded/i.test(msg)) {
+                had503 = true;
+                retryCandidate = primary;
+            } else if (status === 429 || /quota|resource_exhausted|rate/i.test(msg)) {
+                had429 = true;
+            }
+        }
+    }
+
+    // STEP 2: Fallback ONLY if primary failed — use discovered active models
+    const discovered = await getLiveGeminiModels(apiKey);
+    const now = Date.now();
+    const backups = discovered
+        .filter(m => !tried.has(m) && (deadModelsUntil.get(m) || 0) <= now)
+        .slice(0, 3);
+
+    for (const model of backups) {
+        tried.add(model);
+        try {
+            const res = await callSingleModel(apiKey, model, parts, expectJson, 12000);
             lastHealthyModel = model;
             return res;
         } catch (err) {
             const status = Number(err && err.httpStatus) || 0;
             const msg = (err && err.message) ? err.message : String(err);
             errors.push(msg);
-
-            if (status === 404 || status === 400 && /no longer available|not found|not supported/i.test(msg)) {
+            if (status === 404 || (status === 400 && /no longer available|not found|not supported/i.test(msg))) {
                 deadModelsUntil.set(model, Date.now() + 6 * 60 * 60 * 1000);
             } else if (status === 401 || status === 403) {
                 const authErr = new Error('API Key rejected (' + status + '). Check GEMINI_API_KEY in Render.');
@@ -265,11 +297,11 @@ async function runSmartGemini(apiKey, parts, expectJson = true) {
         }
     }
 
-    // Automatic single server-side retry after brief backoff for transient 503 high-demand spikes
+    // STEP 3: Fast automatic server-side retry for brief 503 spikes
     if (had503 && retryCandidate) {
-        await sleep(1500);
+        await sleep(900);
         try {
-            const retryRes = await callSingleModel(apiKey, retryCandidate, parts, expectJson, 14000);
+            const retryRes = await callSingleModel(apiKey, retryCandidate, parts, expectJson, 12000);
             lastHealthyModel = retryCandidate;
             return retryRes;
         } catch (retryErr) {
@@ -278,7 +310,7 @@ async function runSmartGemini(apiKey, parts, expectJson = true) {
     }
 
     const summary = had503
-        ? 'Google AI temporary spike (503). Tap Retry in 2 sec.'
+        ? 'Google AI temporary spike (503). Tap Retry.'
         : had429
             ? 'Gemini Free Quota Limit (429). Wait 1 min and retry.'
             : (errors[0] || 'AI scan failed. Please tap Retry.');
@@ -292,7 +324,7 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         { text: CARROM_VISION_PROMPT },
         { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
     ];
-    const res = await runSmartGemini(apiKey, parts, true);
+    const res = await runFastDirectGemini(apiKey, parts, true);
     const parsed = res.parsed;
 
     const winningsNum = Number(parsed.totalWinningsNumeric) > 0
@@ -394,9 +426,12 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/health') {
         const key = String(process.env.GEMINI_API_KEY || '').trim();
+        if (key && cachedDiscoveredModels.length === 0) {
+            getLiveGeminiModels(key).catch(() => {});
+        }
         sendJson(res, 200, {
             ok: true,
-            version: '1.2.3',
+            version: '1.3',
             aiConfigured: Boolean(key),
             keyPrefix: key ? key.slice(0, 4) : '',
             activeModel: lastHealthyModel,
@@ -424,7 +459,7 @@ const server = http.createServer(async (req, res) => {
         }
         const t0 = Date.now();
         try {
-            const ping = await runSmartGemini(apiKey, [{ text: 'Reply ONLY: READY' }], false);
+            const ping = await runFastDirectGemini(apiKey, [{ text: 'Reply ONLY: READY' }], false);
             sendJson(res, 200, { ok: true, model: ping.model, ms: Date.now() - t0, reply: ping.text.slice(0, 20) });
         } catch (err) {
             sendJson(res, 502, { ok: false, ms: Date.now() - t0, error: err.message, details: (err.allErrors || []).slice(0, 5) });
@@ -462,5 +497,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log('AZ Carrom Store v1.2.3 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
+    const key = String(process.env.GEMINI_API_KEY || '').trim();
+    if (key) getLiveGeminiModels(key).catch(() => {});
+    console.log('AZ Carrom Store v1.3 running on port ' + PORT + ' | AI Key: ' + (key ? 'CONFIGURED' : 'MISSING'));
 });

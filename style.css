@@ -9355,3 +9355,311 @@ body {
     border-color: color-mix(in srgb, var(--offer-theme) 68%, transparent) !important;
 }
 /* AZ_V1_0_OFFER_THEME_END */
+
+/* AZ_V1_3_SCOUT_AND_SMOOTH_SWIPE_START */
+/* 1. Hardware-Accelerated Smooth Swipe Pager (Zero Lag, Zero Halfway Stuck) */
+.adm-swipe-viewport,
+.tourney-swipe-viewport,
+.az-swipe-viewport {
+    touch-action: pan-y;
+    overscroll-behavior-x: none;
+}
+.adm-swipe-track.is-dragging,
+.adm-swipe-track.is-animating,
+.tourney-swipe-track.is-dragging,
+.tourney-swipe-track.is-animating,
+.az-swipe-track.is-dragging,
+.az-swipe-track.is-animating {
+    will-change: transform;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.adm-swipe-track.is-dragging *,
+.tourney-swipe-track.is-dragging *,
+.az-swipe-track.is-dragging * {
+    pointer-events: none !important;
+}
+
+/* Clickable Player Affordance in Bracket & Roster */
+.tb-slot.is-scoutable {
+    cursor: pointer;
+    transition: background 0.14s ease, transform 0.12s ease;
+}
+.tb-slot.is-scoutable:active {
+    transform: scale(0.985);
+    background: rgba(0, 243, 255, 0.08);
+}
+.tb-champ-scout-zone {
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+.tr-roster-row {
+    cursor: pointer;
+}
+.tr-roster-row:active {
+    transform: scale(0.99);
+}
+.tm-player-box.is-scoutable {
+    cursor: pointer;
+}
+.tm-scout-hint {
+    font-size: 0.62rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    opacity: 0.85;
+    margin-top: 3px;
+}
+
+/* 2. Public Tournament Player Scouting Modal (Full ID + Zoomable Screenshot + Direct DM) */
+.az-scout-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9520;
+    background: rgba(3, 6, 14, 0.84);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+.az-scout-card {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    max-height: 88dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 20px 16px 18px;
+    border-radius: 22px;
+    background: var(--bg-main);
+    border: 1.5px solid var(--neon-border);
+    box-shadow: var(--neu-shadow-out), 0 18px 46px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+    animation: azDialogPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.az-scout-close {
+    position: absolute !important;
+    top: 12px;
+    right: 12px;
+    width: 32px !important;
+    height: 32px !important;
+}
+.az-scout-head {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding-right: 34px;
+}
+.az-scout-av-wrap {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: zoom-in;
+}
+.az-scout-av-img {
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--accent-cyan);
+    background: #0b1020;
+}
+.az-scout-av-wrap.has-frame .az-scout-av-img {
+    width: 78%;
+    height: 78%;
+    border-radius: 10%;
+    border: none;
+    z-index: 1;
+}
+.az-scout-av-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    z-index: 2;
+}
+.az-scout-ident {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.az-scout-name {
+    font-size: 1.05rem;
+    font-weight: 900;
+    color: var(--text-primary);
+    line-height: 1.2;
+    word-break: break-word;
+}
+.az-scout-sub {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.az-scout-wins-pill {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+}
+.az-scout-uid-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid rgba(0, 243, 255, 0.22);
+}
+.az-scout-uid-val {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.az-scout-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+.az-scout-stat-box {
+    padding: 9px 6px;
+    border-radius: 13px;
+    text-align: center;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.az-scout-stat-lbl {
+    font-size: 0.62rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+}
+.az-scout-stat-val {
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: var(--text-primary);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.az-scout-shot-card {
+    position: relative;
+    width: 100%;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #070b16;
+    border: 1.5px solid var(--neon-border);
+    box-shadow: var(--neu-shadow-out-sm);
+    cursor: zoom-in;
+}
+.az-scout-shot-img {
+    display: block;
+    width: 100%;
+    max-height: 210px;
+    object-fit: cover;
+    object-position: center top;
+}
+.az-scout-zoom-badge {
+    position: absolute;
+    right: 9px;
+    bottom: 9px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #ffffff;
+    background: rgba(9, 14, 28, 0.86);
+    border: 1px solid rgba(0, 243, 255, 0.55);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.az-scout-shot-empty {
+    padding: 14px;
+    border-radius: 14px;
+    text-align: center;
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+}
+.az-scout-dm-box {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.az-scout-dm-btn {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 14px;
+    font-size: 0.86rem;
+    font-weight: 900;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.az-scout-dm-btn.whatsapp {
+    background: linear-gradient(135deg, #22c55e, #15803d);
+    color: #ffffff;
+}
+.az-scout-dm-btn.telegram {
+    background: linear-gradient(135deg, #38bdf8, #0284c7);
+    color: #ffffff;
+}
+.az-scout-dm-sub {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 11px;
+    border-radius: 11px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+}
+
+:is(body.light-mode, html.light-mode body) .az-scout-stat-box {
+    border-color: rgba(15, 23, 42, 0.1);
+}
+:is(body.light-mode, html.light-mode body) .az-scout-wins-pill {
+    color: #b45309;
+    background: rgba(217, 119, 6, 0.14);
+    border-color: rgba(180, 83, 9, 0.4);
+}
+:is(body.light-mode, html.light-mode body) .az-scout-uid-bar {
+    border-color: rgba(2, 132, 199, 0.3);
+}
+/* AZ_V1_3_SCOUT_AND_SMOOTH_SWIPE_END */

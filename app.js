@@ -1809,7 +1809,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.2';
+const AZ_APP_VERSION = '1.3';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -1849,7 +1849,7 @@ function isAnyBlockingModalOpen() {
         'adminDashboard', 'productModal', 'leaderboardModal', 'azPurchaseHistoryModal',
         'azRecorderSettingsModal', 'tourneyMatchModal', 'tourneyJoinModal',
         'tourneyRosterModal', 'azProfileEditorOverlay', 'azPlayerProfileOverlay',
-        'azCustomDialogOverlay', 'azAvatarLightbox', 'azScreenshotLightbox', 'refShareSheet', 'loginGateModal',
+        'azCustomDialogOverlay', 'azAvatarLightbox', 'azScreenshotLightbox', 'azPlayerScoutModal', 'refShareSheet', 'loginGateModal',
         'azUniversalLoginOverlay', 'azRecLaunchCountdownOverlay'
     ];
     for (const id of ids) {
@@ -1868,22 +1868,87 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         if (viewportEl.scrollLeft !== 0) viewportEl.scrollLeft = 0;
     }, { passive: true });
 
+    let activeTouchId = null;
     let startX = 0;
     let startY = 0;
     let lastDx = 0;
     let startTime = 0;
+    let startIdx = 0;
     let dragRafId = 0;
     let pendingTx = 0;
     let animClearTimer = null;
+    let snapGuardTimer = null;
     let mode = 'idle'; // idle | undecided | horizontal | blocked
 
-    const markAnimatingBriefly = () => {
-        innerEl.classList.add('is-animating');
-        if (animClearTimer) clearTimeout(animClearTimer);
-        animClearTimer = setTimeout(() => {
-            innerEl.classList.remove('is-animating');
+    const clampIdx = (i) => Math.max(0, Math.min(pageCount - 1, Number(i) || 0));
+    const getPageWidth = () => Math.max(1, viewportEl.clientWidth || window.innerWidth || 1);
+
+    const cancelDragRaf = () => {
+        if (dragRafId) {
+            cancelAnimationFrame(dragRafId);
+            dragRafId = 0;
+        }
+    };
+
+    const forceExactVisualAlignment = (idx) => {
+        const safeIdx = clampIdx(idx);
+        const w = getPageWidth();
+        innerEl.style.transition = 'none';
+        innerEl.style.transform = 'translate3d(' + (-safeIdx * w) + 'px, 0, 0)';
+    };
+
+    const scheduleSnapWatchdog = () => {
+        if (snapGuardTimer) clearTimeout(snapGuardTimer);
+        snapGuardTimer = setTimeout(() => {
+            snapGuardTimer = null;
+            if (mode !== 'idle') return;
+            const cur = clampIdx(getIndex());
+            const w = getPageWidth();
+            const vpRect = viewportEl.getBoundingClientRect();
+            const inRect = innerEl.getBoundingClientRect();
+            if (vpRect.width > 0) {
+                const actualOffset = inRect.left - vpRect.left;
+                const expectedOffset = -cur * w;
+                if (Math.abs(actualOffset - expectedOffset) > 2) {
+                    forceExactVisualAlignment(cur);
+                }
+            }
+        }, 280);
+    };
+
+    const snapToIndex = (targetIdx, animate = true) => {
+        cancelDragRaf();
+        const safeIdx = clampIdx(targetIdx);
+        const w = getPageWidth();
+        mode = 'idle';
+        activeTouchId = null;
+        innerEl.classList.remove('is-dragging');
+
+        if (animClearTimer) {
+            clearTimeout(animClearTimer);
             animClearTimer = null;
-        }, 320);
+        }
+
+        if (animate) {
+            innerEl.classList.add('is-animating');
+            innerEl.style.transition = 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)';
+            innerEl.style.transform = 'translate3d(' + (-safeIdx * w) + 'px, 0, 0)';
+            if (typeof onCommitIndex === 'function') {
+                onCommitIndex(safeIdx);
+            }
+            animClearTimer = setTimeout(() => {
+                innerEl.classList.remove('is-animating');
+                innerEl.style.transition = '';
+                animClearTimer = null;
+            }, 240);
+            scheduleSnapWatchdog();
+        } else {
+            innerEl.classList.remove('is-animating');
+            forceExactVisualAlignment(safeIdx);
+            if (typeof onCommitIndex === 'function') {
+                onCommitIndex(safeIdx);
+            }
+        }
     };
 
     const shouldBlockStart = (target) => {
@@ -1892,14 +1957,24 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         if (hasActiveTextSelection()) return true;
         if (target && target.closest(
             'input, textarea, select, [contenteditable="true"], ' +
-            '.prod-color-slider, .palette-slider-track, .filter-chips-bar, ' +
-            '.tb-stage-wrap, .adm-sub-tabs, .tourney-mode-tabs, .pe-frame-slider, .pe-avatar-grid-4, .pe-frame-grid-4'
+            '.prod-color-slider, .palette-slider-track, .filter-chips-bar, .offer-tag-presets, ' +
+            '.tb-stage-wrap, .adm-sub-tabs, .tourney-mode-tabs, .pe-frame-slider, .pe-avatar-grid-4, .pe-frame-grid-4, ' +
+            '.az-scout-overlay, .az-shot-lightbox'
         )) return true;
         return false;
     };
 
+    const findTrackedTouch = (touchList) => {
+        if (!touchList) return null;
+        for (let i = 0; i < touchList.length; i++) {
+            if (touchList[i].identifier === activeTouchId) return touchList[i];
+        }
+        return null;
+    };
+
     viewportEl.addEventListener('touchstart', (e) => {
         if (!e.touches || e.touches.length !== 1) {
+            if (mode === 'horizontal') snapToIndex(startIdx, true);
             mode = 'blocked';
             return;
         }
@@ -1907,83 +1982,99 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
             mode = 'blocked';
             return;
         }
+        cancelDragRaf();
+        if (snapGuardTimer) { clearTimeout(snapGuardTimer); snapGuardTimer = null; }
         const t = e.touches[0];
+        activeTouchId = t.identifier;
         startX = t.clientX;
         startY = t.clientY;
         lastDx = 0;
         startTime = Date.now();
+        startIdx = clampIdx(getIndex());
         mode = 'undecided';
     }, { passive: true });
 
-    // PASSIVE: TRUE -> Unlocks 100% hardware GPU compositor vertical scrolling on Android WebView!
     viewportEl.addEventListener('touchmove', (e) => {
-        if (mode === 'blocked' || mode === 'idle' || !e.touches || e.touches.length !== 1) return;
-        const t = e.touches[0];
+        if (mode === 'blocked' || mode === 'idle') return;
+        const t = findTrackedTouch(e.touches);
+        if (!t) return;
+
         const dx = t.clientX - startX;
         const dy = t.clientY - startY;
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
 
         if (mode === 'undecided') {
-            if (Math.abs(dx) < 16 && Math.abs(dy) < 16) return;
-            if ((Date.now() - startTime > 260) || hasActiveTextSelection() || isEditableElement(document.activeElement)) {
-                mode = 'blocked';
-                return;
-            }
-            if (Math.abs(dy) * 1.45 >= Math.abs(dx)) {
+            if (absDx < 9 && absDy < 9) return;
+            if (absDy * 1.12 >= absDx) {
                 mode = 'blocked';
                 return;
             }
             mode = 'horizontal';
+            innerEl.classList.remove('is-animating');
             innerEl.classList.add('is-dragging');
+            innerEl.style.transition = 'none';
         }
 
         if (mode === 'horizontal') {
-            const w = viewportEl.clientWidth || window.innerWidth || 1;
-            const curIdx = getIndex();
+            if (e.cancelable) e.preventDefault();
+            const w = getPageWidth();
             let clampedDx = Math.max(-w, Math.min(w, dx));
-            if ((curIdx === 0 && clampedDx > 0) || (curIdx === pageCount - 1 && clampedDx < 0)) {
-                clampedDx *= 0.22;
+            if ((startIdx === 0 && clampedDx > 0) || (startIdx === pageCount - 1 && clampedDx < 0)) {
+                clampedDx = clampedDx * 0.22;
             }
             lastDx = clampedDx;
-            pendingTx = -curIdx * w + clampedDx;
+            pendingTx = (-startIdx * w) + clampedDx;
+
             if (!dragRafId) {
                 dragRafId = requestAnimationFrame(() => {
                     dragRafId = 0;
-                    if (mode === 'horizontal') {
-                        innerEl.style.transform = 'translate3d(' + pendingTx + 'px, 0, 0)';
-                    }
+                    if (mode !== 'horizontal') return;
+                    innerEl.style.transform = 'translate3d(' + pendingTx + 'px, 0, 0)';
                 });
             }
         }
-    }, { passive: true });
+    }, { passive: false });
 
-    const finishDrag = () => {
-        if (dragRafId) {
-            cancelAnimationFrame(dragRafId);
-            dragRafId = 0;
-        }
+    const finishGesture = (cancelled = false) => {
         if (mode !== 'horizontal') {
             mode = 'idle';
+            activeTouchId = null;
             return;
         }
-        mode = 'idle';
-        innerEl.classList.remove('is-dragging');
-        markAnimatingBriefly();
+        const w = getPageWidth();
+        const elapsed = Math.max(1, Date.now() - startTime);
+        const velocity = Math.abs(lastDx) / elapsed;
+        let targetIdx = startIdx;
 
-        const w = viewportEl.clientWidth || window.innerWidth || 1;
-        const curIdx = getIndex();
-        const dt = Math.max(1, Date.now() - startTime);
-        const velocity = Math.abs(lastDx) / dt;
-
-        let nextIdx = curIdx;
-        if (Math.abs(lastDx) > w * 0.23 || (Math.abs(lastDx) > 45 && velocity > 0.35)) {
-            const step = lastDx < 0 ? 1 : -1;
-            nextIdx = Math.max(0, Math.min(pageCount - 1, curIdx + step));
+        if (!cancelled) {
+            const distThreshold = Math.max(44, w * 0.17);
+            const isFastFlick = velocity >= 0.34 && Math.abs(lastDx) >= 24;
+            if (lastDx < 0 && (Math.abs(lastDx) >= distThreshold || isFastFlick)) {
+                targetIdx = Math.min(pageCount - 1, startIdx + 1);
+            } else if (lastDx > 0 && (Math.abs(lastDx) >= distThreshold || isFastFlick)) {
+                targetIdx = Math.max(0, startIdx - 1);
+            }
         }
-        onCommitIndex(nextIdx, nextIdx !== curIdx);
+        snapToIndex(targetIdx, true);
     };
 
-    viewportEl.addEventListener('touchend', finishDrag, { passive: true });
-    viewportEl.addEventListener('touchcancel', finishDrag, { passive: true });
+    viewportEl.addEventListener('touchend', (e) => {
+        if (activeTouchId !== null && findTrackedTouch(e.touches)) return;
+        finishGesture(false);
+    }, { passive: true });
+
+    viewportEl.addEventListener('touchcancel', () => finishGesture(true), { passive: true });
+
+    window.addEventListener('blur', () => {
+        if (mode === 'horizontal') finishGesture(true);
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && mode === 'horizontal') finishGesture(true);
+    });
+    window.addEventListener('resize', () => {
+        if (mode === 'idle') forceExactVisualAlignment(getIndex());
+    }, { passive: true });
 }
 
 function normalizeSpaRoute(pathOrHref) {
@@ -4524,6 +4615,171 @@ function openScreenshotLightbox(imgSrc, playerName, carromUid = '', metaLine = '
     overlay.classList.remove('hidden');
 }
 window.openScreenshotLightbox = openScreenshotLightbox;
+
+/* AZ_PLAYER_SCOUT_MODAL_V1_3_START */
+function openTournamentPlayerProfile(playerObj, tourney = null) {
+    if (!playerObj) return;
+    let overlay = document.getElementById('azPlayerScoutModal');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'azPlayerScoutModal';
+        overlay.className = 'az-scout-overlay hidden';
+        document.body.appendChild(overlay);
+    }
+
+    const uid = String(playerObj.uid || '').trim();
+    const cachedUser = uid ? (allUsers.find(u => (u.uid || u.id) === uid) || null) : null;
+    const pendingMatch = (tourney && Array.isArray(tourney.pendingRequests) && uid)
+        ? tourney.pendingRequests.find(r => r.uid === uid)
+        : null;
+
+    const renderModalBody = (userDoc) => {
+        const name = String(playerObj.name || (userDoc && userDoc.name) || 'Player').trim();
+        const username = String(playerObj.username || (userDoc && userDoc.username) || '@player').trim();
+        const carromUid = String(playerObj.carromUid || (userDoc && userDoc.carromUid) || '').trim();
+        const avatarSrc = String(
+            (userDoc && typeof resolveUserAvatar === 'function' ? resolveUserAvatar(userDoc) : '') ||
+            playerObj.logo ||
+            (userDoc && userDoc.photoURL) ||
+            'images/Logo.png'
+        );
+        const frameSrc = (userDoc && typeof resolveUserFrame === 'function')
+            ? resolveUserFrame(userDoc)
+            : (userDoc && userDoc.avatarFrame ? String(userDoc.avatarFrame) : '');
+        const winsCount = Number(userDoc && userDoc.tournamentWins) || 0;
+
+        const ai = playerObj.aiProfile || (userDoc && userDoc.aiProfile) || (pendingMatch && pendingMatch.aiProfile) || {};
+        const rankText = String(ai.rankName || 'Unranked');
+        const levelText = Number(ai.level) > 0 ? ('Lv.' + Number(ai.level)) : '—';
+        const winText = ai.totalWinningsRaw || (Number(ai.totalWinningsNumeric) > 0 ? formatWinningsShort(ai.totalWinningsNumeric) : '—');
+
+        const shotSrc = String(
+            (userDoc && userDoc.carromProfileScreenshot) ||
+            playerObj.profileScreenshot ||
+            (pendingMatch && pendingMatch.profileScreenshot) ||
+            ''
+        ).trim();
+
+        const dmPlat = String(playerObj.dmPlatform || (userDoc && userDoc.dmPlatform) || (pendingMatch && pendingMatch.dmPlatform) || 'whatsapp').toLowerCase();
+        const dmRaw = String(playerObj.dmContactRaw || (userDoc && userDoc.dmContactRaw) || (pendingMatch && pendingMatch.dmContactRaw) || '').trim();
+        let dmLink = String(playerObj.dmLink || (userDoc && userDoc.dmLink) || (pendingMatch && pendingMatch.dmLink) || '').trim();
+        if (!dmLink && dmRaw) {
+            dmLink = normalizeDmContactLink(dmPlat, dmRaw);
+        }
+
+        const isTg = dmPlat === 'telegram' || /t\.me\//i.test(dmLink);
+        let finalDmHref = dmLink;
+        if (finalDmHref && !isTg && /^https:\/\/wa\.me\//i.test(finalDmHref) && !finalDmHref.includes('text=')) {
+            const msg = 'Hi ' + name + '! Ready for our ' + ((tourney && tourney.title) ? tourney.title : 'AZ Carrom Tournament') + ' match?';
+            finalDmHref += (finalDmHref.includes('?') ? '&' : '?') + 'text=' + encodeURIComponent(msg);
+        }
+
+        const shotHtml = shotSrc
+            ? '<div class="az-scout-shot-card" id="azScoutShotTrigger" title="Tap to zoom full Carrom ID">' +
+                  '<img src="' + escapeHtml(shotSrc) + '" class="az-scout-shot-img" alt="Carrom Profile Screenshot">' +
+                  '<span class="az-scout-zoom-badge">🔍 Tap to Zoom Full ID</span>' +
+              '</div>'
+            : '<div class="az-scout-shot-empty" id="azScoutShotPlaceholder">' +
+                  (uid && !uid.startsWith('manual_') && !userDoc ? '⏳ Loading Carrom Pool ID screenshot...' : '📸 Carrom Pool ID screenshot not uploaded yet.') +
+              '</div>';
+
+        const dmHtml = finalDmHref
+            ? '<div class="az-scout-dm-box">' +
+                  '<a href="' + escapeHtml(finalDmHref) + '" target="_blank" rel="noopener noreferrer" class="az-scout-dm-btn ' + (isTg ? 'telegram' : 'whatsapp') + '">' +
+                      (isTg ? '✈️ Message on Telegram' : '💬 Message on WhatsApp') +
+                  '</a>' +
+                  (dmRaw
+                      ? '<div class="az-scout-dm-sub"><span>' + (isTg ? 'Telegram: ' : 'WhatsApp: ') + escapeHtml(dmRaw) + '</span>' +
+                        '<button type="button" id="azScoutCopyDmBtn" class="upi-copy-btn">Copy</button></div>'
+                      : '') +
+              '</div>'
+            : '<div class="az-scout-shot-empty">💬 No WhatsApp / Telegram DM added for this player.</div>';
+
+        overlay.innerHTML =
+            '<div class="az-scout-card">' +
+                '<button type="button" id="azScoutCloseBtn" class="az-rankup-close-red az-scout-close" aria-label="Close">' +
+                    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
+                '</button>' +
+                '<div class="az-scout-head">' +
+                    '<div class="az-scout-av-wrap' + (frameSrc ? ' has-frame' : '') + '" id="azScoutAvTrigger">' +
+                        '<img src="' + escapeHtml(avatarSrc) + '" class="az-scout-av-img" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
+                        (frameSrc ? '<img src="' + escapeHtml(frameSrc) + '" class="az-scout-av-frame" alt="">' : '') +
+                    '</div>' +
+                    '<div class="az-scout-ident">' +
+                        '<div class="az-scout-name">' + escapeHtml(name) + '</div>' +
+                        '<div class="az-scout-sub">' +
+                            '<span>' + escapeHtml(username) + '</span>' +
+                            (winsCount > 0 ? '<span class="az-scout-wins-pill">🏆 ' + winsCount + ' Win' + (winsCount > 1 ? 's' : '') + '</span>' : '') +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="az-scout-uid-bar">' +
+                    '<span class="az-scout-uid-val">🎯 ' + escapeHtml(carromUid || 'UID Not Set') + '</span>' +
+                    (carromUid ? '<button type="button" id="azScoutCopyUidBtn" class="upi-copy-btn">📋 Copy UID</button>' : '') +
+                '</div>' +
+                '<div class="az-scout-stats-grid">' +
+                    '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">🏅 Rank</div><div class="az-scout-stat-val">' + escapeHtml(rankText) + '</div></div>' +
+                    '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">⚡ Level</div><div class="az-scout-stat-val">' + escapeHtml(levelText) + '</div></div>' +
+                    '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">🪙 Winnings</div><div class="az-scout-stat-val">' + escapeHtml(winText) + '</div></div>' +
+                '</div>' +
+                shotHtml +
+                dmHtml +
+            '</div>';
+
+        const closeScout = () => overlay.classList.add('hidden');
+        document.getElementById('azScoutCloseBtn')?.addEventListener('click', closeScout);
+        overlay.onclick = (e) => { if (e.target === overlay) closeScout(); };
+
+        document.getElementById('azScoutAvTrigger')?.addEventListener('click', () => {
+            if (typeof openAvatarLightbox === 'function') openAvatarLightbox(avatarSrc, name, frameSrc || '');
+        });
+
+        const copyUidBtn = document.getElementById('azScoutCopyUidBtn');
+        if (copyUidBtn && carromUid) {
+            copyUidBtn.addEventListener('click', () => {
+                navigator.clipboard.writeText(carromUid).catch(() => {});
+                copyUidBtn.textContent = '✅ Copied';
+                setTimeout(() => { copyUidBtn.textContent = '📋 Copy UID'; }, 1300);
+            });
+        }
+
+        const copyDmBtn = document.getElementById('azScoutCopyDmBtn');
+        if (copyDmBtn && dmRaw) {
+            copyDmBtn.addEventListener('click', () => {
+                navigator.clipboard.writeText(dmRaw).catch(() => {});
+                copyDmBtn.textContent = '✅';
+                setTimeout(() => { copyDmBtn.textContent = 'Copy'; }, 1300);
+            });
+        }
+
+        if (shotSrc) {
+            document.getElementById('azScoutShotTrigger')?.addEventListener('click', () => {
+                const meta = rankText + (levelText !== '—' ? (' • ' + levelText) : '') + (winText !== '—' ? (' • 🪙 ' + winText) : '');
+                openScreenshotLightbox(shotSrc, name + ' — Carrom Pool ID', carromUid, meta);
+            });
+        }
+    };
+
+    renderModalBody(cachedUser);
+    overlay.classList.remove('hidden');
+
+    if (uid && !uid.startsWith('manual_') && (!cachedUser || !cachedUser.carromProfileScreenshot)) {
+        getDoc(doc(db, "users", uid)).then((snap) => {
+            if (snap.exists() && !overlay.classList.contains('hidden')) {
+                renderModalBody({ id: snap.id, uid: snap.id, ...snap.data() });
+            } else if (!snap.exists() && !overlay.classList.contains('hidden')) {
+                const ph = document.getElementById('azScoutShotPlaceholder');
+                if (ph) ph.textContent = '📸 Carrom Pool ID screenshot not uploaded yet.';
+            }
+        }).catch(() => {
+            const ph = document.getElementById('azScoutShotPlaceholder');
+            if (ph) ph.textContent = '📸 Carrom Pool ID screenshot not available.';
+        });
+    }
+}
+window.openTournamentPlayerProfile = openTournamentPlayerProfile;
+/* AZ_PLAYER_SCOUT_MODAL_V1_3_END */
+
 
 function getPlayerTierInfo(rank, points) {
     if (rank === 1) return { label: '👑 Champion', cls: 'tier-gold' };
@@ -7955,21 +8211,20 @@ function openRosterModal(t) {
     } else {
         listEl.innerHTML = '';
         players.forEach((p, idx) => {
+            const ai = p.aiProfile || {};
+            const rankSub = ai.rankName && ai.rankName !== 'Unranked' ? (' • 🏅 ' + ai.rankName) : '';
             const row = document.createElement('div');
-            row.className = 'adm-item-card';
+            row.className = 'adm-item-card tr-roster-row';
+            row.title = 'Tap to view Carrom ID & Message';
             row.innerHTML =
                 '<img src="' + escapeHtml(p.logo || 'images/Logo.png') + '" class="adm-item-thumb" style="border-radius:50%;" alt="" onerror="this.src=\'images/Logo.png\'">' +
                 '<div class="adm-item-info">' +
                     '<div class="adm-item-title">#' + (idx + 1) + ' ' + escapeHtml(p.name || 'Player') + '</div>' +
-                    '<div class="adm-item-sub" style="color:var(--accent-cyan);">🎯 ' + escapeHtml(p.carromUid || '') + '</div>' +
+                    '<div class="adm-item-sub" style="color:var(--accent-cyan);">🎯 ' + escapeHtml(p.carromUid || '') + escapeHtml(rankSub) + '</div>' +
                 '</div>' +
-                '<button type="button" class="upi-copy-btn">Copy UID</button>';
-            const cBtn = row.querySelector('.upi-copy-btn');
-            cBtn?.addEventListener('click', () => {
-                navigator.clipboard.writeText(p.carromUid || '').catch(() => {});
-                cBtn.textContent = 'Copied ✓';
-                setTimeout(() => { cBtn.textContent = 'Copy UID'; }, 1300);
-            });
+                '<button type="button" class="upi-copy-btn">View ID</button>';
+
+            row.addEventListener('click', () => openTournamentPlayerProfile(p, t));
             listEl.appendChild(row);
         });
     }
@@ -7977,6 +8232,7 @@ function openRosterModal(t) {
 }
 
 function renderTournamentHub() {
+    warmUpAiServerSilent();
     syncCarromUidPill();
     renderArenaAnnouncement();
     const listEl = document.getElementById('tourneyCardsList');
@@ -8216,6 +8472,17 @@ function openJoinRequestSentView(t, req) {
     modal.classList.remove('hidden');
 }
 
+let __azLastAiWarmupAt = 0;
+function warmUpAiServerSilent() {
+    const now = Date.now();
+    if (now - __azLastAiWarmupAt < 110000) return;
+    __azLastAiWarmupAt = now;
+    const ep = isNativeAndroidApp()
+        ? 'https://azcarromstore.onrender.com/api/health'
+        : '/api/health';
+    fetch(ep, { method: 'GET', cache: 'no-store' }).catch(() => {});
+}
+
 function compressProfileScreenshotToDataUrl(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -8224,7 +8491,7 @@ function compressProfileScreenshotToDataUrl(file) {
             const img = new Image();
             img.onerror = () => reject(new Error('Invalid image'));
             img.onload = () => {
-                const maxDim = 900;
+                const maxDim = 640;
                 const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
                 const w = Math.max(120, Math.round(img.width * scale));
                 const h = Math.max(120, Math.round(img.height * scale));
@@ -8233,7 +8500,7 @@ function compressProfileScreenshotToDataUrl(file) {
                 canvas.height = h;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, w, h);
-                resolve(canvas.toDataURL('image/jpeg', 0.80));
+                resolve(canvas.toDataURL('image/jpeg', 0.68));
             };
             img.src = ev.target.result;
         };
@@ -8359,6 +8626,7 @@ function openJoinTournamentModal(t) {
             username: '@' + String(auth.currentUser.displayName || 'player').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)
         };
     }
+    warmUpAiServerSilent();
     const modal = document.getElementById('tourneyJoinModal');
     if (!modal) return;
 
@@ -8624,8 +8892,11 @@ function openJoinTournamentModal(t) {
             const uUpd = {
                 carromUid: cuid,
                 dmPlatform: dmPlat,
-                dmContactRaw: dmRaw
+                dmContactRaw: dmRaw,
+                dmLink: dmLink,
+                aiProfile: aiObj
             };
+            if (uploadedShotData) uUpd.carromProfileScreenshot = uploadedShotData;
             if (fee.isFree) {
                 uUpd.tournamentsPlayed = increment(1);
                 uUpd.lastTourneyAt = Date.now();
@@ -8651,6 +8922,7 @@ function openJoinTournamentModal(t) {
                     logo: defaultLogo,
                     dmLink: dmLink,
                     dmPlatform: dmPlat,
+                    dmContactRaw: dmRaw,
                     aiProfile: aiObj,
                     joinedAt: Date.now()
                 };
@@ -8939,7 +9211,7 @@ function renderTournamentBracket() {
                     adminBtnsHtml = '<div class="tb-admin-ctrl-group">' + prevBtn + nextBtn + delBtn + '</div>';
                 }
 
-                return '<div class="tb-slot' + (isWin ? ' winner' : '') + (isPromo ? ' promoted' : '') + '">' +
+                return '<div class="tb-slot is-scoutable' + (isWin ? ' winner' : '') + (isPromo ? ' promoted' : '') + '" data-scout-slot="' + slotKey + '" title="Tap to view Carrom ID & DM">' +
                     '<img src="' + escapeHtml(pObj.logo || 'images/Logo.png') + '" class="tb-slot-logo" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
                     '<div class="tb-slot-meta">' +
                         '<span class="tb-slot-name">' + escapeHtml(pObj.name || 'Player') + '</span>' +
@@ -8960,6 +9232,15 @@ function renderTournamentBracket() {
                 buildSlotHtml(m.p1, p1Win, recentPromo1, mIdx * 2 + 1, 'p1') +
                 buildSlotHtml(m.p2, p2Win, recentPromo2, mIdx * 2 + 2, 'p2');
 
+            mCard.querySelectorAll('.tb-slot[data-scout-slot]').forEach(slotEl => {
+                slotEl.addEventListener('click', (ev) => {
+                    if (ev.target.closest('.tb-admin-ctrl-group, .tb-slot-ctrl-btn')) return;
+                    ev.stopPropagation();
+                    const sk = slotEl.dataset.scoutSlot;
+                    const targetP = sk === 'p1' ? m.p1 : m.p2;
+                    if (targetP) openTournamentPlayerProfile(targetP, tourney);
+                });
+            });
             mCard.querySelectorAll('.tb-slot-prev-btn').forEach(btn => {
                 btn.addEventListener('click', (ev) => {
                     ev.stopPropagation();
@@ -9023,6 +9304,16 @@ function renderTournamentBracket() {
             '</div>' +
         '</div></div>';
 
+    if (tourney.winner) {
+        const cCard = champCol.querySelector('.tb-champ-card');
+        if (cCard) {
+            cCard.style.cursor = 'pointer';
+            cCard.addEventListener('click', (ev) => {
+                if (ev.target.closest('#tbChampStepBackBtn')) return;
+                openTournamentPlayerProfile(tourney.winner, tourney);
+            });
+        }
+    }
     champCol.querySelector('#tbChampStepBackBtn')?.addEventListener('click', (ev) => {
         ev.stopPropagation();
         adminStepBackBracketPlayer(tourney.id, rounds.length, 0, 'champ', true);
@@ -9050,19 +9341,27 @@ function openMatchRoomModal(tourney, rIdx, mIdx, match) {
         const p1Del = (ownerDel && p1.uid) ? '<button type="button" class="tm-admin-del-btn" data-slot="p1">✕ Remove</button>' : '';
         const p2Del = (ownerDel && p2.uid) ? '<button type="button" class="tm-admin-del-btn" data-slot="p2">✕ Remove</button>' : '';
         vsBox.innerHTML =
-            '<div class="tm-player-box">' +
+            '<div class="tm-player-box is-scoutable" title="Tap to view Carrom ID & DM">' +
                 '<img src="' + escapeHtml(p1.logo || 'images/Logo.png') + '" class="tm-p-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
                 '<div class="tm-p-name">' + escapeHtml(p1.name) + '</div>' +
                 '<div class="tm-p-uid" data-copy="' + escapeHtml(p1.carromUid || '') + '">📋 ' + escapeHtml(p1.carromUid || 'TBD') + '</div>' +
                 p1Del +
             '</div>' +
             '<div class="tm-vs-pill">VS</div>' +
-            '<div class="tm-player-box">' +
+            '<div class="tm-player-box is-scoutable" title="Tap to view Carrom ID & DM">' +
                 '<img src="' + escapeHtml(p2.logo || 'images/Logo.png') + '" class="tm-p-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
                 '<div class="tm-p-name">' + escapeHtml(p2.name) + '</div>' +
                 '<div class="tm-p-uid" data-copy="' + escapeHtml(p2.carromUid || '') + '">📋 ' + escapeHtml(p2.carromUid || 'TBD') + '</div>' +
                 p2Del +
             '</div>';
+        vsBox.querySelectorAll('.tm-player-box').forEach((boxEl, bIdx) => {
+            const targetP = bIdx === 0 ? p1 : p2;
+            if (!targetP || !targetP.uid) return;
+            boxEl.addEventListener('click', (ev) => {
+                if (ev.target.closest('.tm-p-uid, .tm-admin-del-btn')) return;
+                openTournamentPlayerProfile(targetP, tourney);
+            });
+        });
         vsBox.querySelectorAll('.tm-p-uid').forEach(el => {
             el.addEventListener('click', () => {
                 const v = el.dataset.copy;
@@ -9495,6 +9794,7 @@ async function approveJoinRequest(tourneyId, playerUid) {
         logo: targetReq.logo || 'images/Logo.png',
         dmLink: targetReq.dmLink || '',
         dmPlatform: targetReq.dmPlatform || 'whatsapp',
+        dmContactRaw: targetReq.dmContactRaw || '',
         aiProfile: targetReq.aiProfile || null,
         joinedAt: Date.now()
     };
@@ -9511,6 +9811,11 @@ async function approveJoinRequest(tourneyId, playerUid) {
             lastTourneyAt: Date.now()
         };
         if (approvedPlayer.logo) userUpdates.tourneyLogo = approvedPlayer.logo;
+        if (targetReq.profileScreenshot) userUpdates.carromProfileScreenshot = targetReq.profileScreenshot;
+        if (targetReq.dmLink) userUpdates.dmLink = targetReq.dmLink;
+        if (targetReq.dmPlatform) userUpdates.dmPlatform = targetReq.dmPlatform;
+        if (targetReq.dmContactRaw) userUpdates.dmContactRaw = targetReq.dmContactRaw;
+        if (targetReq.aiProfile) userUpdates.aiProfile = targetReq.aiProfile;
         if (!existingUser || !existingUser.firstTourneyAt) userUpdates.firstTourneyAt = Date.now();
         updateDoc(doc(db, "users", approvedPlayer.uid), userUpdates).catch(() => {});
         if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
@@ -10870,6 +11175,7 @@ window.adminRemovePlayerFromBracket = adminRemovePlayerFromBracket;
 window.__azCloseTopSheetOnly = function() {
     const simpleIds = [
         'azScreenshotLightbox',
+        'azPlayerScoutModal',
         'azAvatarLightbox',
         'azRecLaunchCountdownOverlay',
         'azCustomDialogOverlay',

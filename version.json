@@ -1,7 +1,7 @@
 {
-  "v": "1.2",
+  "v": "1.3",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "AZ Carrom Store v1.2: Fixed Google account switching cache & instant Tournament Registration Form opening for every account!",
-  "updatedAt": 1796875000000
+  "notes": "AZ Carrom Store v1.3: Public Player Scouting Profiles (Full Zoomable Carrom ID + Direct WhatsApp/Telegram DM), Ultra-Fast AI Scanner Warmup & Zero-Lag Smooth Swipe Pager!",
+  "updatedAt": 1796890000000
 }
