@@ -13,7 +13,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=16.0">
+    <link rel="stylesheet" href="style.css?v=17.0">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -292,12 +292,13 @@
                     <span class="fsp-status-pill"><span class="live-dot"></span>Owner</span>
                 </div>
 
-                <!-- 4-Page Swipe Indicator Tabs -->
-                <div class="adm-pager-tabs" role="tablist" aria-label="Admin Pages">
+                <!-- 5-Page Swipe Indicator Tabs -->
+                <div class="adm-pager-tabs adm-pager-tabs-5" role="tablist" aria-label="Admin Pages">
                     <button type="button" id="tabProducts" class="adm-tab-btn active" data-page="0">Store</button>
-                    <button type="button" id="tabGiveaways" class="adm-tab-btn" data-page="1">Drops</button>
-                    <button type="button" id="tabRewards" class="adm-tab-btn" data-page="2">Tourney</button>
-                    <button type="button" id="tabMore" class="adm-tab-btn" data-page="3">More</button>
+                    <button type="button" id="tabOffers" class="adm-tab-btn" data-page="1">Offers</button>
+                    <button type="button" id="tabGiveaways" class="adm-tab-btn" data-page="2">Drops</button>
+                    <button type="button" id="tabRewards" class="adm-tab-btn" data-page="3">Tourney</button>
+                    <button type="button" id="tabMore" class="adm-tab-btn" data-page="4">More</button>
                 </div>
 
                 <!-- Swipeable Horizontal 4-Page Track -->
@@ -403,8 +404,121 @@
                         <div id="adminProductList" class="adm-items-list"></div>
                     </section>
 
+                    <!-- ========== PAGE 2: LIMITED TIME STRIKER & TRAIL OFFERS ========== -->
+                    <section id="adminPageOffers" class="adm-swipe-page" data-page-index="1">
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="offerFormTitle" class="adm-card-title">Add Limited Offer</h3>
+                                <span class="adm-mini-badge">Timer</span>
+                            </div>
+                            <form id="offerForm" class="adm-form">
+                                <input type="hidden" id="offerEditId" value="">
+                                <input type="hidden" id="offerNameColor" value="">
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Category</label>
+                                        <select id="offerCategory" class="cyber-input adm-input">
+                                            <option value="striker">🎯 Striker</option>
+                                            <option value="trail">✨ Trail</option>
+                                        </select>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Offer Name</label>
+                                        <input type="text" id="offerName" class="cyber-input adm-input" placeholder="e.g. Phoenix Striker" required>
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <div class="adm-label-row">
+                                        <label class="adm-label" style="margin-bottom:0;">Name Color</label>
+                                        <span id="offerColorLabel" class="adm-color-tag">Default</span>
+                                    </div>
+                                    <div id="offerColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Offer Name Color">
+                                        <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
+                                            <span class="pcs-name">Auto</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                            <span class="pcs-name">Blue</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
+                                            <span class="pcs-name">Purple</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
+                                            <span class="pcs-name">Yellow</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
+                                            <span class="pcs-name">Green</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                            <span class="pcs-name">Red</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                            <span class="pcs-name">Orange</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
+                                            <span class="pcs-name">Gold</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Photo URL</label>
+                                    <input type="url" id="offerImageUrl" class="cyber-input adm-input" placeholder="https://..." required>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label id="offerPriceLabel" class="adm-label">Offer Price</label>
+                                        <input type="text" id="offerPrice" class="cyber-input adm-input" placeholder="e.g. ₹149" required>
+                                    </div>
+                                    <div id="offerOrigPriceField" class="adm-field">
+                                        <label class="adm-label">Original Price (Optional)</label>
+                                        <input type="text" id="offerOriginalPrice" class="cyber-input adm-input" placeholder="e.g. ₹299 (Strikers)">
+                                    </div>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Timer Days</label>
+                                        <input type="number" id="offerDays" class="cyber-input adm-input" min="0" max="60" value="3" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Extra Hours</label>
+                                        <input type="number" id="offerHours" class="cyber-input adm-input" min="0" max="23" value="0" required>
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Details (Glowing Neon Box)</label>
+                                    <textarea id="offerDesc" class="cyber-input adm-input" rows="3" placeholder="Striker power, aim, time stats or trail effects..." required></textarea>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="offerSubmitBtn" class="cyber-btn adm-save-btn">🔥 Publish Limited Offer</button>
+                                    <button type="button" id="offerCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                    <p id="offerSaveToast" class="adm-toast-ok hidden">Offer Published &amp; Timer Started!</p>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="adm-list-head">
+                            <span>Limited Offers (Live &amp; Expired)</span>
+                            <span id="admOfferCount" class="adm-count-pill">0</span>
+                        </div>
+                        <div id="adminOfferList" class="adm-items-list"></div>
+                    </section>
+
                     <!-- ========== PAGE 2: DROPS / GIVEAWAYS ========== -->
-                    <section id="adminPageGiveaways" class="adm-swipe-page" data-page-index="1">
+                    <section id="adminPageGiveaways" class="adm-swipe-page" data-page-index="2">
                         <div class="adm-card">
                             <div class="adm-card-head">
                                 <h3 id="giveawayFormTitle" class="adm-card-title">Add Drop</h3>
@@ -495,7 +609,7 @@
                     </section>
 
                                                             <!-- ========== PAGE 3: TOURNAMENT MANAGER, REQUESTS, MATCHES & RULES (v14.3.2) ========== -->
-                    <section id="adminPageRewards" class="adm-swipe-page" data-page-index="2">
+                    <section id="adminPageRewards" class="adm-swipe-page" data-page-index="3">
                         <div id="admTourneySubTabs" class="adm-sub-tabs adm-sub-tabs-4" role="tablist">
                             <button type="button" id="admTSubTourneys" class="adm-sub-tab-btn active" data-tsub="tourneys">🏆 Cups</button>
                             <button type="button" id="admTSubRequests" class="adm-sub-tab-btn" data-tsub="requests">
@@ -684,7 +798,7 @@
                     </section>
 
                     <!-- ========== PAGE 4: MORE (SOCIALS + CHECKOUT/MAIL + BACKUP) ========== -->
-                    <section id="adminPageMore" class="adm-swipe-page" data-page-index="3">
+                    <section id="adminPageMore" class="adm-swipe-page" data-page-index="4">
                         <!-- Payment Gateway Card (Manual UPI + Auto Payment API) -->
                         <div class="adm-card">
                             <div class="adm-card-head">
@@ -909,6 +1023,6 @@
             <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=16.0"></script>
+    <script type="module" src="app.js?v=17.0"></script>
 </body>
 </html>

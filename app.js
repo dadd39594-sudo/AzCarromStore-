@@ -1510,6 +1510,15 @@ function evaluateNotificationsAndFeed() {
             createdAt: p.createdAt || 0,
             href: 'index.html'
         })),
+        ...(typeof limitedOffers !== 'undefined' && Array.isArray(limitedOffers) ? limitedOffers.filter(o => (Number(o.expiresAt) || 0) > Date.now()) : []).map(o => ({
+            id: `offer_${o.id}`,
+            rawId: o.id,
+            type: 'Offer',
+            title: (o.name || 'Limited Offer') + (o.price ? (' • ' + o.price) : ''),
+            img: o.img || 'images/Logo.png',
+            createdAt: o.createdAt || 0,
+            href: 'index.html'
+        })),
         ...giveaways.map(g => ({
             id: `give_${g.id}`,
             rawId: g.id,
@@ -1552,7 +1561,9 @@ function evaluateNotificationsAndFeed() {
                 if (item.type === 'Tournament') return; // Handled directly by live Tournament listener
                 const heading = item.type === 'Product'
                     ? '🛒 New Product Added!'
-                    : '🎁 New Giveaway Drop!';
+                    : item.type === 'Offer'
+                        ? '🔥 Limited Offer Live!'
+                        : '🎁 New Giveaway Drop!';
                 dispatchStoreNotification(heading, item.title, item.img, item.href, item.id);
             }
         });
@@ -1773,6 +1784,7 @@ function loadDataFromFirestore() {
     startUsersListener(isSuperAdmin(auth.currentUser));
 
     initTournamentFirestoreListeners();
+    initOffersFirestoreListener();
 
     // 6. Listen to Social Links
     onSnapshot(collection(db, "socials"), (snapshot) => {
@@ -1792,7 +1804,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '16.0';
+const AZ_APP_VERSION = '17.0';
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -4844,10 +4856,16 @@ function getSafeNameColor(colorVal) {
 }
 
 function renderProductsHome() {
+    if (typeof syncWebApkDownloadBanner === 'function') syncWebApkDownloadBanner();
+    if (typeof renderLimitedOffersHome === 'function') renderLimitedOffersHome();
     const list = document.getElementById('productList');
     if (!list) return;
     list.classList.add('home-grid');
 
+    if (currentStoreFilter === 'offers') {
+        list.innerHTML = '';
+        return;
+    }
     if (productsLoadError) {
         const code = escapeHtml(productsLoadError.code || "unknown");
         list.innerHTML = '<div class="glass-panel" role="alert" style="grid-column: 1 / -1; padding: 26px 18px; text-align: center; border-radius: 18px;"><p style="color: var(--accent-red); font-weight: 600;">Offline (' + code + ')</p></div>';
@@ -5548,7 +5566,7 @@ function renderGiveawaysUser() {
             ${safeImg ? `<img src="${safeImg}" class="tg-img" alt="Giveaway" onerror="this.style.display='none'">` : ''}
             <div class="tg-content">
                 <h3 class="tg-title${safeCol ? ' has-custom-color' : ''}"${safeCol ? ` style="--prod-name-color:${safeCol};"` : ''}>${escapeHtml(give.title)}${newBadgeMarkup}</h3>
-                <div class="tg-desc">${escapeHtml(give.desc)}</div>
+                <div class="az-neon-details-box" style="margin-bottom:14px;"><div class="az-neon-details-head">📋 Drop Details</div><div class="tg-desc az-neon-details-body" style="margin-bottom:0;">${escapeHtml(give.desc)}</div></div>
                 <a href="${safeLink}" target="_blank" rel="noopener noreferrer" class="cyber-btn tg-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Claim Drop</a>
             </div>
         `;
@@ -5609,7 +5627,7 @@ function goToAdminSwipePage(pageIdx, instant = false) {
     const inner = ensureAdminSwipeInner();
     const tabBtns = document.querySelectorAll('.adm-tab-btn');
     if (!track || !inner) return;
-    const clamped = Math.max(0, Math.min(3, Number(pageIdx) || 0));
+    const clamped = Math.max(0, Math.min(4, Number(pageIdx) || 0));
     __azAdminPageIdx = clamped;
     track.scrollLeft = 0;
     if (instant) inner.classList.add('is-dragging');
@@ -5696,7 +5714,7 @@ function initSettingsAndAdminPage() {
         attachLockedOnePagePager({
             viewportEl: track,
             innerEl: admInner,
-            pageCount: 4,
+            pageCount: 5,
             getIndex: () => __azAdminPageIdx,
             onCommitIndex: (nextIdx) => {
                 goToAdminSwipePage(nextIdx, false);
@@ -5705,6 +5723,7 @@ function initSettingsAndAdminPage() {
     }
 
     setupProductForm();
+    setupOfferForm();
     setupGiveawayForm();
     setupAdminTournamentManager();
     setupKeyStockForm();
@@ -5717,6 +5736,7 @@ function initSettingsAndAdminPage() {
 function renderAdminData() {
     if (!isSuperAdmin()) return;
     renderAdminProducts();
+    renderAdminOffers();
     renderAdminGiveaways();
     renderAdminTournamentAll();
     renderAdminSocials(); 
@@ -6340,7 +6360,7 @@ function editReward(id) {
     document.getElementById('rewSubmitBtn').textContent = "Update Reward";
     updateAdRotationCountUI();
     document.getElementById('rewCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(2);
+    goToAdminSwipePage(3);
     switchAdminEarnSubTab('rewards');
     scrollAdminPageToTop('adminPageRewards');
 }
@@ -6398,6 +6418,7 @@ function setupBackupAndRestore() {
                 exportedAt: Date.now(),
                 storeSettings,
                 products,
+                limitedOffers,
                 giveaways,
                 tournaments,
                 tourneyRulesDoc,
@@ -6453,6 +6474,15 @@ function setupBackupAndRestore() {
                             } else {
                                 await addDoc(collection(db, "products"), payload);
                             }
+                        }
+                    }
+
+                    if (Array.isArray(backupData.limitedOffers)) {
+                        for (const item of backupData.limitedOffers) {
+                            const { id, ...data } = item;
+                            const payload = { ...data, createdAt: data.createdAt || Date.now() };
+                            if (id) await setDoc(doc(db, "offers", String(id)), payload);
+                            else await addDoc(collection(db, "offers"), payload);
                         }
                     }
 
@@ -6603,7 +6633,7 @@ function editSocialLink(id) {
     document.getElementById('socialFormTitle').textContent = "Edit Link";
     document.getElementById('socSubmitBtn').textContent = "Update Link";
     document.getElementById('socCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(3);
+    goToAdminSwipePage(4);
     scrollAdminPageToTop('adminPageMore');
 }
 
@@ -6907,7 +6937,7 @@ function editGiveaway(id) {
     document.getElementById('giveawayFormTitle').textContent = "Edit Drop";
     document.getElementById('giveSubmitBtn').textContent = "Update Drop";
     document.getElementById('giveCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(1);
+    goToAdminSwipePage(2);
     scrollAdminPageToTop('adminPageGiveaways');
 }
 
@@ -7337,7 +7367,7 @@ function editTask(id) {
     document.getElementById('taskFormTitle').textContent = 'Edit Task';
     document.getElementById('taskSubmitBtn').textContent = 'Update Task';
     document.getElementById('taskCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(2);
+    goToAdminSwipePage(3);
     switchAdminEarnSubTab('tasks');
     scrollAdminPageToTop('adminPageRewards');
 }
@@ -7601,6 +7631,20 @@ function initTournamentFirestoreListeners() {
                     const p1 = getNormalizedPrizes(t)[0];
                     dispatchStoreNotification('🏆 New Tournament Open!', (t.title || 'Carrom Cup') + (p1 ? (' • 1st: ' + p1.reward) : ''), t.bannerUrl || t.sponsorLogo || 'images/Logo.png', 'earn.html', 'tourney_new_' + t.id);
                 } else {
+                    if (isSuperAdmin()) {
+                        const oldReqIds = new Set((old.pendingRequests || []).map(r => r.reqId || r.uid));
+                        const freshReqs = (t.pendingRequests || []).filter(r => !oldReqIds.has(r.reqId || r.uid));
+                        freshReqs.forEach(nr => {
+                            if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+                            dispatchStoreNotification(
+                                '📥 New Tournament Registration!',
+                                (nr.name || 'Player') + ' (' + (nr.carromUid || 'UID') + ') applied for ' + (t.title || 'Cup'),
+                                nr.profileScreenshot || nr.logo || 'images/Logo.png',
+                                'admin.html',
+                                'treq_' + (nr.reqId || nr.uid)
+                            );
+                        });
+                    }
                     if (myUid) {
                         const wasIn = (old.players || []).some(p => p.uid === myUid);
                         const nowIn = (t.players || []).some(p => p.uid === myUid);
@@ -8079,6 +8123,71 @@ function openJoinRequestSentView(t, req) {
     modal.classList.remove('hidden');
 }
 
+function compressProfileScreenshotToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Read failed'));
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Invalid image'));
+            img.onload = () => {
+                const maxDim = 760;
+                const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                const w = Math.max(120, Math.round(img.width * scale));
+                const h = Math.max(120, Math.round(img.height * scale));
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/jpeg', 0.72));
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function normalizeDmContactLink(platform, rawInput) {
+    const val = String(rawInput || '').trim();
+    if (!val) return '';
+    if (/^https?:\/\//i.test(val)) return val;
+    if (platform === 'telegram') {
+        const handle = extractTelegramUsername(val);
+        return handle ? ('https://t.me/' + handle) : '';
+    }
+    const digits = val.replace(/[^0-9]/g, '');
+    if (digits.length >= 10) {
+        const full = digits.length === 10 ? ('91' + digits) : digits;
+        return 'https://wa.me/' + full;
+    }
+    return '';
+}
+
+function formatWinningsShort(num) {
+    const n = Number(num) || 0;
+    if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+    if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+    return String(n);
+}
+
+async function scanCarromProfileWithAi(imageDataUrl) {
+    const endpoint = isNativeAndroidApp()
+        ? 'https://azcarromstore.onrender.com/api/scan-profile'
+        : '/api/scan-profile';
+    const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageDataUrl })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+        throw new Error(data.error || ('HTTP ' + res.status));
+    }
+    return data.profile;
+}
+
 function openJoinTournamentModal(t) {
     if (!auth.currentUser || !currentUserProfile) {
         openUniversalLoginModal();
@@ -8092,58 +8201,273 @@ function openJoinTournamentModal(t) {
 
     const fee = parseTourneyEntryFee(t.entryFee);
     const entryBadge = document.getElementById('tjEntryBadge');
-    if (entryBadge) entryBadge.textContent = fee.isFree ? '🏆 FREE ENTRY' : ('💳 PAID ENTRY • ' + fee.display);
+    if (entryBadge) entryBadge.textContent = fee.isFree ? '🏆 FREE ENTRY' : ('🔒 PAID ENTRY • ' + fee.display);
     document.getElementById('tjTitle').textContent = t.title || 'Join Tournament';
-    document.getElementById('tjMeta').textContent = (t.format || 'Best of 5') + ' • ' + (t.maxPlayers || 8) + ' Players • Admin Approval';
+    document.getElementById('tjMeta').textContent = (t.format || 'Best of 5') + ' • ' + (t.maxPlayers || 8) + ' Players • AI Skill Matchmaking';
 
     const ignInput = document.getElementById('tjIgnInput');
     const uidInput = document.getElementById('tjUidInput');
-    const logoPreview = document.getElementById('tjLogoPreview');
-    const logoFile = document.getElementById('tjLogoFile');
-    const logoUrlInp = document.getElementById('tjLogoUrlInput');
-    const logoResetBtn = document.getElementById('tjLogoResetBtn');
+    const helpBtn = document.getElementById('tjUidHelpBtn');
+    const helpDrawer = document.getElementById('tjUidHelpDrawer');
+    const shotFile = document.getElementById('tjProfileShotFile');
+    const shotPreview = document.getElementById('tjShotPreview');
+    const aiStatusEl = document.getElementById('tjAiScanStatus');
+    const aiStatsEl = document.getElementById('tjAiStatsPreview');
+    const dmPlatSel = document.getElementById('tjDmPlatform');
+    const dmInput = document.getElementById('tjDmContactInput');
     const utrInput = document.getElementById('tjUtrInput');
+    const confirmBtn = document.getElementById('tjConfirmBtn');
 
     const defaultLogo = resolveUserAvatar(currentUserProfile);
-    let selectedLogoData = defaultLogo;
+    let uploadedShotData = '';
+    let scannedAiProfile = null;
+    let aiScanningNow = false;
+    let aiRejectedImage = false;
+    let isSubmittingNow = false;
 
     if (ignInput) ignInput.value = currentUserProfile.name || '';
     if (uidInput) uidInput.value = currentUserProfile.carromUid || '';
-    if (logoPreview) logoPreview.src = defaultLogo;
-    if (logoUrlInp) logoUrlInp.value = '';
-    if (logoFile) logoFile.value = '';
+    if (shotFile) shotFile.value = '';
+    if (shotPreview) {
+        shotPreview.src = '';
+        shotPreview.classList.add('hidden');
+        shotPreview.onclick = () => {
+            if (uploadedShotData) openAvatarLightbox(uploadedShotData, 'Game ID Screenshot', '');
+        };
+    }
+    if (aiStatusEl) {
+        aiStatusEl.textContent = 'AI Ready';
+        aiStatusEl.className = 'tj-ai-pill';
+    }
+    if (aiStatsEl) {
+        aiStatsEl.innerHTML = '';
+        aiStatsEl.classList.add('hidden');
+    }
+    if (helpDrawer) helpDrawer.classList.remove('open');
+    if (helpBtn) {
+        helpBtn.setAttribute('aria-expanded', 'false');
+        helpBtn.onclick = () => {
+            const isOpen = helpDrawer ? helpDrawer.classList.toggle('open') : false;
+            helpBtn.setAttribute('aria-expanded', String(isOpen));
+        };
+    }
+    if (dmPlatSel) dmPlatSel.value = currentUserProfile.dmPlatform || 'whatsapp';
+    if (dmInput) dmInput.value = currentUserProfile.dmContactRaw || '';
     if (utrInput) utrInput.value = '';
 
-    if (logoFile) {
-        logoFile.onchange = async () => {
-            const f = logoFile.files && logoFile.files[0];
+    const syncSubmitLockState = () => {
+        if (!confirmBtn) return;
+        const utrClean = (utrInput ? utrInput.value : '').trim().replace(/\s+/g, '');
+        if (aiScanningNow) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '🔍 Scanning Game ID...';
+            return;
+        }
+        if (aiRejectedImage) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '❌ Upload Valid Carrom Profile';
+            return;
+        }
+        if (!fee.isFree && utrClean.length < 10) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '🔒 Pay ' + fee.display + ' & Enter UTR to Submit';
+        } else {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = fee.isFree ? '📩 Submit Registration' : ('✅ Submit Paid Registration (' + fee.display + ')');
+        }
+    };
+
+    const submitRegistrationNow = async (triggeredByAutoUtr = false) => {
+        if (isSubmittingNow || aiScanningNow) return;
+        const ign = (ignInput?.value || '').trim();
+        let cuid = (uidInput?.value || '').trim();
+        if (!cuid && scannedAiProfile && scannedAiProfile.gameUid) {
+            cuid = String(scannedAiProfile.gameUid).trim();
+            if (uidInput) uidInput.value = cuid;
+        }
+        const dmPlat = (dmPlatSel?.value || 'whatsapp');
+        const dmRaw = (dmInput?.value || '').trim();
+        const dmLink = normalizeDmContactLink(dmPlat, dmRaw);
+        const utr = (utrInput?.value || '').trim().replace(/\s+/g, '');
+
+        if (!uploadedShotData) {
+            if (!triggeredByAutoUtr) showCustomAlert('Please upload your Carrom Pool Game ID Screenshot first.');
+            return;
+        }
+        if (aiRejectedImage) {
+            if (!triggeredByAutoUtr) showCustomAlert('Invalid screenshot! Please upload a genuine Carrom Pool Profile Screenshot.');
+            return;
+        }
+        if (!ign || !cuid) {
+            if (!triggeredByAutoUtr) showCustomAlert('Please enter your Player Name and Carrom Pool UID (or let AI scan it from your screenshot).');
+            return;
+        }
+        if (!dmLink) {
+            if (!triggeredByAutoUtr) showCustomAlert('Please enter a valid WhatsApp link/number or Telegram link/@username for match DM.');
+            return;
+        }
+        if (!fee.isFree && utr.length < 10) {
+            if (!triggeredByAutoUtr) showCustomAlert('Payment Required! Complete ' + fee.display + ' UPI payment and enter your 12-digit UTR to submit.');
+            return;
+        }
+
+        const latest = tournaments.find(x => x.id === t.id) || t;
+        const curPlayers = Array.isArray(latest.players) ? latest.players : [];
+        const curReqs = Array.isArray(latest.pendingRequests) ? [...latest.pendingRequests] : [];
+        const maxP = Number(latest.maxPlayers) || 8;
+        const cuidLower = cuid.toLowerCase();
+
+        if (curPlayers.some(p => p.uid === auth.currentUser.uid)) {
+            modal.classList.add('hidden');
+            return;
+        }
+        if (curPlayers.some(p => String(p.carromUid || '').trim().toLowerCase() === cuidLower)) {
+            showCustomAlert('This Carrom Pool UID is already registered in this tournament.');
+            return;
+        }
+        if (curPlayers.length >= maxP) {
+            showCustomAlert('Sorry! All approved slots are full.');
+            modal.classList.add('hidden');
+            return;
+        }
+
+        const aiUid = scannedAiProfile && scannedAiProfile.gameUid ? String(scannedAiProfile.gameUid).trim() : '';
+        const uidMismatch = Boolean(aiUid && aiUid.toLowerCase() !== cuidLower);
+
+        const newReq = {
+            reqId: 'req_' + Date.now(),
+            uid: auth.currentUser.uid,
+            name: ign,
+            username: currentUserProfile.username || '@player',
+            carromUid: cuid,
+            logo: defaultLogo,
+            profileScreenshot: uploadedShotData,
+            dmPlatform: dmPlat,
+            dmContactRaw: dmRaw,
+            dmLink: dmLink,
+            aiProfile: scannedAiProfile ? {
+                rankName: scannedAiProfile.rankName || 'Unranked',
+                rankTierScore: Number(scannedAiProfile.rankTierScore) || 1,
+                level: Number(scannedAiProfile.level) || 0,
+                totalWinningsRaw: scannedAiProfile.totalWinningsRaw || formatWinningsShort(scannedAiProfile.totalWinningsNumeric || 0),
+                totalWinningsNumeric: Number(scannedAiProfile.totalWinningsNumeric) || 0,
+                winPercentage: scannedAiProfile.winPercentage != null ? Number(scannedAiProfile.winPercentage) : null,
+                scannedUid: aiUid || null,
+                uidMismatch: uidMismatch
+            } : null,
+            feeDisplay: fee.display,
+            paidVerified: !fee.isFree && utr.length >= 10,
+            utr: utr,
+            createdAt: Date.now()
+        };
+
+        const nextReqs = curReqs.filter(r => r.uid !== auth.currentUser.uid);
+        nextReqs.push(newReq);
+
+        isSubmittingNow = true;
+        if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = '⏳ Submitting Registration...';
+        }
+        try {
+            await updateDoc(doc(db, "tournaments", t.id), { pendingRequests: nextReqs });
+            await updateDoc(doc(db, "users", auth.currentUser.uid), {
+                carromUid: cuid,
+                dmPlatform: dmPlat,
+                dmContactRaw: dmRaw
+            }).catch(() => {});
+            currentUserProfile.carromUid = cuid;
+            currentUserProfile.dmPlatform = dmPlat;
+            currentUserProfile.dmContactRaw = dmRaw;
+            saveCache('az_cache_user_profile', currentUserProfile);
+            syncCarromUidPill();
+            if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+            openJoinRequestSentView(latest, newReq);
+        } catch (err) {
+            console.error('Join request error:', err);
+            showCustomAlert('Could not submit registration. Please try again.');
+        } finally {
+            isSubmittingNow = false;
+            syncSubmitLockState();
+        }
+    };
+
+    if (shotFile) {
+        shotFile.onchange = async () => {
+            const f = shotFile.files && shotFile.files[0];
             if (!f) return;
             try {
-                selectedLogoData = await compressLogoFileToDataUrl(f);
-                if (logoPreview) logoPreview.src = selectedLogoData;
-                if (logoUrlInp) logoUrlInp.value = '';
+                uploadedShotData = await compressProfileScreenshotToDataUrl(f);
+                if (shotPreview) {
+                    shotPreview.src = uploadedShotData;
+                    shotPreview.classList.remove('hidden');
+                }
+                scannedAiProfile = null;
+                aiRejectedImage = false;
+                aiScanningNow = true;
+                if (aiStatusEl) {
+                    aiStatusEl.textContent = '🔍 AI Scanning...';
+                    aiStatusEl.className = 'tj-ai-pill scanning';
+                }
+                if (aiStatsEl) aiStatsEl.classList.add('hidden');
+                syncSubmitLockState();
+
+                try {
+                    const prof = await scanCarromProfileWithAi(uploadedShotData);
+                    if (!prof.isCarromProfile) {
+                        aiRejectedImage = true;
+                        if (aiStatusEl) {
+                            aiStatusEl.textContent = '❌ Invalid Profile';
+                            aiStatusEl.className = 'tj-ai-pill err';
+                        }
+                        showCustomAlert({
+                            icon: '🤖',
+                            title: 'Invalid Screenshot',
+                            message: prof.rejectionReason || 'Please upload a genuine Carrom Pool in-game Profile Screenshot showing your UID, Rank & Winnings.'
+                        });
+                    } else {
+                        scannedAiProfile = prof;
+                        // Auto-fill UID if blank!
+                        if (uidInput && !uidInput.value.trim() && prof.gameUid) {
+                            uidInput.value = prof.gameUid;
+                        }
+                        if (ignInput && !ignInput.value.trim() && prof.playerName) {
+                            ignInput.value = prof.playerName;
+                        }
+                        if (aiStatusEl) {
+                            aiStatusEl.textContent = '✅ AI Verified';
+                            aiStatusEl.className = 'tj-ai-pill ok';
+                        }
+                        if (aiStatsEl) {
+                            const chips = [];
+                            if (prof.rankName) chips.push('<span class="tj-stat-chip">🏅 ' + escapeHtml(prof.rankName) + '</span>');
+                            if (prof.level > 0) chips.push('<span class="tj-stat-chip">⚡ Lv.' + prof.level + '</span>');
+                            if (prof.totalWinningsRaw || prof.totalWinningsNumeric > 0) {
+                                chips.push('<span class="tj-stat-chip">🪙 ' + escapeHtml(prof.totalWinningsRaw || formatWinningsShort(prof.totalWinningsNumeric)) + '</span>');
+                            }
+                            if (prof.gameUid) chips.push('<span class="tj-stat-chip">🎯 ' + escapeHtml(prof.gameUid) + '</span>');
+                            aiStatsEl.innerHTML = chips.join('');
+                            aiStatsEl.classList.toggle('hidden', chips.length === 0);
+                        }
+                        if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+                    }
+                } catch (aiErr) {
+                    console.warn('AI profile scan fallback:', aiErr.message);
+                    if (aiStatusEl) {
+                        aiStatusEl.textContent = '📷 Uploaded ✓';
+                        aiStatusEl.className = 'tj-ai-pill ok';
+                    }
+                }
             } catch (e) {
-                showCustomAlert('Could not load that image. Try another photo.');
+                showCustomAlert('Could not process that screenshot. Try another photo.');
+            } finally {
+                aiScanningNow = false;
+                syncSubmitLockState();
             }
         };
     }
-    if (logoUrlInp) {
-        logoUrlInp.oninput = () => {
-            const u = logoUrlInp.value.trim();
-            selectedLogoData = u || defaultLogo;
-            if (logoPreview) logoPreview.src = selectedLogoData;
-        };
-    }
-    if (logoResetBtn) {
-        logoResetBtn.onclick = () => {
-            selectedLogoData = defaultLogo;
-            if (logoPreview) logoPreview.src = defaultLogo;
-            if (logoUrlInp) logoUrlInp.value = '';
-            if (logoFile) logoFile.value = '';
-        };
-    }
 
-    // Configure Auto Pay / Manual UPI section when Entry Fee > 0
+    // Configure Paid Entry UPI / Auto Pay + Auto-Submit on 12-Digit UTR
     const paySection = document.getElementById('tjPaySection');
     const payAmtEl = document.getElementById('tjPayAmountText');
     const autoPayBtn = document.getElementById('tjAutoPayBtn');
@@ -8198,68 +8522,28 @@ function openJoinTournamentModal(t) {
                 }
             }
         }
-    }
 
-    const confirmBtn = document.getElementById('tjConfirmBtn');
-    if (confirmBtn) {
-        confirmBtn.textContent = fee.isFree ? '📩 Send Join Request' : ('📩 Request Slot (' + fee.display + ')');
-        confirmBtn.onclick = async () => {
-            const ign = (ignInput?.value || '').trim();
-            const cuid = (uidInput?.value || '').trim();
-            const utr = (utrInput?.value || '').trim();
-            if (!ign || !cuid) {
-                showCustomAlert('Please enter both your Player Name and Carrom Pool UID.');
-                return;
-            }
-            const latest = tournaments.find(x => x.id === t.id) || t;
-            const curPlayers = Array.isArray(latest.players) ? latest.players : [];
-            const curReqs = Array.isArray(latest.pendingRequests) ? [...latest.pendingRequests] : [];
-            const maxP = Number(latest.maxPlayers) || 8;
-
-            if (curPlayers.some(p => p.uid === auth.currentUser.uid)) {
-                modal.classList.add('hidden');
-                return;
-            }
-            if (curPlayers.length >= maxP) {
-                showCustomAlert('Sorry! All approved slots are full.');
-                modal.classList.add('hidden');
-                return;
-            }
-
-            const newReq = {
-                reqId: 'req_' + Date.now(),
-                uid: auth.currentUser.uid,
-                name: ign,
-                username: currentUserProfile.username || '@player',
-                carromUid: cuid,
-                logo: selectedLogoData || defaultLogo,
-                feeDisplay: fee.display,
-                utr: utr,
-                createdAt: Date.now()
+        if (utrInput) {
+            utrInput.oninput = () => {
+                syncSubmitLockState();
+                const cleanUtr = utrInput.value.trim().replace(/\s+/g, '');
+                // Auto-submit the moment a valid 12-digit numeric UTR is entered & all Step 1 fields are complete!
+                if (/^\d{12}$/.test(cleanUtr) && uploadedShotData && !aiRejectedImage && !aiScanningNow) {
+                    const hasName = Boolean((ignInput?.value || '').trim());
+                    const hasUid = Boolean((uidInput?.value || '').trim() || (scannedAiProfile && scannedAiProfile.gameUid));
+                    const hasDm = Boolean(normalizeDmContactLink(dmPlatSel?.value || 'whatsapp', dmInput?.value || ''));
+                    if (hasName && hasUid && hasDm) {
+                        submitRegistrationNow(true);
+                    }
+                }
             };
-
-            // Replace any old pending request from same user
-            const nextReqs = curReqs.filter(r => r.uid !== auth.currentUser.uid);
-            nextReqs.push(newReq);
-
-            confirmBtn.disabled = true;
-            confirmBtn.textContent = '⏳ Sending Request...';
-            try {
-                await updateDoc(doc(db, "tournaments", t.id), { pendingRequests: nextReqs });
-                await updateDoc(doc(db, "users", auth.currentUser.uid), { carromUid: cuid }).catch(() => {});
-                currentUserProfile.carromUid = cuid;
-                saveCache('az_cache_user_profile', currentUserProfile);
-                syncCarromUidPill();
-                openJoinRequestSentView(latest, newReq);
-            } catch (err) {
-                console.error('Join request error:', err);
-                showCustomAlert('Could not send request. Please try again.');
-            } finally {
-                confirmBtn.disabled = false;
-                confirmBtn.textContent = fee.isFree ? '📩 Send Join Request' : ('📩 Request Slot (' + fee.display + ')');
-            }
-        };
+        }
     }
+
+    if (confirmBtn) {
+        confirmBtn.onclick = () => submitRegistrationNow(false);
+    }
+    syncSubmitLockState();
     modal.classList.remove('hidden');
 }
 
@@ -8812,24 +9096,46 @@ function renderAdminJoinRequests() {
 
     list.innerHTML = '';
     flatReqs.forEach(({ tourney, req }) => {
+        const ai = req.aiProfile || null;
+        const shotSrc = req.profileScreenshot || req.logo || 'images/Logo.png';
+        const aiChipsHtml = ai
+            ? '<div class="adm-ai-chips">' +
+                  '<span class="adm-ai-chip">🏅 ' + escapeHtml(ai.rankName || 'Unranked') + '</span>' +
+                  (ai.level > 0 ? '<span class="adm-ai-chip">⚡ Lv.' + ai.level + '</span>' : '') +
+                  (ai.totalWinningsRaw ? '<span class="adm-ai-chip">🪙 ' + escapeHtml(ai.totalWinningsRaw) + '</span>' : '') +
+                  (ai.uidMismatch ? '<span class="adm-ai-chip warn">⚠️ UID Mismatch (' + escapeHtml(ai.scannedUid || '') + ')</span>' : '') +
+              '</div>'
+            : '';
+
+        const dmBtnHtml = req.dmLink
+            ? '<a href="' + escapeHtml(req.dmLink) + '" target="_blank" rel="noopener noreferrer" class="adm-mini-btn adm-dm-btn">💬 ' + (req.dmPlatform === 'telegram' ? 'TG DM' : 'WA DM') + '</a>'
+            : '';
+
         const div = document.createElement('div');
         div.className = 'adm-order-card';
         div.innerHTML =
             '<div class="adm-order-top">' +
                 '<span class="adm-order-id">' + escapeHtml(tourney.title || 'Cup') + ' • ' + escapeHtml(req.feeDisplay || 'Free') + '</span>' +
-                '<span class="adm-order-status pending">Pending</span>' +
+                '<span class="adm-order-status pending">' + (req.utr ? 'Paid ✓' : 'Pending') + '</span>' +
             '</div>' +
-            '<div style="display:flex; align-items:center; gap:9px; margin:5px 0;">' +
-                '<img src="' + escapeHtml(req.logo || 'images/Logo.png') + '" style="width:38px; height:38px; border-radius:50%; object-fit:cover; border:1.5px solid var(--accent-cyan);" alt="" onerror="this.src=\'images/Logo.png\'">' +
+            '<div class="adm-req-proof-row">' +
+                '<img src="' + escapeHtml(shotSrc) + '" class="adm-req-shot-thumb" alt="ID Proof" title="Tap to zoom" onerror="this.src=\'images/Logo.png\'">' +
                 '<div style="min-width:0; flex:1;">' +
                     '<div class="adm-item-title">' + escapeHtml(req.name || 'Player') + '</div>' +
                     '<div class="adm-item-sub" style="color:var(--accent-cyan);">🎯 UID: ' + escapeHtml(req.carromUid || '') + (req.utr ? (' • UTR: ' + escapeHtml(req.utr)) : '') + '</div>' +
+                    aiChipsHtml +
                 '</div>' +
             '</div>' +
             '<div class="adm-order-actions">' +
-                '<button type="button" onclick="approveJoinRequest(\'' + tourney.id + '\',\'' + req.uid + '\')" class="adm-mini-btn approve">✅ Approve &amp; Seat</button>' +
+                '<button type="button" onclick="approveJoinRequest(\'' + tourney.id + '\',\'' + req.uid + '\')" class="adm-mini-btn approve">✅ Approve</button>' +
+                dmBtnHtml +
                 '<button type="button" onclick="rejectJoinRequest(\'' + tourney.id + '\',\'' + req.uid + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Reject</button>' +
             '</div>';
+
+        const thumbEl = div.querySelector('.adm-req-shot-thumb');
+        if (thumbEl) {
+            thumbEl.addEventListener('click', () => openAvatarLightbox(shotSrc, (req.name || 'Player') + ' • ' + (req.carromUid || ''), ''));
+        }
         list.appendChild(div);
     });
 }
@@ -8855,6 +9161,9 @@ async function approveJoinRequest(tourneyId, playerUid) {
         username: targetReq.username || '@player',
         carromUid: targetReq.carromUid,
         logo: targetReq.logo || 'images/Logo.png',
+        dmLink: targetReq.dmLink || '',
+        dmPlatform: targetReq.dmPlatform || 'whatsapp',
+        aiProfile: targetReq.aiProfile || null,
         joinedAt: Date.now()
     };
 
@@ -8880,7 +9189,7 @@ async function approveJoinRequest(tourneyId, playerUid) {
         if (!existingUser || !existingUser.firstTourneyAt) userUpdates.firstTourneyAt = Date.now();
         updateDoc(doc(db, "users", approvedPlayer.uid), userUpdates).catch(() => {});
         if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
-        showCustomAlert({ icon: '✅', title: 'Player Seated!', message: approvedPlayer.name + ' (' + approvedPlayer.carromUid + ') has been approved and seated directly into the Bracket!' });
+        showCustomAlert({ icon: '✅', title: 'Player Seated!', message: approvedPlayer.name + ' (' + approvedPlayer.carromUid + ') has been approved and seated into the Bracket!' });
     } catch (err) {
         console.error('Approve join request error:', err);
         showCustomAlert('Could not approve request.');
@@ -8894,6 +9203,109 @@ async function rejectJoinRequest(tourneyId, playerUid) {
     const remainingReqs = (t.pendingRequests || []).filter(r => r.uid !== playerUid);
     await updateDoc(doc(db, "tournaments", tourneyId), { pendingRequests: remainingReqs }).catch(() => {});
 }
+
+function computePlayerPowerScore(p) {
+    const ai = (p && p.aiProfile) || {};
+    const rankScore = Math.max(1, Math.min(10, Number(ai.rankTierScore) || 1));
+    const level = Math.max(0, Number(ai.level) || 0);
+    const winnings = Math.max(0, Number(ai.totalWinningsNumeric) || 0);
+    const normRank = (rankScore / 10) * 50;
+    const normLevel = (Math.min(level, 150) / 150) * 25;
+    const normWin = (Math.min(Math.log10(Math.max(1, winnings)), 11) / 11) * 25;
+    return normRank + normLevel + normWin;
+}
+
+function buildSkillMatchedRound1Order(playersList) {
+    const groups = new Map();
+    const fallbackPool = [];
+
+    playersList.forEach(p => {
+        const ai = p && p.aiProfile;
+        const rName = ai && ai.rankName ? String(ai.rankName).trim().toLowerCase() : '';
+        if (rName && rName !== 'unranked') {
+            if (!groups.has(rName)) groups.set(rName, []);
+            groups.get(rName).push(p);
+        } else {
+            fallbackPool.push(p);
+        }
+    });
+
+    const ordered = [];
+    let sameRankPairs = 0;
+    let skillMatchedPairs = 0;
+
+    groups.forEach((arr) => {
+        arr.sort((a, b) => computePlayerPowerScore(b) - computePlayerPowerScore(a));
+        while (arr.length >= 2) {
+            ordered.push(arr.shift(), arr.shift());
+            sameRankPairs++;
+        }
+        if (arr.length === 1) {
+            fallbackPool.push(arr[0]);
+        }
+    });
+
+    fallbackPool.sort((a, b) => computePlayerPowerScore(b) - computePlayerPowerScore(a));
+    while (fallbackPool.length >= 2) {
+        ordered.push(fallbackPool.shift(), fallbackPool.shift());
+        skillMatchedPairs++;
+    }
+    if (fallbackPool.length === 1) {
+        ordered.push(fallbackPool[0]);
+    }
+
+    return { ordered, sameRankPairs, skillMatchedPairs };
+}
+
+async function generateAiMatchedBracket(id) {
+    if (!isSuperAdmin()) return;
+    const t = tournaments.find(x => x.id === id);
+    if (!t) return;
+    const players = Array.isArray(t.players) ? [...t.players] : [];
+    if (players.length < 2) {
+        showCustomAlert('Approve at least 2 players in the Requests tab before running AI Matchmaking!');
+        return;
+    }
+
+    let size = Number(t.maxPlayers) || 8;
+    if (players.length <= 4 && size <= 4) size = 4;
+    else if (players.length <= 8 && size <= 8) size = 8;
+    else size = 16;
+
+    const { ordered, sameRankPairs, skillMatchedPairs } = buildSkillMatchedRound1Order(players);
+    const rounds = buildEmptyBracketRounds(size, ordered);
+
+    if (rounds.length > 1) {
+        rounds[0].matches.forEach((m, idx) => {
+            if (m.p1 && !m.p2) {
+                m.winnerUid = m.p1.uid;
+                const nextM = rounds[1].matches[Math.floor(idx / 2)];
+                if (idx % 2 === 0) nextM.p1 = { ...m.p1, promotedAt: Date.now() };
+                else nextM.p2 = { ...m.p1, promotedAt: Date.now() };
+            }
+        });
+    }
+
+    try {
+        await updateDoc(doc(db, "tournaments", id), {
+            status: 'live',
+            rounds,
+            winner: null,
+            startedAt: Date.now(),
+            matchmakingMode: 'ai_skill_v17'
+        });
+        if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+        showCustomAlert({
+            icon: '🤖',
+            title: 'AI Matchmaking LIVE!',
+            message: 'Round 1 paired in 1 click! Same-Rank Matches: ' + sameRankPairs + ' • Skill-Similarity Matches: ' + skillMatchedPairs + '.'
+        });
+        switchAdminTourneySubTab('matches');
+    } catch (err) {
+        showCustomAlert('Could not start AI bracket.');
+    }
+}
+window.generateAiMatchedBracket = generateAiMatchedBracket;
 
 function renderAdminTourneysList() {
     const list = document.getElementById('adminTourneyList');
@@ -8918,8 +9330,9 @@ function renderAdminTourneysList() {
             '</div>' +
             '<div class="adm-item-title">' + escapeHtml(t.title || 'Tournament') + '</div>' +
             '<div class="adm-item-sub">Prizes: ' + getNormalizedPrizes(t).length + ' tiers • ' + escapeHtml(t.format || 'Best of 5') + '</div>' +
-            '<div class="adm-order-actions">' +
-                '<button type="button" onclick="generateTournamentBracket(\'' + t.id + '\')" class="adm-mini-btn approve">⚡ Shuffle &amp; Go Live</button>' +
+            '<div class="adm-order-actions" style="flex-wrap:wrap;">' +
+                '<button type="button" onclick="generateAiMatchedBracket(\'' + t.id + '\')" class="adm-mini-btn adm-ai-match-btn">🤖 AI Matchmake</button>' +
+                '<button type="button" onclick="generateTournamentBracket(\'' + t.id + '\')" class="adm-mini-btn approve">⚡ Shuffle</button>' +
                 '<button type="button" onclick="editTournament(\'' + t.id + '\')" class="adm-mini-btn edit">Edit</button>' +
                 '<button type="button" onclick="deleteTournament(\'' + t.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
             '</div>';
@@ -10148,3 +10561,354 @@ window.__azOnNativeRecPrefsChanged = function(jsonStr) {
     } catch (e) {}
 };
 /* AZ_NATIVE_PREFS_SYNC_V16_0_END */
+
+
+/* AZ_LIMITED_OFFERS_V17_0_START */
+let limitedOffers = [];
+let __azOfferTimerInterval = null;
+
+function syncWebApkDownloadBanner() {
+    const banner = document.getElementById('webApkDownloadBanner');
+    if (!banner) return;
+    const isStandalonePwa = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    const hideBanner = isNativeAndroidApp() || isStandalonePwa;
+    banner.classList.toggle('hidden', hideBanner);
+}
+
+function formatOfferCountdown(expiresAt) {
+    const diffMs = Math.max(0, Number(expiresAt) - Date.now());
+    if (diffMs <= 0) return { expired: true, urgent: false, text: 'Expired' };
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hrs = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, '0');
+    const text = days > 0
+        ? (days + 'd ' + pad(hrs) + 'h ' + pad(mins) + 'm ' + pad(secs) + 's')
+        : (pad(hrs) + 'h ' + pad(mins) + 'm ' + pad(secs) + 's');
+    return { expired: false, urgent: totalSec < 21600, text };
+}
+
+function calcDiscountPercent(origStr, offerStr) {
+    const orig = Number(extractNumericAmount(origStr)) || 0;
+    const curr = Number(extractNumericAmount(offerStr)) || 0;
+    if (orig > 0 && curr > 0 && orig > curr) {
+        return Math.round(((orig - curr) / orig) * 100);
+    }
+    return 0;
+}
+
+function startOfferCountdownTicker() {
+    if (__azOfferTimerInterval) return;
+    __azOfferTimerInterval = setInterval(() => {
+        const nodes = document.querySelectorAll('[data-offer-exp]');
+        if (nodes.length === 0) return;
+        let needRerenderHome = false;
+        nodes.forEach(el => {
+            const exp = Number(el.dataset.offerExp) || 0;
+            const st = formatOfferCountdown(exp);
+            if (st.expired) {
+                el.textContent = 'Expired';
+                if (el.dataset.offerScope === 'home') needRerenderHome = true;
+            } else {
+                el.textContent = '⏱️ ' + st.text;
+                el.classList.toggle('urgent', st.urgent);
+            }
+        });
+        if (needRerenderHome) {
+            renderLimitedOffersHome();
+            if (isSuperAdmin() && document.getElementById('adminOfferList')) renderAdminOffers();
+        }
+    }, 1000);
+}
+
+function initOffersFirestoreListener() {
+    const cached = loadCache('az_cache_offers');
+    if (Array.isArray(cached)) {
+        limitedOffers = cached;
+        renderLimitedOffersHome();
+    }
+    startOfferCountdownTicker();
+
+    onSnapshot(collection(db, "offers"), (snap) => {
+        const loaded = [];
+        snap.forEach(d => loaded.push({ id: d.id, ...d.data() }));
+        limitedOffers = loaded.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+        saveCache('az_cache_offers', limitedOffers);
+        renderLimitedOffersHome();
+        if (document.getElementById('adminOfferList')) renderAdminOffers();
+        evaluateNotificationsAndFeed();
+    }, (err) => console.warn('Offers listener warning:', err.code || err.message));
+}
+
+function openLimitedOfferModal(offer) {
+    const catLabel = offer.category === 'trail' ? 'Trail Offer' : 'Striker Offer';
+    const rem = formatOfferCountdown(offer.expiresAt);
+    const pct = offer.category === 'striker' ? calcDiscountPercent(offer.originalPrice, offer.price) : 0;
+    const headerNote =
+        '[' + catLabel.toUpperCase() + (pct > 0 ? (' • ' + pct + '% OFF') : '') + ' | Ends in ' + rem.text + ']\n\n' +
+        (offer.desc || 'Time-limited Carrom Pool offer.');
+
+    openProductModal({
+        id: 'offer_' + offer.id,
+        name: offer.name || 'Limited Offer',
+        nameColor: offer.nameColor || '',
+        img: offer.img || 'images/Logo.png',
+        desc: headerNote,
+        tiers: [{
+            duration: catLabel + (pct > 0 ? (' (' + pct + '% OFF)') : ''),
+            price: offer.price || 'View'
+        }]
+    });
+}
+
+function renderLimitedOffersHome() {
+    const sec = document.getElementById('limitedOffersSection');
+    const list = document.getElementById('limitedOffersList');
+    const countPill = document.getElementById('limitedOffersCountPill');
+    if (!sec || !list) return;
+
+    const now = Date.now();
+    const q = currentSearchQuery.trim().toLowerCase();
+    const active = limitedOffers.filter(o => {
+        if ((Number(o.expiresAt) || 0) <= now) return false;
+        if (currentStoreFilter !== 'all' && currentStoreFilter !== 'offers') return false;
+        if (!q) return true;
+        return String(o.name || '').toLowerCase().includes(q) || String(o.desc || '').toLowerCase().includes(q);
+    });
+
+    if (active.length === 0) {
+        if (currentStoreFilter === 'offers') {
+            sec.classList.remove('hidden');
+            if (countPill) countPill.textContent = '0 Live';
+            list.innerHTML =
+                '<div class="glass-panel" style="grid-column: 1 / -1; padding: 32px 18px; text-align: center; border-radius: 18px;">' +
+                    '<p style="color: var(--title-accent); font-weight: 800;">No Active Limited Offers</p>' +
+                    '<p style="color: var(--text-muted); font-size: 0.78rem; margin-top: 4px;">New Striker &amp; Trail offers drop every month!</p>' +
+                '</div>';
+        } else {
+            sec.classList.add('hidden');
+        }
+        return;
+    }
+
+    sec.classList.remove('hidden');
+    if (countPill) countPill.textContent = active.length + ' Live';
+    list.innerHTML = '';
+
+    const arrowSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
+
+    active.forEach(offer => {
+        const isTrail = offer.category === 'trail';
+        const pct = !isTrail ? calcDiscountPercent(offer.originalPrice, offer.price) : 0;
+        const customCol = getSafeNameColor(offer.nameColor);
+        const rem = formatOfferCountdown(offer.expiresAt);
+
+        const card = document.createElement('div');
+        card.className = 'home-prod-card limited-offer-card';
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.innerHTML =
+            '<span class="lo-cat-badge ' + (isTrail ? 'trail' : 'striker') + '">' + (isTrail ? '✨ TRAIL' : '🎯 STRIKER') + '</span>' +
+            (pct > 0 ? '<span class="lo-off-badge">' + pct + '% OFF</span>' : '') +
+            '<div class="hpc-thumb-wrap">' +
+                '<img src="' + escapeHtml(offer.img || 'images/Logo.png') + '" class="hpc-thumb" alt="' + escapeHtml(offer.name || 'Offer') + '" onerror="this.src=\'https://placehold.co/120x120/0d1428/00f3ff?text=OFFER\'">' +
+            '</div>' +
+            '<div class="hpc-body">' +
+                '<h3 class="hpc-title' + (customCol ? ' has-custom-color' : '') + '"' + (customCol ? ' style="--prod-name-color:' + customCol + ';"' : '') + '>' + escapeHtml(offer.name || 'Limited Offer') + '</h3>' +
+                '<div class="lo-timer-pill' + (rem.urgent ? ' urgent' : '') + '" data-offer-scope="home" data-offer-exp="' + Number(offer.expiresAt) + '">⏱️ ' + escapeHtml(rem.text) + '</div>' +
+                '<div class="hpc-footer">' +
+                    '<div class="lo-price-stack">' +
+                        '<span class="hpc-price">' + escapeHtml(offer.price || 'View') + '</span>' +
+                        (pct > 0 ? '<span class="lo-orig-price">' + escapeHtml(offer.originalPrice) + '</span>' : '') +
+                    '</div>' +
+                    '<span class="hpc-arrow" aria-hidden="true">' + arrowSvg + '</span>' +
+                '</div>' +
+            '</div>';
+
+        card.addEventListener('click', () => openLimitedOfferModal(offer));
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openLimitedOfferModal(offer);
+            }
+        });
+        list.appendChild(card);
+    });
+}
+
+function setupOfferForm() {
+    bindColorSlider('offer', 'offerNameColor', 'offerName');
+
+    const catSel = document.getElementById('offerCategory');
+    const origField = document.getElementById('offerOrigPriceField');
+    const origInput = document.getElementById('offerOriginalPrice');
+    const priceLabel = document.getElementById('offerPriceLabel');
+
+    const syncCategoryPricingUI = () => {
+        const isTrail = (catSel && catSel.value === 'trail');
+        if (origField) origField.classList.toggle('hidden', isTrail);
+        if (origInput && isTrail) origInput.value = '';
+        if (priceLabel) priceLabel.textContent = isTrail ? 'Fixed Trail Price' : 'Offer Price';
+    };
+    if (catSel) {
+        catSel.addEventListener('change', syncCategoryPricingUI);
+        syncCategoryPricingUI();
+    }
+
+    const form = document.getElementById('offerForm');
+    if (form) {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!isSuperAdmin()) return;
+
+            const editId = (document.getElementById('offerEditId')?.value || '').trim();
+            const category = (catSel?.value || 'striker');
+            const days = Math.max(0, Number(document.getElementById('offerDays')?.value) || 0);
+            const hours = Math.max(0, Number(document.getElementById('offerHours')?.value) || 0);
+            const totalDurationMs = ((days * 24) + hours) * 3600 * 1000;
+            if (totalDurationMs <= 0) {
+                showCustomAlert('Please set at least 1 hour or 1 day for the offer timer.');
+                return;
+            }
+
+            const payload = {
+                category,
+                name: (document.getElementById('offerName')?.value || '').trim(),
+                nameColor: getSafeNameColor(document.getElementById('offerNameColor')?.value || ''),
+                img: (document.getElementById('offerImageUrl')?.value || '').trim(),
+                price: (document.getElementById('offerPrice')?.value || '').trim(),
+                originalPrice: category === 'trail' ? '' : (document.getElementById('offerOriginalPrice')?.value || '').trim(),
+                durationDays: days,
+                durationHours: hours,
+                expiresAt: Date.now() + totalDurationMs,
+                desc: (document.getElementById('offerDesc')?.value || '').trim()
+            };
+
+            try {
+                if (editId) {
+                    const ex = limitedOffers.find(x => x.id === editId);
+                    payload.createdAt = (ex && ex.createdAt) ? ex.createdAt : Date.now();
+                    await updateDoc(doc(db, "offers", editId), payload);
+                } else {
+                    payload.createdAt = Date.now();
+                    await addDoc(collection(db, "offers"), payload);
+                    dispatchNewPostEmailAlert("Limited Offer", payload.name, payload.desc);
+                }
+                const toast = document.getElementById('offerSaveToast');
+                if (toast) { toast.classList.remove('hidden'); setTimeout(() => toast.classList.add('hidden'), 2600); }
+                resetOfferForm();
+            } catch (err) {
+                console.error('Error saving offer:', err);
+                showCustomAlert('Could not save offer. Please make sure the "offers" collection rule is published in Firebase Firestore Rules.');
+            }
+        });
+    }
+
+    document.getElementById('offerCancelBtn')?.addEventListener('click', resetOfferForm);
+}
+
+function resetOfferForm() {
+    document.getElementById('offerForm')?.reset();
+    if (document.getElementById('offerEditId')) document.getElementById('offerEditId').value = '';
+    if (document.getElementById('offerDays')) document.getElementById('offerDays').value = '3';
+    if (document.getElementById('offerHours')) document.getElementById('offerHours').value = '0';
+    selectAdminTitleColor('offer', 'offerNameColor', 'offerName', '');
+    const catSel = document.getElementById('offerCategory');
+    if (catSel) catSel.dispatchEvent(new Event('change'));
+    if (document.getElementById('offerFormTitle')) document.getElementById('offerFormTitle').textContent = 'Add Limited Offer';
+    if (document.getElementById('offerSubmitBtn')) document.getElementById('offerSubmitBtn').textContent = '🔥 Publish Limited Offer';
+    document.getElementById('offerCancelBtn')?.classList.add('hidden');
+}
+
+function renderAdminOffers() {
+    const list = document.getElementById('adminOfferList');
+    const countEl = document.getElementById('admOfferCount');
+    if (countEl) countEl.textContent = String(limitedOffers.length);
+    if (!list) return;
+
+    if (limitedOffers.length === 0) {
+        list.innerHTML = '<div class="adm-empty-note">No limited offers yet</div>';
+        return;
+    }
+
+    list.innerHTML = '';
+    limitedOffers.forEach(o => {
+        const rem = formatOfferCountdown(o.expiresAt);
+        const col = getSafeNameColor(o.nameColor);
+        const catTag = o.category === 'trail' ? '✨ Trail' : '🎯 Striker';
+        const div = document.createElement('div');
+        div.className = 'adm-order-card';
+        div.innerHTML =
+            '<div class="adm-order-top">' +
+                '<span class="adm-order-id">' + catTag + ' • ' + escapeHtml(o.price || '') + '</span>' +
+                '<span class="adm-order-status ' + (rem.expired ? 'rejected' : 'approved') + '" data-offer-exp="' + Number(o.expiresAt) + '">' + (rem.expired ? 'Expired' : ('⏱️ ' + rem.text)) + '</span>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; gap:9px; margin:4px 0;">' +
+                '<img src="' + escapeHtml(o.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'images/Logo.png\'">' +
+                '<div class="adm-item-info">' +
+                    '<div class="adm-item-title"' + (col ? ' style="color:' + col + ';"' : '') + '>' + escapeHtml(o.name || 'Offer') + '</div>' +
+                    '<div class="adm-item-sub">' + escapeHtml((o.desc || '').slice(0, 52)) + '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="adm-order-actions">' +
+                '<button type="button" onclick="renewLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn approve">🔄 Renew</button>' +
+                '<button type="button" onclick="editLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
+            '</div>';
+        list.appendChild(div);
+    });
+}
+
+async function renewLimitedOffer(id) {
+    if (!isSuperAdmin()) return;
+    const o = limitedOffers.find(x => x.id === id);
+    if (!o) return;
+    const days = Math.max(1, Number(o.durationDays) || 3);
+    const hours = Math.max(0, Number(o.durationHours) || 0);
+    const nextExp = Date.now() + (((days * 24) + hours) * 3600 * 1000);
+    try {
+        await updateDoc(doc(db, "offers", id), { expiresAt: nextExp, createdAt: Date.now() });
+        showInAppNotifToast('🔄 Offer Renewed!', (o.name || 'Offer') + ' is live again for ' + days + 'd ' + hours + 'h.', o.img || 'images/Logo.png', 'index.html');
+    } catch (err) {
+        showCustomAlert('Could not renew offer.');
+    }
+}
+
+function editLimitedOffer(id) {
+    const o = limitedOffers.find(x => x.id === id);
+    if (!o) return;
+    document.getElementById('offerEditId').value = o.id;
+    const catSel = document.getElementById('offerCategory');
+    if (catSel) {
+        catSel.value = o.category || 'striker';
+        catSel.dispatchEvent(new Event('change'));
+    }
+    document.getElementById('offerName').value = o.name || '';
+    selectAdminTitleColor('offer', 'offerNameColor', 'offerName', o.nameColor || '');
+    document.getElementById('offerImageUrl').value = o.img || '';
+    document.getElementById('offerPrice').value = o.price || '';
+    document.getElementById('offerOriginalPrice').value = o.originalPrice || '';
+    document.getElementById('offerDays').value = String(Number(o.durationDays) || 3);
+    document.getElementById('offerHours').value = String(Number(o.durationHours) || 0);
+    document.getElementById('offerDesc').value = o.desc || '';
+
+    document.getElementById('offerFormTitle').textContent = 'Edit Limited Offer';
+    document.getElementById('offerSubmitBtn').textContent = 'Update Offer & Reset Timer';
+    document.getElementById('offerCancelBtn')?.classList.remove('hidden');
+    goToAdminSwipePage(1);
+    scrollAdminPageToTop('adminPageOffers');
+}
+
+async function deleteLimitedOffer(id) {
+    if (!isSuperAdmin()) return;
+    if (await showCustomConfirm({ icon: '🗑️', title: 'Delete Offer', message: 'Permanently delete this limited-time offer?', confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
+        await deleteDoc(doc(db, "offers", id)).catch(() => {});
+    }
+}
+
+window.renewLimitedOffer = renewLimitedOffer;
+window.editLimitedOffer = editLimitedOffer;
+window.deleteLimitedOffer = deleteLimitedOffer;
+/* AZ_LIMITED_OFFERS_V17_0_END */

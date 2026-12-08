@@ -1,0 +1,11 @@
+{
+  "name": "az-carrom-store",
+  "version": "17.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

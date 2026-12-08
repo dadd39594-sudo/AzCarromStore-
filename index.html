@@ -18,7 +18,7 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=16.0">
+    <link rel="stylesheet" href="style.css?v=17.0">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="index, follow">
@@ -88,6 +88,18 @@
 
     <!-- ================= MAIN CONTENT ================= -->
     <main class="main-content home-minimal-main">
+        <!-- Smart Website-Only APK Download Banner (Auto-Hidden inside APK) -->
+        <div id="webApkDownloadBanner" class="web-apk-banner hidden">
+            <div class="wab-left">
+                <span class="wab-ic">📲</span>
+                <div class="wab-meta">
+                    <div class="wab-title">AZ Carrom App (v17.0)</div>
+                    <div class="wab-sub">Faster Arena, Recorder &amp; Instant Alerts</div>
+                </div>
+            </div>
+            <a id="btnWebDownloadApk" href="https://github.com/AZGamingWorld/AzCarromStore-/releases/latest/download/AZ-Carrom-Store.apk" target="_blank" rel="noopener noreferrer" class="cyber-btn wab-dl-btn">Download</a>
+        </div>
+
         <div class="home-top-bar">
             <h2 class="home-heading">Store</h2>
             <div class="home-top-right-pills">
@@ -116,8 +128,18 @@
             <button type="button" class="filter-chip active" data-filter="all">All</button>
             <button type="button" class="filter-chip" data-filter="keys">Keys</button>
             <button type="button" class="filter-chip" data-filter="tools">Tools</button>
+            <button type="button" class="filter-chip" data-filter="offers">🔥 Offers</button>
             <button type="button" class="filter-chip" data-filter="vip">VIP</button>
         </div>
+
+        <!-- TIME-LIMITED STRIKER & TRAIL OFFERS SECTION -->
+        <section id="limitedOffersSection" class="limited-offers-section hidden">
+            <div class="lo-section-head">
+                <span class="lo-head-title">🔥 Limited Time Offers</span>
+                <span id="limitedOffersCountPill" class="lo-head-pill">Live</span>
+            </div>
+            <div id="limitedOffersList" class="product-list home-grid limited-offers-grid"></div>
+        </section>
 
         <div id="productList" class="product-list home-grid">
             <div class="home-prod-card skeleton-card">
@@ -183,10 +205,10 @@
                 </div>
 
                 <div class="fsp-section">
-                    <div class="fsp-section-head">
-                        <span>Info</span>
+                    <div class="az-neon-details-box">
+                        <div class="az-neon-details-head">📋 Details &amp; Highlights</div>
+                        <div id="modalDesc" class="fsp-desc az-neon-details-body">...</div>
                     </div>
-                    <div id="modalDesc" class="fsp-desc">...</div>
                 </div>
 
                 <button type="button" id="btnDownloadUpdate" class="cyber-btn fsp-update-btn" style="display: none;">
@@ -366,6 +388,6 @@
     </nav>
 
     <script>window.setTimeout(function () { var list = document.getElementById("productList"); if (list && list.querySelector(".skeleton-card")) { var error = document.createElement("div"); error.className = "glass-panel"; error.setAttribute("role", "alert"); error.textContent = "Store scripts did not start. Reload the page and check the browser console."; list.replaceChildren(error); } }, 15000);</script>
-    <script type="module" src="app.js?v=16.0"></script>
+    <script type="module" src="app.js?v=17.0"></script>
 </body>
 </html>

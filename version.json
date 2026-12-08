@@ -1,7 +1,7 @@
 {
-  "v": "16.0",
+  "v": "17.0",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "Production Audit Release v16.0: 0ms instant startup, Firebase read optimization, Quick Settings sync, Fair-Play duration & lifecycle leak fixes, smooth notification routing, and scroll-jump fix.",
-  "updatedAt": 1796705000000
+  "notes": "AZ Carrom Store v17.0: Time-Limited Striker & Trail Offers, Universal Glowing Neon Details, AI Carrom Profile Scanner & Auto-UID Fill, Help Drawer, Payment-Locked Registration, and 1-Click AI Skill Matchmaking!",
+  "updatedAt": 1796750000000
 }

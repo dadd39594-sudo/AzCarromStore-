@@ -8292,3 +8292,399 @@ body {
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1) !important;
 }
 /* AZ_ULTRA_60FPS_V15_4_END */
+
+
+/* AZ_V17_0_PRO_UPGRADE_START */
+/* 1. 5-Page Admin Pager Tabs */
+.adm-pager-tabs.adm-pager-tabs-5 {
+    grid-template-columns: repeat(5, 1fr) !important;
+    gap: 5px !important;
+    padding: 9px 10px !important;
+}
+.adm-pager-tabs.adm-pager-tabs-5 .adm-tab-btn {
+    padding: 8px 3px !important;
+    font-size: 0.72rem !important;
+}
+
+/* 2. Smart Website-Only APK Download Banner */
+.web-apk-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 13px;
+    margin-bottom: 14px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(0, 243, 255, 0.12) 0%, rgba(16, 185, 129, 0.1) 100%);
+    border: 1px solid var(--neon-border);
+    box-shadow: var(--neu-shadow-out-sm), var(--neon-glow);
+}
+.wab-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+.wab-ic {
+    width: 36px;
+    height: 36px;
+    border-radius: 11px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    flex-shrink: 0;
+}
+.wab-meta {
+    min-width: 0;
+}
+.wab-title {
+    font-size: 0.84rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.wab-sub {
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+.wab-dl-btn {
+    width: auto !important;
+    padding: 8px 14px !important;
+    border-radius: 11px !important;
+    font-size: 0.76rem !important;
+    font-weight: 800 !important;
+    background: var(--accent-grad) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: var(--neu-shadow-out-sm), 0 0 14px var(--accent-shadow) !important;
+    flex-shrink: 0;
+}
+
+/* 3. Time-Limited Striker & Trail Offers Section & Cards */
+.limited-offers-section {
+    margin-bottom: 18px;
+}
+.lo-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding: 0 2px;
+}
+.lo-head-title {
+    font-size: 0.92rem;
+    font-weight: 800;
+    color: var(--title-accent);
+    letter-spacing: -0.01em;
+}
+.lo-head-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    color: #fbbf24;
+    background: rgba(251, 191, 36, 0.14);
+    border: 1px solid rgba(251, 191, 36, 0.42);
+}
+.limited-offer-card {
+    border-color: rgba(251, 191, 36, 0.42) !important;
+    box-shadow: var(--neu-shadow-out), 0 0 20px rgba(251, 191, 36, 0.14) !important;
+}
+.lo-cat-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    z-index: 2;
+}
+.lo-cat-badge.striker {
+    background: rgba(0, 243, 255, 0.16);
+    color: var(--accent-cyan);
+    border: 1px solid rgba(0, 243, 255, 0.48);
+}
+.lo-cat-badge.trail {
+    background: rgba(192, 132, 252, 0.18);
+    color: #d8b4fe;
+    border: 1px solid rgba(192, 132, 252, 0.5);
+}
+.lo-off-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 0.6rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #ef4444 0%, #f97316 100%);
+    color: #ffffff;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+    z-index: 2;
+}
+.lo-timer-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 3px 9px;
+    margin: 0 auto 8px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.13);
+    border: 1px solid rgba(251, 191, 36, 0.42);
+    box-shadow: 0 0 10px rgba(251, 191, 36, 0.16);
+}
+.lo-timer-pill.urgent {
+    color: #f87171;
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.5);
+}
+.lo-price-stack {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+}
+.lo-orig-price {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+/* 4. Universal Glowing Neon Details Box (Store, Offers, Drops, Tournament, Rules) */
+.az-neon-details-box,
+.ec-desc-wrap {
+    position: relative;
+    padding: 11px 13px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--accent-cyan) 7%, var(--bg-main)) 0%, var(--bg-main) 100%);
+    border: 1px solid color-mix(in srgb, var(--accent-cyan) 28%, transparent);
+    border-left: 3.5px solid var(--accent-cyan);
+    box-shadow: var(--neu-shadow-in), -3px 0 14px color-mix(in srgb, var(--accent-cyan) 32%, transparent);
+    text-align: left;
+}
+:is(body.light-mode, html.light-mode body) .az-neon-details-box,
+:is(body.light-mode, html.light-mode body) .ec-desc-wrap {
+    background: color-mix(in srgb, var(--accent-cyan) 6%, var(--bg-surface));
+    border-color: color-mix(in srgb, var(--accent-cyan) 28%, transparent);
+    border-left-color: var(--accent-cyan);
+    box-shadow: var(--neu-shadow-in), -2px 0 10px color-mix(in srgb, var(--accent-cyan) 22%, transparent);
+}
+.az-neon-details-head {
+    font-size: 0.64rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-cyan);
+    text-shadow: 0 0 10px var(--accent-shadow);
+    margin-bottom: 5px;
+}
+.az-neon-details-body {
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border: none !important;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    line-height: 1.52;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+.tr-rule-card {
+    border-left: 3.5px solid var(--accent-cyan) !important;
+    box-shadow: var(--neu-shadow-out-sm), -3px 0 14px color-mix(in srgb, var(--accent-cyan) 26%, transparent) !important;
+}
+
+/* 5. Tournament Pro Registration: AI Scanner, Help Drawer & DM Link */
+.tj-ai-shot-box {
+    padding: 11px;
+    border-radius: 15px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid var(--neon-border);
+    margin-bottom: 10px;
+}
+.tj-ai-shot-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+.tj-ai-pill {
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    background: rgba(0, 243, 255, 0.14);
+    color: var(--accent-cyan);
+    border: 1px solid rgba(0, 243, 255, 0.38);
+}
+.tj-ai-pill.scanning {
+    background: rgba(251, 191, 36, 0.16);
+    color: #fbbf24;
+    border-color: rgba(251, 191, 36, 0.45);
+}
+.tj-ai-pill.ok {
+    background: rgba(16, 185, 129, 0.18);
+    color: #34d399;
+    border-color: rgba(16, 185, 129, 0.45);
+}
+.tj-ai-pill.err {
+    background: rgba(239, 68, 68, 0.18);
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.45);
+}
+.tj-ai-shot-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.tj-shot-thumb {
+    width: 62px;
+    height: 62px;
+    border-radius: 12px;
+    object-fit: cover;
+    border: 1.5px solid var(--accent-cyan);
+    flex-shrink: 0;
+    cursor: pointer;
+}
+.tj-ai-shot-controls {
+    flex: 1;
+    min-width: 0;
+}
+.tj-shot-upload-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 9px 12px !important;
+    font-size: 0.76rem !important;
+    border-radius: 11px !important;
+}
+.tj-ai-stats-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 7px;
+}
+.tj-stat-chip {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    background: var(--bg-surface);
+    border: 1px solid var(--neon-border);
+}
+.tj-uid-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 5px;
+}
+.tj-help-trigger {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    color: var(--accent-cyan);
+    background: rgba(0, 243, 255, 0.14);
+    border: 1px solid rgba(0, 243, 255, 0.42);
+    cursor: pointer;
+}
+.tj-help-drawer .tj-help-pad {
+    padding: 2px 0 4px !important;
+}
+.tj-help-steps {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.tj-help-steps strong {
+    color: var(--text-primary);
+}
+.tj-help-steps code {
+    color: var(--accent-cyan);
+    font-weight: 800;
+}
+.tj-dm-box {
+    margin-bottom: 10px;
+}
+.tj-dm-row {
+    display: grid;
+    grid-template-columns: 0.92fr 1.65fr;
+    gap: 8px;
+}
+.tj-dm-select {
+    padding: 10px 8px !important;
+    font-size: 0.8rem !important;
+}
+
+/* Admin Request Proof & AI Badge Row */
+.adm-req-proof-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0;
+}
+.adm-req-shot-thumb {
+    width: 56px;
+    height: 56px;
+    border-radius: 11px;
+    object-fit: cover;
+    border: 1.5px solid var(--accent-cyan);
+    flex-shrink: 0;
+    cursor: pointer;
+}
+.adm-ai-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 4px;
+}
+.adm-ai-chip {
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    background: var(--bg-surface);
+    color: var(--accent-cyan);
+    border: 1px solid var(--neon-border);
+}
+.adm-ai-chip.warn {
+    color: #f87171;
+    border-color: rgba(239, 68, 68, 0.5);
+    background: rgba(239, 68, 68, 0.14);
+}
+.adm-dm-btn {
+    color: #34d399 !important;
+    border-color: rgba(16, 185, 129, 0.45) !important;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.adm-ai-match-btn {
+    background: linear-gradient(135deg, #7c3aed 0%, #0284c7 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+}
+/* AZ_V17_0_PRO_UPGRADE_END */

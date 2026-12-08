@@ -439,6 +439,9 @@ public class MainActivity extends Activity {
                 Uri url = request.getUrl();
                 if (url != null && VIRTUAL_HOST.equalsIgnoreCase(url.getHost())) {
                     String path = url.getPath();
+                    if (path != null && path.startsWith("/api/")) {
+                        return super.shouldInterceptRequest(view, request);
+                    }
                     if (path == null || path.isEmpty() || "/".equals(path)) {
                         url = url.buildUpon().path("/index.html").build();
                     }
@@ -516,6 +519,10 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (fileUploadCallback != null) {
+                    try { fileUploadCallback.onReceiveValue(null); } catch (Exception ignored) {}
+                    fileUploadCallback = null;
+                }
                 fileUploadCallback = filePathCallback;
                 try {
                     Intent intent = fileChooserParams.createIntent();
