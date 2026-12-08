@@ -792,7 +792,7 @@ function openUniversalLoginModal() {
     overlay.onclick = (e) => { if (e.target === overlay) closeModal(); };
     document.getElementById('azUniGoogleBtn')?.addEventListener('click', async () => {
         try {
-            await signInWithGoogleSmart(new GoogleAuthProvider());
+            await signInWithGoogleSmart(azCreateGoogleProvider());
             closeModal();
         } catch (err) {
             console.error('Google Sign-In error:', err);
@@ -1809,7 +1809,13 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.1';
+const AZ_APP_VERSION = '1.2';
+function azCreateGoogleProvider() {
+    const p = new GoogleAuthProvider();
+    p.setCustomParameters({ prompt: 'select_account' });
+    return p;
+}
+
 const __azSpaRoutes = ['index.html', 'giveaway.html', 'earn.html', 'admin.html'];
 const __azMountedRoutes = new Set();
 const __azInitializedRoutes = new Set();
@@ -2442,6 +2448,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Listen to Global Firebase Auth State Across All Pages
     onAuthStateChanged(auth, async (user) => {
+    if (!user) {
+        currentUserProfile = null;
+        localStorage.removeItem('az_cache_user_profile');
+    } else if (currentUserProfile && currentUserProfile.uid && currentUserProfile.uid !== user.uid) {
+        currentUserProfile = null;
+        localStorage.removeItem('az_cache_user_profile');
+    }
+    setTimeout(() => { if (typeof renderTournamentHub === 'function') renderTournamentHub(); }, 0);
         isAuthResolved = true;
         startUsersListener(isSuperAdmin(user));
         if (user) {
@@ -2654,7 +2668,7 @@ function initEarnPage() {
     if (gateGoogleBtn) {
         gateGoogleBtn.addEventListener('click', async () => {
             try {
-                await signInWithGoogleSmart(new GoogleAuthProvider());
+                await signInWithGoogleSmart(azCreateGoogleProvider());
             } catch (err) {
                 console.error("Google sign-in error:", err);
             }
@@ -5734,7 +5748,7 @@ function initSettingsAndAdminPage() {
         googleSignInBtn.addEventListener('click', async () => {
             if (loginError) loginError.classList.add('hidden');
             try {
-                await signInWithGoogleSmart(new GoogleAuthProvider());
+                await signInWithGoogleSmart(azCreateGoogleProvider());
             } catch (error) {
                 console.error("Google Sign-In Error:", error);
                 if (loginError) {
@@ -5748,7 +5762,7 @@ function initSettingsAndAdminPage() {
     const handleSignOut = async () => {
         try {
             closeAdminPanelModal(true);
-            await signOut(auth);
+            { localStorage.removeItem('az_cache_user_profile'); currentUserProfile = null; await signOut(auth); if (typeof renderTournamentHub === 'function') renderTournamentHub(); }
         } catch (err) {
             console.error("Error signing out:", err);
         }
@@ -8075,7 +8089,7 @@ function renderTournamentHub() {
         let primaryBtn = '';
         if (st === 'open') {
             if (isJoined) {
-                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready t-open-bracket-btn" style="width:100%!important;">✅ Joined • Bracket</button>';
+                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready t-open-bracket-btn" style="width:100%!important;">✅ Already Joined • Bracket</button>';
             } else if (myPendingReq) {
                 primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn task-pending t-pending-dm-btn" style="width:100%!important;">⏳ Pending • DM</button>';
             } else {
@@ -8332,9 +8346,18 @@ function buildUpdatedTournamentWithPlayer(tourney, playerObj, nextPendingReqs = 
 }
 
 function openJoinTournamentModal(t) {
-    if (!auth.currentUser || !currentUserProfile) {
+    if (!auth.currentUser) {
         openUniversalLoginModal();
         return;
+    }
+    if (!currentUserProfile || (currentUserProfile.uid && currentUserProfile.uid !== auth.currentUser.uid)) {
+        currentUserProfile = {
+            uid: auth.currentUser.uid,
+            name: auth.currentUser.displayName || 'Player',
+            email: auth.currentUser.email || '',
+            photoURL: auth.currentUser.photoURL || 'images/Logo.png',
+            username: '@' + String(auth.currentUser.displayName || 'player').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12)
+        };
     }
     const modal = document.getElementById('tourneyJoinModal');
     if (!modal) return;
