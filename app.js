@@ -1809,7 +1809,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.4';
+const AZ_APP_VERSION = '1.5';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -1860,6 +1860,171 @@ function isAnyBlockingModalOpen() {
 }
 
 // Universal Strict 1-Page-Per-Swipe Locked Pager (Impossible to skip 2+ pages or slide while copying!)
+/* AZ_V12_MOTION_ENGINE_START */
+// Engine 1: Deferred Render & Task Isolation Scheduler (Cancels stale work on rapid flicks)
+const AZRenderScheduler = (() => {
+    const timers = new Map();
+    return {
+        schedule(key, fn, delayMs = 200) {
+            this.cancel(key);
+            const id = setTimeout(() => {
+                timers.delete(key);
+                requestAnimationFrame(() => {
+                    try { fn(); } catch (e) { console.warn('AZRenderScheduler task warn:', e); }
+                });
+            }, Math.max(0, Number(delayMs) || 0));
+            timers.set(key, id);
+        },
+        cancel(key) {
+            if (timers.has(key)) {
+                clearTimeout(timers.get(key));
+                timers.delete(key);
+            }
+        }
+    };
+})();
+
+// Engine 2: GPU Layer & Blur-Shield Engine (Prevents 22 backdrop-filter repaints during motion)
+const AZGpuLayerEngine = (() => {
+    let activeCount = 0;
+    let releaseTimer = null;
+    return {
+        enterMotion() {
+            if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null; }
+            activeCount++;
+            if (document.body && !document.body.classList.contains('az-in-motion')) {
+                document.body.classList.add('az-in-motion');
+            }
+        },
+        exitMotion(delayMs = 0) {
+            activeCount = Math.max(0, activeCount - 1);
+            if (activeCount > 0) return;
+            if (releaseTimer) clearTimeout(releaseTimer);
+            const clearNow = () => {
+                releaseTimer = null;
+                if (activeCount === 0 && document.body) {
+                    document.body.classList.remove('az-in-motion');
+                }
+            };
+            if (delayMs > 0) releaseTimer = setTimeout(clearNow, delayMs);
+            else clearNow();
+        }
+    };
+})();
+
+// Engine 3: 60/120Hz Velocity-Scaled Compositor Physics Engine (Zero Sync Reflow)
+const AZPhysicsEngine = (() => {
+    const stateMap = new WeakMap();
+    const SPRING_CURVE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
+
+    const getState = (el) => {
+        let st = stateMap.get(el);
+        if (!st) {
+            st = { animTimer: null, animating: false, targetIdx: -1, inMotionHeld: false };
+            stateMap.set(el, st);
+        }
+        return st;
+    };
+
+    return {
+        readVisualPct(el, viewportWidth, fallbackIdx) {
+            try {
+                const cs = window.getComputedStyle(el);
+                const tr = cs && cs.transform;
+                if (tr && tr !== 'none' && viewportWidth > 0) {
+                    const m = new DOMMatrixReadOnly(tr);
+                    if (Number.isFinite(m.m41)) {
+                        return (m.m41 / viewportWidth) * 100;
+                    }
+                }
+            } catch (e) {}
+            return -(Number(fallbackIdx) || 0) * 100;
+        },
+        beginDrag(el) {
+            const st = getState(el);
+            if (st.animTimer) { clearTimeout(st.animTimer); st.animTimer = null; }
+            st.animating = false;
+            if (!st.inMotionHeld) {
+                st.inMotionHeld = true;
+                AZGpuLayerEngine.enterMotion();
+            }
+            el.classList.remove('is-animating');
+            el.classList.add('is-dragging');
+            el.style.transition = 'none';
+        },
+        setDragPct(el, pct) {
+            el.style.transform = 'translate3d(' + pct.toFixed(3) + '%, 0, 0)';
+        },
+        computeDurationMs(currentPct, targetIdx, velocityPxPerMs, viewportWidth) {
+            const targetPct = -targetIdx * 100;
+            const remFrac = Math.min(1.5, Math.abs(targetPct - currentPct) / 100);
+            const v = Math.abs(Number(velocityPxPerMs) || 0);
+            if (v >= 0.85) return Math.round(125 + remFrac * 35);
+            if (v >= 0.45) return Math.round(145 + remFrac * 45);
+            return Math.round(165 + remFrac * 55);
+        },
+        animateTo(el, targetIdx, opts = {}) {
+            const st = getState(el);
+            const instant = Boolean(opts.instant);
+            const durationMs = Math.max(120, Math.min(240, Number(opts.durationMs) || 195));
+
+            if (st.animTimer) { clearTimeout(st.animTimer); st.animTimer = null; }
+            el.classList.remove('is-dragging');
+            st.targetIdx = targetIdx;
+
+            if (instant) {
+                st.animating = false;
+                el.classList.remove('is-animating');
+                el.style.transition = 'none';
+                el.style.transform = 'translate3d(' + (-targetIdx * 100) + '%, 0, 0)';
+                if (st.inMotionHeld) {
+                    st.inMotionHeld = false;
+                    AZGpuLayerEngine.exitMotion(0);
+                }
+                requestAnimationFrame(() => {
+                    if (!el.classList.contains('is-dragging')) el.style.transition = '';
+                });
+                return 0;
+            }
+
+            if (!st.inMotionHeld) {
+                st.inMotionHeld = true;
+                AZGpuLayerEngine.enterMotion();
+            }
+            st.animating = true;
+            el.classList.add('is-animating');
+            el.style.transition = 'transform ' + durationMs + 'ms ' + SPRING_CURVE;
+            el.style.transform = 'translate3d(' + (-targetIdx * 100) + '%, 0, 0)';
+
+            st.animTimer = setTimeout(() => {
+                st.animTimer = null;
+                st.animating = false;
+                el.classList.remove('is-animating');
+                if (!el.classList.contains('is-dragging')) {
+                    el.style.transition = '';
+                }
+                if (st.inMotionHeld) {
+                    st.inMotionHeld = false;
+                    AZGpuLayerEngine.exitMotion(0);
+                }
+            }, durationMs + 35);
+
+            return durationMs;
+        },
+        isAnimating(el) {
+            const st = stateMap.get(el);
+            return Boolean(st && st.animating);
+        }
+    };
+})();
+
+window.AZV12Engine = {
+    scheduler: AZRenderScheduler,
+    gpu: AZGpuLayerEngine,
+    physics: AZPhysicsEngine
+};
+
+// Engine 4: Telegram/WhatsApp-Grade Diagonal & Rapid-Flick Gesture Engine
 function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, onCommitIndex, extraBlockCheck }) {
     if (!viewportEl || !innerEl || viewportEl.dataset.lockedPager === '1') return;
     viewportEl.dataset.lockedPager = '1';
@@ -1871,14 +2036,15 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
     let activeTouchId = null;
     let startX = 0;
     let startY = 0;
-    let lastDx = 0;
+    let lastX = 0;
+    let lastY = 0;
     let startTime = 0;
     let startIdx = 0;
+    let dragOriginPct = 0;
+    let currentPct = 0;
     let dragRafId = 0;
-    let pendingPct = 0;
-    let animClearTimer = null;
-    let snapGuardTimer = null;
-    let mode = 'idle'; // idle | undecided | horizontal | blocked
+    let mode = 'idle'; // idle | undecided | horizontal | vertical | blocked
+    const samples = []; // Rolling 75ms velocity tracker
 
     const clampIdx = (i) => Math.max(0, Math.min(pageCount - 1, Number(i) || 0));
     const getPageWidth = () => Math.max(1, viewportEl.clientWidth || window.innerWidth || 1);
@@ -1890,34 +2056,23 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         }
     };
 
-    const markAnimatingBriefly = () => {
-        innerEl.classList.add('is-animating');
-        if (animClearTimer) clearTimeout(animClearTimer);
-        animClearTimer = setTimeout(() => {
-            innerEl.classList.remove('is-animating');
-            animClearTimer = null;
-        }, 300);
+    const pushSample = (x, now) => {
+        samples.push({ x, t: now });
+        const cutoff = now - 75;
+        while (samples.length > 2 && samples[0].t < cutoff) {
+            samples.shift();
+        }
     };
 
-    const schedulePostSnapGuard = () => {
-        if (snapGuardTimer) clearTimeout(snapGuardTimer);
-        snapGuardTimer = setTimeout(() => {
-            snapGuardTimer = null;
-            if (mode !== 'idle') return;
-            const cur = clampIdx(getIndex());
-            const w = getPageWidth();
-            const vpRect = viewportEl.getBoundingClientRect();
-            const inRect = innerEl.getBoundingClientRect();
-            if (vpRect.width > 0) {
-                const actualOffset = inRect.left - vpRect.left;
-                const expectedOffset = -cur * w;
-                if (Math.abs(actualOffset - expectedOffset) > 4) {
-                    innerEl.classList.remove('is-dragging');
-                    innerEl.style.transition = '';
-                    innerEl.style.transform = 'translate3d(' + (-cur * 100) + '%, 0, 0)';
-                }
-            }
-        }, 360);
+    const computeRecentVelocity = (now) => {
+        if (samples.length < 2) {
+            const dt = Math.max(1, now - startTime);
+            return (lastX - startX) / dt;
+        }
+        const first = samples[0];
+        const last = samples[samples.length - 1];
+        const dt = Math.max(8, last.t - first.t);
+        return (last.x - first.x) / dt; // signed px/ms
     };
 
     const shouldBlockStart = (target) => {
@@ -1941,46 +2096,74 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         return null;
     };
 
-    const finishDrag = (cancelled = false) => {
-        cancelDragRaf();
-        if (mode !== 'horizontal') {
-            mode = 'idle';
-            activeTouchId = null;
-            return;
+    const commitTo = (nextIdx, velocityPxPerMs) => {
+        const safeIdx = clampIdx(nextIdx);
+        const changed = safeIdx !== startIdx;
+        const w = getPageWidth();
+        const durationMs = AZPhysicsEngine.computeDurationMs(currentPct, safeIdx, velocityPxPerMs, w);
+        AZPhysicsEngine.animateTo(innerEl, safeIdx, { durationMs });
+        if (typeof onCommitIndex === 'function') {
+            onCommitIndex(safeIdx, changed, { durationMs, handledTransform: true });
         }
+    };
+
+    const finishDrag = (e, cancelled = false) => {
+        cancelDragRaf();
+        const now = Date.now();
+        const endTouch = e && e.changedTouches ? findTrackedTouch(e.changedTouches) : null;
+        if (endTouch) {
+            lastX = endTouch.clientX;
+            lastY = endTouch.clientY;
+            pushSample(lastX, now);
+        }
+
+        const totalDx = lastX - startX;
+        const totalDy = lastY - startY;
+        const absDx = Math.abs(totalDx);
+        const absDy = Math.abs(totalDy);
+        const dt = Math.max(1, now - startTime);
+        const prevMode = mode;
+
         mode = 'idle';
         activeTouchId = null;
 
+        // Fast-Flick Rescue: If user flicked super fast ("ফট করে") before touchmove even locked
+        if (!cancelled && prevMode === 'undecided') {
+            if (dt < 260 && absDx >= 26 && absDx >= absDy * 0.78) {
+                const w = getPageWidth();
+                currentPct = AZPhysicsEngine.readVisualPct(innerEl, w, startIdx);
+                const step = totalDx < 0 ? 1 : -1;
+                commitTo(startIdx + step, totalDx / dt);
+            }
+            return;
+        }
+
+        if (prevMode !== 'horizontal') return;
+
         const w = getPageWidth();
-        const dt = Math.max(1, Date.now() - startTime);
-        const velocity = Math.abs(lastDx) / dt;
+        const vel = computeRecentVelocity(now); // signed px/ms
+        const absVel = Math.abs(vel);
         let nextIdx = startIdx;
 
         if (!cancelled) {
-            if (Math.abs(lastDx) > w * 0.20 || (Math.abs(lastDx) > 38 && velocity > 0.32)) {
-                const step = lastDx < 0 ? 1 : -1;
-                nextIdx = clampIdx(startIdx + step);
+            const distRatio = absDx / w;
+            const fastFlick = absVel >= 0.28 && absDx >= 22;
+            const medFlick = absVel >= 0.16 && absDx >= 42;
+            const pulledFar = distRatio >= 0.18;
+
+            if (fastFlick || medFlick || pulledFar) {
+                // Use release velocity direction for snappy flicks, or drag direction for slow pulls
+                const dir = absVel >= 0.24 ? (vel < 0 ? 1 : -1) : (totalDx < 0 ? 1 : -1);
+                nextIdx = clampIdx(startIdx + dir);
             }
         }
 
-        const changed = nextIdx !== startIdx;
-
-        // Re-enable smooth CSS transition cleanly BEFORE setting target transform
-        innerEl.style.transition = '';
-        innerEl.classList.remove('is-dragging');
-        markAnimatingBriefly();
-        void innerEl.offsetWidth;
-        innerEl.style.transform = 'translate3d(' + (-nextIdx * 100) + '%, 0, 0)';
-
-        if (typeof onCommitIndex === 'function') {
-            onCommitIndex(nextIdx, changed);
-        }
-        schedulePostSnapGuard();
+        commitTo(nextIdx, vel);
     };
 
     viewportEl.addEventListener('touchstart', (e) => {
         if (!e.touches || e.touches.length !== 1) {
-            if (mode === 'horizontal') finishDrag(true);
+            if (mode === 'horizontal') finishDrag(e, true);
             mode = 'blocked';
             return;
         }
@@ -1989,75 +2172,98 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
             return;
         }
         cancelDragRaf();
-        if (snapGuardTimer) { clearTimeout(snapGuardTimer); snapGuardTimer = null; }
         const t = e.touches[0];
+        const now = Date.now();
         activeTouchId = t.identifier;
-        startX = t.clientX;
-        startY = t.clientY;
-        lastDx = 0;
-        startTime = Date.now();
+        startX = lastX = t.clientX;
+        startY = lastY = t.clientY;
+        startTime = now;
         startIdx = clampIdx(getIndex());
+        currentPct = -startIdx * 100;
+        samples.length = 0;
+        pushSample(startX, now);
         mode = 'undecided';
     }, { passive: true });
 
-    // PASSIVE: TRUE -> Keeps 100% hardware GPU vertical scrolling smooth on Android WebView
+    // Non-passive ONLY to lock out vertical scroll once diagonal/horizontal swipe wins at 6px
     viewportEl.addEventListener('touchmove', (e) => {
-        if (mode === 'blocked' || mode === 'idle') return;
+        if (mode === 'blocked' || mode === 'idle' || mode === 'vertical') return;
         const t = findTrackedTouch(e.touches);
         if (!t) return;
 
-        const dx = t.clientX - startX;
-        const dy = t.clientY - startY;
+        const now = Date.now();
+        lastX = t.clientX;
+        lastY = t.clientY;
+        const dx = lastX - startX;
+        const dy = lastY - startY;
+        const absDx = Math.abs(dx);
+        const absDy = Math.abs(dy);
 
         if (mode === 'undecided') {
-            if (Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
-            if ((Date.now() - startTime > 280) || hasActiveTextSelection() || isEditableElement(document.activeElement)) {
+            if (absDx < 6 && absDy < 6) return;
+            if (hasActiveTextSelection() || isEditableElement(document.activeElement)) {
                 mode = 'blocked';
                 return;
             }
-            if (Math.abs(dy) * 1.4 >= Math.abs(dx)) {
-                mode = 'blocked';
+            // Natural thumb-arc diagonal unlock: up to ~52 degrees locks horizontal cleanly;
+            // steeper vertical pulls immediately hand off to native 120Hz vertical scroll.
+            if (absDx >= absDy * 0.78) {
+                const w = getPageWidth();
+                mode = 'horizontal';
+                // Seamless mid-flight interruption: catch live visual position right under finger
+                dragOriginPct = AZPhysicsEngine.isAnimating(innerEl)
+                    ? AZPhysicsEngine.readVisualPct(innerEl, w, startIdx)
+                    : (-startIdx * 100);
+                currentPct = dragOriginPct;
+                AZPhysicsEngine.beginDrag(innerEl);
+            } else {
+                mode = 'vertical';
                 return;
             }
-            mode = 'horizontal';
-            innerEl.style.transition = '';
-            innerEl.classList.add('is-dragging');
         }
 
         if (mode === 'horizontal') {
+            if (e.cancelable) e.preventDefault();
+            pushSample(lastX, now);
             const w = getPageWidth();
-            let clampedDx = Math.max(-w, Math.min(w, dx));
-            if ((startIdx === 0 && clampedDx > 0) || (startIdx === pageCount - 1 && clampedDx < 0)) {
-                clampedDx *= 0.22;
+            let adjDx = Math.max(-w, Math.min(w, dx));
+            // Rubber-band edge damping at first & last page
+            const rawTargetPct = dragOriginPct + ((adjDx / w) * 100);
+            const minPct = -(pageCount - 1) * 100;
+            if (rawTargetPct > 0) {
+                currentPct = rawTargetPct * 0.24;
+            } else if (rawTargetPct < minPct) {
+                currentPct = minPct + ((rawTargetPct - minPct) * 0.24);
+            } else {
+                currentPct = rawTargetPct;
             }
-            lastDx = clampedDx;
-            pendingPct = (-startIdx * 100) + ((clampedDx / w) * 100);
 
             if (!dragRafId) {
                 dragRafId = requestAnimationFrame(() => {
                     dragRafId = 0;
                     if (mode === 'horizontal') {
-                        innerEl.style.transform = 'translate3d(' + pendingPct.toFixed(3) + '%, 0, 0)';
+                        AZPhysicsEngine.setDragPct(innerEl, currentPct);
                     }
                 });
             }
         }
-    }, { passive: true });
+    }, { passive: false });
 
     viewportEl.addEventListener('touchend', (e) => {
         if (activeTouchId !== null && findTrackedTouch(e.touches)) return;
-        finishDrag(false);
+        finishDrag(e, false);
     }, { passive: true });
 
-    viewportEl.addEventListener('touchcancel', () => finishDrag(true), { passive: true });
+    viewportEl.addEventListener('touchcancel', (e) => finishDrag(e, true), { passive: true });
 
     window.addEventListener('blur', () => {
-        if (mode === 'horizontal') finishDrag(true);
+        if (mode === 'horizontal') finishDrag(null, true);
     });
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden && mode === 'horizontal') finishDrag(true);
+        if (document.hidden && mode === 'horizontal') finishDrag(null, true);
     });
 }
+/* AZ_V12_MOTION_ENGINE_END */
 
 function normalizeSpaRoute(pathOrHref) {
     if (!pathOrHref) return null;
@@ -2083,22 +2289,13 @@ function hoistAdminModalToBody(rootEl) {
     }
 }
 
-function applySpaTransform(targetIdx, instant = false) {
+function applySpaTransform(targetIdx, instant = false, durationMs = 0) {
     const host = document.getElementById('azSpaHost');
     if (!host) return;
     const inner = host.querySelector(':scope > .az-spa-inner');
     if (!inner) return;
-    host.scrollLeft = 0;
-    if (instant) inner.classList.add('is-dragging');
-    if (!instant) {
-        inner.classList.add('is-animating');
-        setTimeout(() => inner.classList.remove('is-animating'), 320);
-    }
-    inner.style.transform = 'translate3d(' + (-targetIdx * 100) + '%, 0, 0)';
-    if (instant) {
-        inner.getBoundingClientRect();
-        inner.classList.remove('is-dragging');
-    }
+    if (host.scrollLeft !== 0) host.scrollLeft = 0;
+    AZPhysicsEngine.animateTo(inner, targetIdx, { instant, durationMs: durationMs || 195 });
 }
 
 function onSpaRouteSettled(route) {
@@ -2178,17 +2375,22 @@ function getSpaHost() {
         pageCount: __azSpaRoutes.length,
         getIndex: () => Math.max(0, __azSpaRoutes.indexOf(__azCurrentSpaRoute)),
         extraBlockCheck: () => isAnyBlockingModalOpen(),
-        onCommitIndex: (nextIdx, changed) => {
+        onCommitIndex: (nextIdx, changed, meta) => {
             const nextRoute = __azSpaRoutes[nextIdx] || 'index.html';
-            applySpaTransform(nextIdx, false);
+            const dur = (meta && meta.durationMs) ? meta.durationMs : 195;
+            if (!meta || !meta.handledTransform) {
+                applySpaTransform(nextIdx, false, dur);
+            }
             if (changed) {
                 __azCurrentSpaRoute = nextRoute;
                 syncHeaderAndNavForRoute(nextRoute);
                 const newUrl = nextRoute === 'index.html' ? '/' : '/' + nextRoute;
                 try { history.replaceState({ spaRoute: nextRoute }, '', newUrl); } catch (e) {}
-                if (navigator.vibrate) { try { navigator.vibrate(8); } catch (err) {} }
+                if (navigator.vibrate) { try { navigator.vibrate(6); } catch (err) {} }
                 if (!__azMountedRoutes.has(nextRoute)) ensureRouteMounted(nextRoute);
-                onSpaRouteSettled(nextRoute);
+                AZRenderScheduler.schedule('spa_route_settle', () => {
+                    onSpaRouteSettled(nextRoute);
+                }, dur + 20);
             }
         }
     });
@@ -5955,24 +6157,15 @@ function ensureAdminSwipeInner() {
     return inner;
 }
 
-function goToAdminSwipePage(pageIdx, instant = false) {
+function goToAdminSwipePage(pageIdx, instant = false, durationMs = 0) {
     const track = document.getElementById('adminSwipeTrack');
     const inner = ensureAdminSwipeInner();
     const tabBtns = document.querySelectorAll('.adm-tab-btn');
     if (!track || !inner) return;
     const clamped = Math.max(0, Math.min(4, Number(pageIdx) || 0));
     __azAdminPageIdx = clamped;
-    track.scrollLeft = 0;
-    if (instant) inner.classList.add('is-dragging');
-    if (!instant) {
-        inner.classList.add('is-animating');
-        setTimeout(() => inner.classList.remove('is-animating'), 300);
-    }
-    inner.style.transform = 'translate3d(' + (-clamped * 100) + '%, 0, 0)';
-    if (instant) {
-        inner.getBoundingClientRect();
-        inner.classList.remove('is-dragging');
-    }
+    if (track.scrollLeft !== 0) track.scrollLeft = 0;
+    AZPhysicsEngine.animateTo(inner, clamped, { instant, durationMs: durationMs || 190 });
     tabBtns.forEach((btn, idx) => btn.classList.toggle('active', idx === clamped));
 }
 
@@ -6049,8 +6242,14 @@ function initSettingsAndAdminPage() {
             innerEl: admInner,
             pageCount: 5,
             getIndex: () => __azAdminPageIdx,
-            onCommitIndex: (nextIdx) => {
-                goToAdminSwipePage(nextIdx, false);
+            onCommitIndex: (nextIdx, changed, meta) => {
+                const clamped = Math.max(0, Math.min(4, Number(nextIdx) || 0));
+                __azAdminPageIdx = clamped;
+                if (!meta || !meta.handledTransform) {
+                    goToAdminSwipePage(clamped, false, meta && meta.durationMs);
+                } else {
+                    document.querySelectorAll('.adm-tab-btn').forEach((btn, idx) => btn.classList.toggle('active', idx === clamped));
+                }
             }
         });
     }

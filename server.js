@@ -431,7 +431,7 @@ const server = http.createServer(async (req, res) => {
         }
         sendJson(res, 200, {
             ok: true,
-            version: '1.4',
+            version: '1.5',
             aiConfigured: Boolean(key),
             keyPrefix: key ? key.slice(0, 4) : '',
             activeModel: lastHealthyModel,
@@ -499,5 +499,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '0.0.0.0', () => {
     const key = String(process.env.GEMINI_API_KEY || '').trim();
     if (key) getLiveGeminiModels(key).catch(() => {});
-    console.log('AZ Carrom Store v1.4 running on port ' + PORT + ' | AI Key: ' + (key ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v1.5 running on port ' + PORT + ' | AI Key: ' + (key ? 'CONFIGURED' : 'MISSING'));
 });
