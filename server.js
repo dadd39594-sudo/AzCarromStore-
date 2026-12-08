@@ -1,11 +1,11 @@
-// AZ Carrom Store v17.2.1 — Secure Render Server & Gemini Vision Proxy (AI Studio AQ. Auth Key Support)
+// AZ Carrom Store v17.2.2 — Ultra-Fast Parallel Gemini Vision Scanner
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const PORT = Number(process.env.PORT) || 3000;
 const ROOT_DIR = __dirname;
-const MAX_BODY_BYTES = 6 * 1024 * 1024; // 6 MB safety cap
+const MAX_BODY_BYTES = 6 * 1024 * 1024;
 
 const MIME_TYPES = {
     '.html': 'text/html; charset=utf-8',
@@ -25,38 +25,12 @@ const MIME_TYPES = {
     '.xml': 'application/xml; charset=utf-8'
 };
 
-const CARROM_VISION_PROMPT = [
-    'You are a STRICT Carrom Pool (Miniclip) Game Profile Vision Verifier for AZ Carrom Arena.',
-    '',
-    'CRITICAL VERIFICATION STEP:',
-    'First determine if this image is a REAL, UNEDITED in-game Player Profile screenshot from the mobile game "Carrom Pool: Disc Game" by Miniclip.',
-    'A valid Carrom Pool profile screenshot MUST clearly show the Carrom Pool profile screen layout with player avatar, in-game name/Unique ID (e.g. Name_123456), and Carrom Pool statistics (such as Games Played, Games Won, Win Percentage, Total Winnings, Current Win Streak, Best Win Streak, Level, or League/Rank badge).',
-    'REJECT IMMEDIATELY (set "isCarromProfile": false) for ANY other image: spreadsheets, schedules, tables, price lists, posters, selfies, memes, payment receipts, WhatsApp/Telegram chats, lobby/store screens without player stats, other games (Ludo, Free Fire, PUBG, 8 Ball Pool), or blurry unreadable screenshots.',
-    '',
-    'EXTRACTION RULES (only if isCarromProfile is true):',
-    '1. Extract exact "playerName" and exact "gameUid" (preserve exact spelling, underscores, and digits like "Rakesh_198923" or "Debasish_25879").',
-    '2. Extract "rankName" (League/Rank visible, e.g. Bronze, Silver, Gold, Platinum, Diamond, Master, Grandmaster, Legend, Amateur, Pro, etc.) and map "rankTierScore" from 1 (lowest) to 10 (highest).',
-    '3. Extract numeric "level", exact "totalWinningsRaw" (e.g. "48.2M", "500K", "1.2B"), and integer "totalWinningsNumeric" ("48M" -> 48000000, "500K" -> 500000, "1.2B" -> 1200000000).',
-    '4. Extract "gamesPlayed", "gamesWon", and "winPercentage" (0-100) if visible, else null.',
-    '5. NEVER invent or guess values. Output ONLY valid raw JSON with no markdown fences.',
-    '',
-    'JSON SCHEMA:',
-    '{',
-    '  "isCarromProfile": false,',
-    '  "rejectionReason": "Explain clearly why if not a Carrom Pool profile, else null",',
-    '  "playerName": null,',
-    '  "gameUid": null,',
-    '  "rankName": null,',
-    '  "rankTierScore": 1,',
-    '  "level": 0,',
-    '  "totalWinningsRaw": null,',
-    '  "totalWinningsNumeric": 0,',
-    '  "gamesPlayed": null,',
-    '  "gamesWon": null,',
-    '  "winPercentage": null,',
-    '  "confidenceScore": 0.95',
-    '}'
-].join('\n');
+// Ultra-short prompt for minimum latency
+const CARROM_VISION_PROMPT =
+    'Check if this image is a Miniclip Carrom Pool in-game profile screenshot. ' +
+    'If NOT, return {"isCarromProfile":false,"rejectionReason":"Invalid Carrom Pool profile screenshot"}. ' +
+    'If YES, extract exact data and return ONLY raw JSON: ' +
+    '{"isCarromProfile":true,"rejectionReason":null,"playerName":string|null,"gameUid":string|null,"rankName":string|null,"rankTierScore":1-10,"level":number,"totalWinningsRaw":string|null,"totalWinningsNumeric":number}.';
 
 function setCorsHeaders(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -112,7 +86,7 @@ function inferRankScore(rankName, aiScore) {
     const num = Number(aiScore);
     if (Number.isFinite(num) && num >= 1 && num <= 10) return Math.round(num);
     const r = String(rankName || '').toLowerCase();
-    if (/legend|grand|immortal|champion/.test(r)) return 10;
+    if (/godlike|legend|grand|immortal|champion/.test(r)) return 10;
     if (/master/.test(r)) return 8;
     if (/diamond/.test(r)) return 7;
     if (/platinum/.test(r)) return 6;
@@ -130,96 +104,106 @@ function extractJsonObject(text) {
     const start = cleaned.indexOf('{');
     const end = cleaned.lastIndexOf('}');
     if (start === -1 || end === -1 || end <= start) {
-        throw new Error('AI response did not contain valid JSON');
+        throw new Error('Invalid JSON from AI');
     }
     return JSON.parse(cleaned.slice(start, end + 1));
 }
 
-function getCandidateEndpoints() {
-    // Always try Google AI Studio (generativelanguage.googleapis.com) FIRST for both AQ. and AIza keys
-    const studioModels = [
-        'gemini-3.5-flash-lite',
-        'gemini-2.5-flash-lite',
-        'gemini-3.8-flash',
-        'gemini-4-hydrogen',
-        'gemini-2.5-flash'
-    ];
-    const vertexModels = [
-        'gemini-2.5-flash-lite',
-        'gemini-2.5-flash'
-    ];
-    const list = studioModels.map((model) => ({
-        provider: 'aistudio',
-        model,
-        url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent'
-    }));
-    vertexModels.forEach((model) => {
-        list.push({
-            provider: 'vertex',
-            model,
-            url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent'
-        });
-    });
-    return list;
-}
+async function callSingleModel(apiKey, model, parts, expectJson, parentSignal, timeoutMs) {
+    const ctrl = new AbortController();
+    const onParentAbort = () => ctrl.abort();
+    if (parentSignal) {
+        if (parentSignal.aborted) ctrl.abort();
+        else parentSignal.addEventListener('abort', onParentAbort, { once: true });
+    }
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
-async function runGeminiRequest(apiKey, parts, expectJson = true) {
-    const candidates = getCandidateEndpoints();
-    const errors = [];
-
-    for (const c of candidates) {
+    try {
         const genCfg = {
-            temperature: 0.1,
-            maxOutputTokens: 2048
+            temperature: 0,
+            maxOutputTokens: expectJson ? 256 : 32
         };
         if (expectJson) genCfg.responseMimeType = 'application/json';
+        if (model.startsWith('gemini-2.5')) genCfg.thinkingConfig = { thinkingBudget: 0 };
 
-        const bodyPayload = {
-            contents: [{ role: 'user', parts }],
-            generationConfig: genCfg
-        };
+        const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': apiKey
+            },
+            body: JSON.stringify({
+                contents: [{ role: 'user', parts }],
+                generationConfig: genCfg
+            }),
+            signal: ctrl.signal
+        });
 
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            const msg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resp.status);
+            throw new Error(model + ': ' + msg);
+        }
+
+        const outParts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+        const rawText = Array.isArray(outParts)
+            ? outParts.filter(p => !p.thought).map(p => p.text || '').join('\n').trim()
+            : '';
+        if (!rawText) throw new Error(model + ': Empty response');
+
+        if (expectJson) {
+            const parsed = extractJsonObject(rawText);
+            return { provider: 'aistudio', model, text: rawText, parsed };
+        }
+        return { provider: 'aistudio', model, text: rawText, parsed: null };
+    } finally {
+        clearTimeout(timer);
+        if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort);
+    }
+}
+
+async function raceModels(apiKey, models, parts, expectJson, timeoutMs) {
+    const raceCtrl = new AbortController();
+    try {
+        const winner = await Promise.any(
+            models.map((m) => callSingleModel(apiKey, m, parts, expectJson, raceCtrl.signal, timeoutMs))
+        );
+        raceCtrl.abort(); // Cancel slower losing requests immediately
+        return winner;
+    } catch (aggErr) {
+        raceCtrl.abort();
+        const msgs = (aggErr && Array.isArray(aggErr.errors))
+            ? aggErr.errors.map(e => (e && e.message) ? e.message : String(e))
+            : [String(aggErr)];
+        const err = new Error(msgs[0] || 'AI busy, please retry');
+        err.allErrors = msgs;
+        throw err;
+    }
+}
+
+async function runFastGemini(apiKey, parts, expectJson = true) {
+    // Tier 1: Race the 2 fastest lite models in parallel (if one has a demand spike, the other wins instantly!)
+    try {
+        return await raceModels(apiKey, ['gemini-2.5-flash-lite', 'gemini-3.5-flash-lite'], parts, expectJson, 9000);
+    } catch (firstErr) {
+        // Tier 2: Instant fallback race on full flash models
         try {
-            const resp = await fetch(c.url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey
-                },
-                body: JSON.stringify(bodyPayload),
-                signal: AbortSignal.timeout(22000)
-            });
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok) {
-                const msg = (data && data.error && data.error.message) ? data.error.message : ('HTTP ' + resp.status);
-                errors.push(c.provider + '/' + c.model + ': ' + msg);
-                continue;
-            }
-            const outParts = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
-            const rawText = Array.isArray(outParts)
-                ? outParts.filter(p => !p.thought).map(p => p.text || '').join('\n').trim()
-                : '';
-            if (!rawText) {
-                errors.push(c.provider + '/' + c.model + ': Empty response');
-                continue;
-            }
-            return { provider: c.provider, model: c.model, text: rawText };
-        } catch (err) {
-            errors.push(c.provider + '/' + c.model + ': ' + (err && err.message ? err.message : String(err)));
+            return await raceModels(apiKey, ['gemini-2.5-flash', 'gemini-3.8-flash'], parts, expectJson, 12000);
+        } catch (secondErr) {
+            const err = new Error('AI server busy right now. Please tap Retry.');
+            err.allErrors = [...(firstErr.allErrors || []), ...(secondErr.allErrors || [])];
+            throw err;
         }
     }
-    const err = new Error(errors[0] || 'All Gemini endpoints failed');
-    err.allErrors = errors;
-    throw err;
 }
 
 async function callGeminiVision(apiKey, mimeType, base64Data) {
     const parts = [
-        { text: CARROM_VISION_PROMPT + '\n\nInspect the attached image strictly and return ONLY raw JSON.' },
+        { text: CARROM_VISION_PROMPT },
         { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
     ];
-    const res = await runGeminiRequest(apiKey, parts, true);
-    const parsed = extractJsonObject(res.text);
+    const res = await runFastGemini(apiKey, parts, true);
+    const parsed = res.parsed;
 
     const winningsNum = Number(parsed.totalWinningsNumeric) > 0
         ? Math.round(Number(parsed.totalWinningsNumeric))
@@ -229,22 +213,18 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
     const playerName = parsed.playerName ? String(parsed.playerName).trim() : null;
     const rankName = parsed.rankName ? String(parsed.rankName).trim() : null;
     const level = Math.max(0, Math.round(Number(parsed.level) || 0));
-    const gamesPlayed = parsed.gamesPlayed != null ? (Math.round(Number(parsed.gamesPlayed)) || 0) : null;
-    const gamesWon = parsed.gamesWon != null ? (Math.round(Number(parsed.gamesWon)) || 0) : null;
-    const winPercentage = parsed.winPercentage != null ? (Math.round(Number(parsed.winPercentage)) || 0) : null;
 
     let isCarrom = Boolean(parsed.isCarromProfile);
     let rejectMsg = parsed.rejectionReason ? String(parsed.rejectionReason).trim() : null;
 
-    const hasAnyCarromStat = Boolean(gameUid || level > 0 || winningsNum > 0 || (gamesPlayed !== null && gamesPlayed > 0) || (gamesWon !== null && gamesWon > 0));
-    if (isCarrom && !hasAnyCarromStat) {
+    if (isCarrom && !gameUid && level === 0 && winningsNum === 0) {
         isCarrom = false;
-        rejectMsg = 'Could not detect Carrom Pool Profile UID or Game Stats in this screenshot. Please upload your in-game Carrom Pool Profile screen.';
+        rejectMsg = 'Could not read Carrom Pool UID or stats. Upload a clear profile screenshot.';
     }
 
     return {
         isCarromProfile: isCarrom,
-        rejectionReason: isCarrom ? null : (rejectMsg || 'This is not a valid Carrom Pool in-game Profile screenshot.'),
+        rejectionReason: isCarrom ? null : (rejectMsg || 'Invalid Carrom Pool profile screenshot.'),
         playerName,
         gameUid,
         rankName,
@@ -252,10 +232,10 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         level,
         totalWinningsRaw: parsed.totalWinningsRaw ? String(parsed.totalWinningsRaw).trim() : null,
         totalWinningsNumeric: winningsNum,
-        gamesPlayed,
-        gamesWon,
-        winPercentage,
-        confidenceScore: Number(parsed.confidenceScore) || 0.9,
+        gamesPlayed: null,
+        gamesWon: null,
+        winPercentage: null,
+        confidenceScore: 0.95,
         modelUsed: res.provider + '/' + res.model
     };
 }
@@ -326,7 +306,7 @@ const server = http.createServer(async (req, res) => {
         const key = String(process.env.GEMINI_API_KEY || '').trim();
         sendJson(res, 200, {
             ok: true,
-            version: '17.2.1',
+            version: '17.2.2',
             aiConfigured: Boolean(key),
             keyPrefix: key ? key.slice(0, 4) : ''
         });
@@ -336,18 +316,15 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/test-ai') {
         const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
         if (!apiKey) {
-            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing in Render Environment Variables' });
+            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing' });
             return;
         }
+        const t0 = Date.now();
         try {
-            const ping = await runGeminiRequest(apiKey, [{ text: 'Reply with ONLY the word READY' }], false);
-            sendJson(res, 200, { ok: true, provider: ping.provider, model: ping.model, reply: ping.text.slice(0, 40) });
+            const ping = await runFastGemini(apiKey, [{ text: 'Reply ONLY: READY' }], false);
+            sendJson(res, 200, { ok: true, model: ping.model, ms: Date.now() - t0, reply: ping.text.slice(0, 20) });
         } catch (err) {
-            sendJson(res, 502, {
-                ok: false,
-                error: err && err.message ? err.message : 'AI key test failed',
-                details: (err && Array.isArray(err.allErrors)) ? err.allErrors.slice(0, 4) : []
-            });
+            sendJson(res, 502, { ok: false, ms: Date.now() - t0, error: err.message, details: (err.allErrors || []).slice(0, 4) });
         }
         return;
     }
@@ -355,7 +332,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/scan-profile' && req.method === 'POST') {
         const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
         if (!apiKey) {
-            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY is not configured in Render Environment Variables.' });
+            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing in Render' });
             return;
         }
         try {
@@ -378,5 +355,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log('AZ Carrom Store v17.2.1 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v17.2.2 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
 });
