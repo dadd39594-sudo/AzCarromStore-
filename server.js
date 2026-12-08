@@ -1,4 +1,4 @@
-// AZ Carrom Store v17.2 — Zero-Dependency Render Server & Strict Gemini Vision API Proxy
+// AZ Carrom Store v17.2.1 — Secure Render Server & Gemini Vision Proxy (AI Studio AQ. Auth Key Support)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -135,25 +135,36 @@ function extractJsonObject(text) {
     return JSON.parse(cleaned.slice(start, end + 1));
 }
 
-function getCandidateEndpoints(apiKey) {
-    const isVertexExpressKey = String(apiKey).startsWith('AQ.');
-    const k = encodeURIComponent(apiKey);
-    const vertexList = [
-        { provider: 'vertex', model: 'gemini-2.5-flash', is25: true, url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=' + k },
-        { provider: 'vertex', model: 'gemini-2.5-flash-lite', is25: true, url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent?key=' + k },
-        { provider: 'vertex', model: 'gemini-2.0-flash-001', is25: false, url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash-001:generateContent?key=' + k },
-        { provider: 'vertex', model: 'gemini-2.0-flash', is25: false, url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.0-flash:generateContent?key=' + k }
+function getCandidateEndpoints() {
+    // Always try Google AI Studio (generativelanguage.googleapis.com) FIRST for both AQ. and AIza keys
+    const studioModels = [
+        'gemini-3.5-flash-lite',
+        'gemini-2.5-flash-lite',
+        'gemini-3.8-flash',
+        'gemini-4-hydrogen',
+        'gemini-2.5-flash'
     ];
-    const devList = [
-        { provider: 'aistudio', model: 'gemini-2.5-flash', is25: true, url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + k },
-        { provider: 'aistudio', model: 'gemini-2.5-flash-lite', is25: true, url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=' + k },
-        { provider: 'aistudio', model: 'gemini-2.0-flash', is25: false, url: 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + k }
+    const vertexModels = [
+        'gemini-2.5-flash-lite',
+        'gemini-2.5-flash'
     ];
-    return isVertexExpressKey ? [...vertexList, ...devList] : [...devList, ...vertexList];
+    const list = studioModels.map((model) => ({
+        provider: 'aistudio',
+        model,
+        url: 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent'
+    }));
+    vertexModels.forEach((model) => {
+        list.push({
+            provider: 'vertex',
+            model,
+            url: 'https://aiplatform.googleapis.com/v1/publishers/google/models/' + model + ':generateContent'
+        });
+    });
+    return list;
 }
 
 async function runGeminiRequest(apiKey, parts, expectJson = true) {
-    const candidates = getCandidateEndpoints(apiKey);
+    const candidates = getCandidateEndpoints();
     const errors = [];
 
     for (const c of candidates) {
@@ -162,7 +173,6 @@ async function runGeminiRequest(apiKey, parts, expectJson = true) {
             maxOutputTokens: 2048
         };
         if (expectJson) genCfg.responseMimeType = 'application/json';
-        if (c.is25) genCfg.thinkingConfig = { thinkingBudget: 0 };
 
         const bodyPayload = {
             contents: [{ role: 'user', parts }],
@@ -172,7 +182,10 @@ async function runGeminiRequest(apiKey, parts, expectJson = true) {
         try {
             const resp = await fetch(c.url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-goog-api-key': apiKey
+                },
                 body: JSON.stringify(bodyPayload),
                 signal: AbortSignal.timeout(22000)
             });
@@ -195,7 +208,9 @@ async function runGeminiRequest(apiKey, parts, expectJson = true) {
             errors.push(c.provider + '/' + c.model + ': ' + (err && err.message ? err.message : String(err)));
         }
     }
-    throw new Error(errors[0] || 'All Gemini endpoints failed');
+    const err = new Error(errors[0] || 'All Gemini endpoints failed');
+    err.allErrors = errors;
+    throw err;
 }
 
 async function callGeminiVision(apiKey, mimeType, base64Data) {
@@ -221,7 +236,6 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
     let isCarrom = Boolean(parsed.isCarromProfile);
     let rejectMsg = parsed.rejectionReason ? String(parsed.rejectionReason).trim() : null;
 
-    // Hard server-side sanity guard against false positives
     const hasAnyCarromStat = Boolean(gameUid || level > 0 || winningsNum > 0 || (gamesPlayed !== null && gamesPlayed > 0) || (gamesWon !== null && gamesWon > 0));
     if (isCarrom && !hasAnyCarromStat) {
         isCarrom = false;
@@ -312,7 +326,7 @@ const server = http.createServer(async (req, res) => {
         const key = String(process.env.GEMINI_API_KEY || '').trim();
         sendJson(res, 200, {
             ok: true,
-            version: '17.2',
+            version: '17.2.1',
             aiConfigured: Boolean(key),
             keyPrefix: key ? key.slice(0, 4) : ''
         });
@@ -329,7 +343,11 @@ const server = http.createServer(async (req, res) => {
             const ping = await runGeminiRequest(apiKey, [{ text: 'Reply with ONLY the word READY' }], false);
             sendJson(res, 200, { ok: true, provider: ping.provider, model: ping.model, reply: ping.text.slice(0, 40) });
         } catch (err) {
-            sendJson(res, 502, { ok: false, error: err && err.message ? err.message : 'AI key test failed' });
+            sendJson(res, 502, {
+                ok: false,
+                error: err && err.message ? err.message : 'AI key test failed',
+                details: (err && Array.isArray(err.allErrors)) ? err.allErrors.slice(0, 4) : []
+            });
         }
         return;
     }
@@ -360,5 +378,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '0.0.0.0', () => {
-    console.log('AZ Carrom Store v17.2 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v17.2.1 running on port ' + PORT + ' | AI Key: ' + (process.env.GEMINI_API_KEY ? 'CONFIGURED' : 'MISSING'));
 });
