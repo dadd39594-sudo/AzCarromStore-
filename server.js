@@ -28,8 +28,12 @@ const MIME_TYPES = {
 const CARROM_VISION_PROMPT =
     'Check if this image is a Miniclip Carrom Pool in-game profile screenshot. ' +
     'If NOT, return {"isCarromProfile":false,"rejectionReason":"Invalid Carrom Pool profile screenshot"}. ' +
-    'If YES, extract exact visible values and return ONLY raw JSON: ' +
-    '{"isCarromProfile":true,"rejectionReason":null,"playerName":string|null,"gameUid":string|null,"rankName":string|null,"rankTierScore":1-10,"level":number,"totalWinningsRaw":string|null,"totalWinningsNumeric":number}.';
+    'If YES, extract all visible stats accurately and return ONLY raw JSON: ' +
+    '{"isCarromProfile":true,"rejectionReason":null,"playerName":string|null,"gameUid":string|null,' +
+    '"rankName":string|null,"rankTierScore":1-10,"level":number,"totalWinningsRaw":string|null,"totalWinningsNumeric":number,' +
+    '"clubName":string|null,"clubRole":string|null,"dailyStreak":number|null,"gamesWon":number|null,"gamesPlayed":number|null,' +
+    '"winPercentage":number|null,"currentWinStreak":number|null,"bestWinStreak":number|null,' +
+    '"worldRankRecord":string|null,"countryRankRecord":string|null}.';
 
 const FALLBACK_SEED_MODELS = ['gemini-3.5-flash-lite'];
 let cachedDiscoveredModels = [];
@@ -178,7 +182,7 @@ async function callSingleModel(apiKey, model, parts, expectJson, timeoutMs) {
     try {
         const genCfg = {
             temperature: 0,
-            maxOutputTokens: expectJson ? 512 : 32
+            maxOutputTokens: expectJson ? 768 : 32
         };
         if (expectJson) genCfg.responseMimeType = 'application/json';
 
@@ -344,6 +348,24 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         rejectMsg = 'Could not read Carrom Pool UID or stats. Upload a clear profile screenshot.';
     }
 
+    const optInt = (v) => {
+        if (v === null || v === undefined || v === '') return null;
+        const n = Number(String(v).replace(/[^0-9.-]/g, ''));
+        return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+    };
+    const optStr = (v) => {
+        if (v === null || v === undefined) return null;
+        const s = String(v).trim();
+        return s && s.toLowerCase() !== 'null' ? s : null;
+    };
+
+    const gamesWon = optInt(parsed.gamesWon);
+    const gamesPlayed = optInt(parsed.gamesPlayed);
+    let winPct = optInt(parsed.winPercentage);
+    if (winPct === null && gamesWon !== null && gamesPlayed && gamesPlayed > 0) {
+        winPct = Math.min(100, Math.round((gamesWon / gamesPlayed) * 100));
+    }
+
     return {
         isCarromProfile: isCarrom,
         rejectionReason: isCarrom ? null : (rejectMsg || 'Invalid Carrom Pool profile screenshot.'),
@@ -352,11 +374,18 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         rankName,
         rankTierScore: inferRankScore(rankName, parsed.rankTierScore),
         level,
-        totalWinningsRaw: parsed.totalWinningsRaw ? String(parsed.totalWinningsRaw).trim() : null,
+        totalWinningsRaw: optStr(parsed.totalWinningsRaw),
         totalWinningsNumeric: winningsNum,
-        gamesPlayed: null,
-        gamesWon: null,
-        winPercentage: null,
+        clubName: optStr(parsed.clubName),
+        clubRole: optStr(parsed.clubRole),
+        dailyStreak: optInt(parsed.dailyStreak),
+        gamesWon,
+        gamesPlayed,
+        winPercentage: winPct,
+        currentWinStreak: optInt(parsed.currentWinStreak),
+        bestWinStreak: optInt(parsed.bestWinStreak),
+        worldRankRecord: optStr(parsed.worldRankRecord),
+        countryRankRecord: optStr(parsed.countryRankRecord),
         confidenceScore: 0.95,
         modelUsed: res.provider + '/' + res.model
     };
@@ -431,7 +460,7 @@ const server = http.createServer(async (req, res) => {
         }
         sendJson(res, 200, {
             ok: true,
-            version: '1.5',
+            version: '1.6',
             aiConfigured: Boolean(key),
             keyPrefix: key ? key.slice(0, 4) : '',
             activeModel: lastHealthyModel,
@@ -499,5 +528,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '0.0.0.0', () => {
     const key = String(process.env.GEMINI_API_KEY || '').trim();
     if (key) getLiveGeminiModels(key).catch(() => {});
-    console.log('AZ Carrom Store v1.5 running on port ' + PORT + ' | AI Key: ' + (key ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v1.6 running on port ' + PORT + ' | AI Key: ' + (key ? 'CONFIGURED' : 'MISSING'));
 });

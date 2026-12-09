@@ -9674,3 +9674,428 @@ body.az-in-motion .adm-swipe-page * {
     animation-play-state: paused !important;
 }
 /* AZ_V1_5_V12_GPU_ENGINE_END */
+
+/* AZ_V1_6_GAME_PROFILE_MODAL_START */
+.az-pe-card.az-pe-game-modal {
+    width: 100% !important;
+    max-width: 430px !important;
+    height: min(84dvh, 630px) !important;
+    max-height: 86dvh !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    border-radius: 22px !important;
+}
+.pe-fixed-top {
+    flex: 0 0 auto;
+    padding: 14px 14px 10px;
+    background: linear-gradient(180deg, rgba(0, 243, 255, 0.09) 0%, transparent 100%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+.pe-top-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.pe-top-title {
+    font-size: 1rem;
+    font-weight: 900;
+    color: var(--text-primary);
+    letter-spacing: 0.02em;
+}
+.pe-top-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.pe-autosave-pill {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 800;
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    background: rgba(16, 185, 129, 0.14);
+    color: #34d399;
+    transition: all 0.18s ease;
+}
+.pe-autosave-pill.saving {
+    color: var(--accent-cyan);
+    border-color: rgba(0, 243, 255, 0.45);
+    background: rgba(0, 243, 255, 0.12);
+}
+.pe-autosave-pill.error {
+    color: #fb7185;
+    border-color: rgba(244, 63, 94, 0.45);
+    background: rgba(244, 63, 94, 0.14);
+}
+.pe-close-inline {
+    position: static !important;
+    width: 30px !important;
+    height: 30px !important;
+    flex-shrink: 0;
+}
+
+/* Fixed Carrom-Game-Style Hero Preview */
+.pe-game-hero {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 11px 12px;
+    border-radius: 17px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid rgba(0, 243, 255, 0.16);
+}
+.pe-hero-av {
+    flex-shrink: 0;
+    margin: 0 !important;
+    cursor: zoom-in;
+}
+.pe-hero-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.pe-hero-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.pe-hero-name-row .pe-preview-name {
+    font-size: 0.98rem;
+    font-weight: 900;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.pe-pencil-btn {
+    width: 24px;
+    height: 24px;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 243, 255, 0.35);
+    background: rgba(0, 243, 255, 0.12);
+    font-size: 0.7rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+.pe-hero-info .pe-preview-user {
+    margin-top: 0;
+    font-size: 0.74rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.pe-hero-meta-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 2px;
+}
+.pe-rank-chip {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--bg-surface);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pe-lvl-star {
+    font-size: 0.68rem;
+    font-weight: 900;
+    color: #fbbf24;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+}
+
+/* 3-Tab Segmented Bar: Info | Avatars | Frames */
+.pe-tabs-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 4px;
+    border-radius: 14px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+}
+.pe-tab-btn {
+    padding: 8px 6px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: all 0.16s ease;
+}
+.pe-tab-btn.active {
+    color: var(--accent-cyan);
+    background: var(--bg-surface);
+    border-color: var(--neon-border);
+    box-shadow: var(--neu-shadow-out-sm), 0 0 12px var(--accent-shadow);
+}
+
+/* Independently Scrollable Tab Content Area */
+.pe-tab-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 14px 16px;
+}
+.pe-tab-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+}
+.pe-sub-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+.pe-tap-hint {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+.pe-grid-full {
+    max-height: none !important;
+    overflow-y: visible !important;
+    padding: 6px !important;
+}
+
+/* Info Tab: Edit Inputs + AI Sync + Carrom Pool Career Stats */
+.pe-edit-inputs-card {
+    padding: 11px;
+    border-radius: 16px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+.pe-row-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.pe-field-compact .pe-label {
+    font-size: 0.66rem;
+    margin-bottom: 4px;
+}
+.pe-field-compact .pe-name-input {
+    padding: 8px 10px !important;
+    font-size: 0.82rem !important;
+}
+.pe-scan-sync-btn {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: var(--accent-grad);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 4px 14px var(--accent-shadow);
+    display: block;
+}
+.pe-game-info-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.pe-club-banner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+}
+.pe-club-crest {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+}
+.pe-club-name {
+    font-size: 0.86rem;
+    font-weight: 900;
+    color: var(--text-primary);
+}
+.pe-club-role {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #fbbf24;
+}
+.pe-highlight-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+}
+.pe-hl-box {
+    padding: 10px 11px;
+    border-radius: 14px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.pe-hl-lbl {
+    font-size: 0.66rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+.pe-hl-val {
+    font-size: 0.96rem;
+    font-weight: 900;
+    color: var(--text-primary);
+}
+.pe-hl-val.gold { color: #fbbf24; }
+.pe-hl-val.fire { color: #fb923c; }
+
+.pe-career-box {
+    padding: 10px 12px;
+    border-radius: 15px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.pe-career-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.78rem;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
+}
+.pe-career-row:last-child {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+.pe-career-row span {
+    color: var(--text-secondary);
+    font-weight: 700;
+}
+.pe-career-row strong {
+    color: var(--text-primary);
+    font-weight: 900;
+}
+.pe-career-row strong.accent { color: var(--accent-cyan); }
+.pe-career-row strong.gold { color: #fbbf24; }
+
+.pe-scan-empty-note {
+    padding: 13px 12px;
+    border-radius: 14px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px dashed rgba(0, 243, 255, 0.35);
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-align: center;
+    line-height: 1.45;
+}
+.pe-arena-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+.pe-arena-cell {
+    padding: 8px 6px;
+    border-radius: 12px;
+    text-align: center;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.pe-arena-cell span {
+    font-size: 0.64rem;
+    font-weight: 800;
+    color: var(--text-muted);
+}
+.pe-arena-cell strong {
+    font-size: 0.88rem;
+    font-weight: 900;
+    color: var(--text-primary);
+}
+.pe-id-shot-card .az-scout-shot-img {
+    max-height: 170px;
+}
+.az-scout-extra-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.az-scout-extra-chip {
+    padding: 4px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+:is(body.light-mode, html.light-mode body) .pe-fixed-top {
+    border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+:is(body.light-mode, html.light-mode body) .pe-autosave-pill {
+    color: #047857;
+    background: rgba(16, 185, 129, 0.14);
+    border-color: rgba(4, 120, 87, 0.35);
+}
+:is(body.light-mode, html.light-mode body) .pe-hl-val.gold,
+:is(body.light-mode, html.light-mode body) .pe-career-row strong.gold,
+:is(body.light-mode, html.light-mode body) .pe-club-role,
+:is(body.light-mode, html.light-mode body) .pe-lvl-star {
+    color: #b45309;
+}
+:is(body.light-mode, html.light-mode body) .pe-hl-val.fire {
+    color: #c2410c;
+}
+:is(body.light-mode, html.light-mode body) .pe-career-row {
+    border-bottom-color: rgba(15, 23, 42, 0.1);
+}
+:is(body.light-mode, html.light-mode body) :is(.pe-edit-inputs-card, .pe-hl-box, .pe-arena-cell, .pe-rank-chip, .az-scout-extra-chip) {
+    border-color: rgba(15, 23, 42, 0.1);
+}
+/* AZ_V1_6_GAME_PROFILE_MODAL_END */

@@ -801,7 +801,7 @@ function openUniversalLoginModal() {
     overlay.classList.remove('hidden');
 }
 
-function openProfileEditorModal() {
+function openProfileEditorModal(initialTab = 'info') {
     if (!auth.currentUser || !currentUserProfile) {
         openUniversalLoginModal();
         return;
@@ -815,12 +815,17 @@ function openProfileEditorModal() {
         document.body.appendChild(overlay);
     }
 
-    let draftName = String(currentUserProfile.name || 'AZ Player');
+    let activeTab = (initialTab === 'avatars' || initialTab === 'frames') ? initialTab : 'info';
+    let draftName = String(currentUserProfile.name || 'AZ Player').trim() || 'AZ Player';
     let draftCarromUid = String(currentUserProfile.carromUid || '').trim();
     let draftAvatarId = String(currentUserProfile.avatarId || '');
     let draftFrameId = String(currentUserProfile.frameId || 'none');
     if (!AZ_CUSTOM_FRAMES.some(f => f.id === draftFrameId)) draftFrameId = 'none';
     const googlePhoto = (auth.currentUser && auth.currentUser.photoURL) || currentUserProfile.photoURL || AZ_DEFAULT_AVATAR_URI;
+
+    let saveDebounceTimer = null;
+    let isDirtyText = false;
+    let saveSeq = 0;
 
     const getPreviewAvatarSrc = () => {
         if (draftAvatarId === 'default') return AZ_DEFAULT_AVATAR_URI;
@@ -835,6 +840,189 @@ function openProfileEditorModal() {
         if (!draftFrameId || draftFrameId === 'none' || draftFrameId === 'default') return '';
         const found = AZ_CUSTOM_FRAMES.find(f => f.id === draftFrameId);
         return found ? found.src : '';
+    };
+
+    const fmtNum = (n) => {
+        const num = Number(n);
+        return Number.isFinite(num) ? num.toLocaleString('en-US') : '—';
+    };
+
+    const setSavePillState = (state, text) => {
+        const pill = document.getElementById('peSavePill');
+        if (!pill) return;
+        pill.className = 'pe-autosave-pill ' + state;
+        pill.textContent = text;
+    };
+
+    const refreshAppProfileUi = () => {
+        try {
+            saveCache('az_cache_user_profile', currentUserProfile);
+            syncHeaderInstantCache(currentUserProfile, true);
+            syncCarromUidPill();
+            if (typeof updateAllUserUI === 'function') updateAllUserUI();
+        } catch (e) {}
+    };
+
+    const updateTopHeroPreview = () => {
+        const avSrc = getPreviewAvatarSrc();
+        const frSrc = getPreviewFrameSrc();
+        const box = document.getElementById('pePreviewBox');
+        const img = document.getElementById('pePreviewImg');
+        const frImg = document.getElementById('pePreviewFrameImg');
+        const nameEl = document.getElementById('pePreviewName');
+        const idEl = document.getElementById('pePreviewUser');
+        const rankEl = document.getElementById('pePreviewRank');
+        const lvlEl = document.getElementById('pePreviewLvl');
+
+        if (img) img.src = avSrc;
+        if (box) box.classList.toggle('has-frame', Boolean(frSrc));
+        if (frImg) {
+            frImg.src = frSrc || '';
+            frImg.classList.toggle('hidden', !frSrc);
+        }
+        if (nameEl) nameEl.textContent = draftName || 'AZ Player';
+        if (idEl) idEl.textContent = 'ID: ' + (draftCarromUid || currentUserProfile.username || 'Not Set');
+
+        const ai = currentUserProfile.aiProfile || {};
+        if (rankEl) rankEl.textContent = 'Rank: ' + (ai.rankName || 'Unranked');
+        if (lvlEl) {
+            if (Number(ai.level) > 0) {
+                lvlEl.textContent = '★ ' + Number(ai.level);
+                lvlEl.classList.remove('hidden');
+            } else {
+                lvlEl.classList.add('hidden');
+            }
+        }
+    };
+
+    const persistProfileChanges = async (extraPatch = null) => {
+        if (!auth.currentUser || !currentUserProfile) return;
+        const cleanName = (draftName || 'AZ Player').trim().slice(0, 24) || 'AZ Player';
+        const cleanUid = (draftCarromUid || '').trim().slice(0, 32);
+        const cleanFrame = (draftFrameId && draftFrameId !== 'none') ? draftFrameId : 'none';
+
+        const patch = {
+            name: cleanName,
+            carromUid: cleanUid,
+            avatarId: draftAvatarId,
+            frameId: cleanFrame,
+            ...(extraPatch || {})
+        };
+
+        Object.assign(currentUserProfile, patch);
+        refreshAppProfileUi();
+        updateTopHeroPreview();
+
+        const mySeq = ++saveSeq;
+        setSavePillState('saving', 'Saving...');
+        try {
+            await updateDoc(doc(db, "users", auth.currentUser.uid), patch);
+            if (mySeq === saveSeq) {
+                setSavePillState('saved', 'Saved ✓');
+            }
+        } catch (err) {
+            console.error('Auto-save profile error:', err);
+            if (mySeq === saveSeq) {
+                setSavePillState('error', 'Retry');
+            }
+        }
+    };
+
+    const scheduleTextAutoSave = () => {
+        isDirtyText = true;
+        setSavePillState('saving', 'Saving...');
+        if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
+        saveDebounceTimer = setTimeout(() => {
+            saveDebounceTimer = null;
+            isDirtyText = false;
+            persistProfileChanges();
+        }, 480);
+    };
+
+    const renderInfoStatsSection = () => {
+        const container = document.getElementById('peGameInfoStatsWrap');
+        if (!container) return;
+        const ai = currentUserProfile.aiProfile || {};
+        const hasScanned = Boolean(
+            (ai.rankName && ai.rankName !== 'Unranked') ||
+            Number(ai.level) > 0 ||
+            Number(ai.totalWinningsNumeric) > 0 ||
+            ai.totalWinningsRaw ||
+            ai.clubName ||
+            ai.gamesPlayed != null
+        );
+        const shotSrc = String(currentUserProfile.carromProfileScreenshot || '').trim();
+        const winsCount = Number(currentUserProfile.tournamentWins) || 0;
+        const playedCount = Number(currentUserProfile.tournamentsPlayed) || 0;
+        const ptsCount = Number(currentUserProfile.tourneyPoints) || 0;
+
+        const winRaw = ai.totalWinningsRaw || (Number(ai.totalWinningsNumeric) > 0 ? formatWinningsShort(ai.totalWinningsNumeric) : '—');
+        const streakVal = ai.dailyStreak != null ? String(ai.dailyStreak) : '—';
+        const gamesLine = (ai.gamesWon != null && ai.gamesPlayed != null)
+            ? (fmtNum(ai.gamesWon) + ' out of ' + fmtNum(ai.gamesPlayed))
+            : (ai.gamesWon != null ? fmtNum(ai.gamesWon) : '—');
+        const winRateLine = ai.winPercentage != null ? (Number(ai.winPercentage) + '%') : '—';
+        const curStreakLine = ai.currentWinStreak != null ? String(ai.currentWinStreak) : '—';
+        const bestStreakLine = ai.bestWinStreak != null ? String(ai.bestWinStreak) : '—';
+        const worldRankLine = ai.worldRankRecord ? String(ai.worldRankRecord) : '—';
+        const countryRankLine = ai.countryRankRecord ? String(ai.countryRankRecord) : '—';
+
+        const clubHtml = ai.clubName
+            ? '<div class="pe-club-banner">' +
+                  '<div class="pe-club-crest">🛡️</div>' +
+                  '<div class="pe-club-meta">' +
+                      '<div class="pe-club-name">' + escapeHtml(ai.clubName) + '</div>' +
+                      (ai.clubRole ? '<div class="pe-club-role">' + escapeHtml(ai.clubRole) + '</div>' : '') +
+                  '</div>' +
+              '</div>'
+            : '';
+
+        const statsCardHtml = hasScanned
+            ? clubHtml +
+              '<div class="pe-highlight-row">' +
+                  '<div class="pe-hl-box">' +
+                      '<span class="pe-hl-lbl">Total Winnings</span>' +
+                      '<span class="pe-hl-val gold">🪙 ' + escapeHtml(winRaw) + '</span>' +
+                  '</div>' +
+                  '<div class="pe-hl-box">' +
+                      '<span class="pe-hl-lbl">Daily Streak</span>' +
+                      '<span class="pe-hl-val fire">🔥 ' + escapeHtml(streakVal) + '</span>' +
+                  '</div>' +
+              '</div>' +
+              '<div class="pe-career-box">' +
+                  '<div class="pe-career-row"><span>Games Won</span><strong>' + escapeHtml(gamesLine) + '</strong></div>' +
+                  '<div class="pe-career-row"><span>Win Rate</span><strong class="accent">' + escapeHtml(winRateLine) + '</strong></div>' +
+                  '<div class="pe-career-row"><span>Current Win Streak</span><strong>' + escapeHtml(curStreakLine) + '</strong></div>' +
+                  '<div class="pe-career-row"><span>Best Win Streak</span><strong>' + escapeHtml(bestStreakLine) + '</strong></div>' +
+                  '<div class="pe-career-row"><span>World Rank Record</span><strong class="gold">' + escapeHtml(worldRankLine) + '</strong></div>' +
+                  '<div class="pe-career-row"><span>Country Rank Record</span><strong class="gold">' + escapeHtml(countryRankLine) + '</strong></div>' +
+              '</div>'
+            : '<div class="pe-scan-empty-note">' +
+                  '🎮 Upload your Carrom Pool Profile screenshot above to auto-fill your real Rank, Club, Total Winnings, Win Rate &amp; Streak!' +
+              '</div>';
+
+        const arenaHtml =
+            '<div class="pe-arena-strip">' +
+                '<div class="pe-arena-cell"><span>🏆 Wins</span><strong>' + winsCount + '</strong></div>' +
+                '<div class="pe-arena-cell"><span>⚔️ Played</span><strong>' + playedCount + '</strong></div>' +
+                '<div class="pe-arena-cell"><span>⭐ Points</span><strong>' + ptsCount + '</strong></div>' +
+            '</div>';
+
+        const shotHtml = shotSrc
+            ? '<div class="az-scout-shot-card pe-id-shot-card" id="peProfileShotZoom" title="Tap to zoom full Carrom ID">' +
+                  '<img src="' + escapeHtml(shotSrc) + '" class="az-scout-shot-img" alt="Carrom Profile">' +
+                  '<span class="az-scout-zoom-badge">🔍 Tap to Zoom Carrom ID</span>' +
+              '</div>'
+            : '';
+
+        container.innerHTML = statsCardHtml + arenaHtml + shotHtml;
+
+        if (shotSrc) {
+            document.getElementById('peProfileShotZoom')?.addEventListener('click', () => {
+                const meta = (ai.rankName || 'Carrom Pool') + (Number(ai.level) > 0 ? (' • Lv.' + ai.level) : '') + (winRaw !== '—' ? (' • 🪙 ' + winRaw) : '');
+                openScreenshotLightbox(shotSrc, draftName + ' — Carrom Pool ID', draftCarromUid, meta);
+            });
+        }
     };
 
     const avatarGridHtml = AZ_CUSTOM_AVATARS.map(av =>
@@ -854,155 +1042,245 @@ function openProfileEditorModal() {
         ).join('');
 
     const initialFrameSrc = getPreviewFrameSrc();
+    const initAi = currentUserProfile.aiProfile || {};
 
     overlay.innerHTML =
-        '<div class="az-pprof-card az-pe-card">' +
-            '<button type="button" id="azPeCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
-            '<h3 class="pe-heading">Edit Profile</h3>' +
-            '<div class="pe-preview-box">' +
-                '<div id="pePreviewBox" class="az-av-box az-av-editor' + (initialFrameSrc ? ' has-frame' : '') + '">' +
-                    '<img id="pePreviewImg" src="' + getPreviewAvatarSrc() + '" class="az-av-photo" alt="Preview" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
-                    '<img id="pePreviewFrameImg" src="' + initialFrameSrc + '" class="az-av-frame-img' + (initialFrameSrc ? '' : ' hidden') + '" alt="">' +
-                '</div>' +
-                '<div id="pePreviewName" class="pe-preview-name">' + escapeHtml(draftName) + '</div>' +
-                '<div id="pePreviewUser" class="pe-preview-user">' + escapeHtml(draftCarromUid || currentUserProfile.username || '@player') + '</div>' +
-            '</div>' +
-            '<div class="pe-field">' +
-                '<label class="pe-label" for="peNameInput">Display Name</label>' +
-                '<input type="text" id="peNameInput" class="cyber-input pe-name-input" maxlength="24" value="' + escapeHtml(draftName) + '" placeholder="Enter name...">' +
-            '</div>' +
-            '<div class="pe-field">' +
-                '<label class="pe-label" for="peCarromUidInput">Carrom Pool Game UID</label>' +
-                '<input type="text" id="peCarromUidInput" class="cyber-input pe-name-input" maxlength="32" value="' + escapeHtml(draftCarromUid) + '" placeholder="e.g. Rakesh_198923">' +
-            '</div>' +
-            '<div class="pe-field">' +
-                '<div class="pe-label-row">' +
-                    '<span class="pe-label">Avatars (' + AZ_CUSTOM_AVATARS.length + ')</span>' +
-                    '<div class="pe-reset-pills">' +
-                        '<button type="button" id="peUseGoogleBtn" class="pe-mini-pill' + (draftAvatarId === '' ? ' selected' : '') + '">Google</button>' +
-                        '<button type="button" id="peUseDefaultBtn" class="pe-mini-pill' + (draftAvatarId === 'default' ? ' selected' : '') + '">Default</button>' +
+        '<div class="az-pprof-card az-pe-card az-pe-game-modal">' +
+            '<div class="pe-fixed-top">' +
+                '<div class="pe-top-bar">' +
+                    '<span class="pe-top-title">Profile</span>' +
+                    '<div class="pe-top-right">' +
+                        '<span id="peSavePill" class="pe-autosave-pill saved">Auto-Save ✓</span>' +
+                        '<button type="button" id="azPeCloseBtn" class="az-rankup-close-red pe-close-inline" aria-label="Close">✕</button>' +
                     '</div>' +
                 '</div>' +
-                '<div class="pe-avatar-grid-4">' + avatarGridHtml + '</div>' +
+                '<div class="pe-game-hero">' +
+                    '<div id="pePreviewBox" class="az-av-box az-av-editor pe-hero-av' + (initialFrameSrc ? ' has-frame' : '') + '" title="Tap to zoom avatar">' +
+                        '<img id="pePreviewImg" src="' + getPreviewAvatarSrc() + '" class="az-av-photo" alt="Preview" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
+                        '<img id="pePreviewFrameImg" src="' + initialFrameSrc + '" class="az-av-frame-img' + (initialFrameSrc ? '' : ' hidden') + '" alt="">' +
+                    '</div>' +
+                    '<div class="pe-hero-info">' +
+                        '<div class="pe-hero-name-row">' +
+                            '<div id="pePreviewName" class="pe-preview-name">' + escapeHtml(draftName) + '</div>' +
+                            '<button type="button" id="peQuickEditBtn" class="pe-pencil-btn" title="Edit Name &amp; UID">✏️</button>' +
+                        '</div>' +
+                        '<div id="pePreviewUser" class="pe-preview-user">ID: ' + escapeHtml(draftCarromUid || currentUserProfile.username || 'Not Set') + '</div>' +
+                        '<div class="pe-hero-meta-row">' +
+                            '<span id="pePreviewRank" class="pe-rank-chip">Rank: ' + escapeHtml(initAi.rankName || 'Unranked') + '</span>' +
+                            '<span id="pePreviewLvl" class="pe-lvl-star' + (Number(initAi.level) > 0 ? '' : ' hidden') + '">★ ' + (Number(initAi.level) || '') + '</span>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="pe-tabs-bar" role="tablist">' +
+                    '<button type="button" class="pe-tab-btn' + (activeTab === 'info' ? ' active' : '') + '" data-pe-tab="info" role="tab">Info</button>' +
+                    '<button type="button" class="pe-tab-btn' + (activeTab === 'avatars' ? ' active' : '') + '" data-pe-tab="avatars" role="tab">Avatars</button>' +
+                    '<button type="button" class="pe-tab-btn' + (activeTab === 'frames' ? ' active' : '') + '" data-pe-tab="frames" role="tab">Frames</button>' +
+                '</div>' +
             '</div>' +
-            '<div class="pe-field">' +
-                '<span class="pe-label">Frames (' + AZ_CUSTOM_FRAMES.length + ')</span>' +
-                '<div class="pe-frame-grid-4">' + frameGridHtml + '</div>' +
-            '</div>' +
-            '<div class="pe-footer-actions">' +
-                '<button type="button" id="azPeCancelBtn" class="cyber-btn fsp-sheet-cancel">Cancel</button>' +
-                '<button type="button" id="azPeSaveBtn" class="cyber-btn pe-save-btn">Save</button>' +
+
+            '<div class="pe-tab-body">' +
+                '<div id="pePanelInfo" class="pe-tab-panel' + (activeTab === 'info' ? '' : ' hidden') + '">' +
+                    '<div class="pe-edit-inputs-card">' +
+                        '<div class="pe-row-2">' +
+                            '<div class="pe-field-compact">' +
+                                '<label class="pe-label" for="peNameInput">Display Name</label>' +
+                                '<input type="text" id="peNameInput" class="cyber-input pe-name-input" maxlength="24" value="' + escapeHtml(draftName) + '" placeholder="Enter name...">' +
+                            '</div>' +
+                            '<div class="pe-field-compact">' +
+                                '<label class="pe-label" for="peCarromUidInput">Carrom UID</label>' +
+                                '<input type="text" id="peCarromUidInput" class="cyber-input pe-name-input" maxlength="32" value="' + escapeHtml(draftCarromUid) + '" placeholder="e.g. Rakesh_198923">' +
+                            '</div>' +
+                        '</div>' +
+                        '<label class="pe-scan-sync-btn" for="peSyncCarromFile">' +
+                            '<span id="peScanSyncText">📷 Scan / Sync Carrom Pool Profile ID</span>' +
+                            '<input type="file" id="peSyncCarromFile" accept="image/*" style="display:none;">' +
+                        '</label>' +
+                    '</div>' +
+                    '<div id="peGameInfoStatsWrap" class="pe-game-info-wrap"></div>' +
+                '</div>' +
+
+                '<div id="pePanelAvatars" class="pe-tab-panel' + (activeTab === 'avatars' ? '' : ' hidden') + '">' +
+                    '<div class="pe-sub-toolbar">' +
+                        '<span class="pe-label" style="margin:0;">Avatars (' + AZ_CUSTOM_AVATARS.length + ')</span>' +
+                        '<div class="pe-reset-pills">' +
+                            '<button type="button" id="peUseGoogleBtn" class="pe-mini-pill' + (draftAvatarId === '' ? ' selected' : '') + '">Google</button>' +
+                            '<button type="button" id="peUseDefaultBtn" class="pe-mini-pill' + (draftAvatarId === 'default' ? ' selected' : '') + '">Default</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="pe-avatar-grid-4 pe-grid-full">' + avatarGridHtml + '</div>' +
+                '</div>' +
+
+                '<div id="pePanelFrames" class="pe-tab-panel' + (activeTab === 'frames' ? '' : ' hidden') + '">' +
+                    '<div class="pe-sub-toolbar">' +
+                        '<span class="pe-label" style="margin:0;">Frames (' + AZ_CUSTOM_FRAMES.length + ')</span>' +
+                        '<span class="pe-tap-hint">Tap to apply instantly</span>' +
+                    '</div>' +
+                    '<div class="pe-frame-grid-4 pe-grid-full">' + frameGridHtml + '</div>' +
+                '</div>' +
             '</div>' +
         '</div>';
 
-    const previewBox = document.getElementById('pePreviewBox');
-    const previewImg = document.getElementById('pePreviewImg');
-    const previewFrameImg = document.getElementById('pePreviewFrameImg');
-    const previewName = document.getElementById('pePreviewName');
-    const nameInput = document.getElementById('peNameInput');
-    const btnGoogle = document.getElementById('peUseGoogleBtn');
-    const btnDefault = document.getElementById('peUseDefaultBtn');
+    renderInfoStatsSection();
+    if (typeof warmUpAiServerSilent === 'function') warmUpAiServerSilent();
 
-    const syncAvatarSelectionUI = () => {
-        if (previewImg) previewImg.src = getPreviewAvatarSrc();
-        overlay.querySelectorAll('.pe-avatar-item').forEach(btn => {
-            btn.classList.toggle('selected', btn.dataset.avatarId === draftAvatarId);
-        });
-        if (btnGoogle) btnGoogle.classList.toggle('selected', draftAvatarId === '');
-        if (btnDefault) btnDefault.classList.toggle('selected', draftAvatarId === 'default');
+    const switchTab = (tabName) => {
+        activeTab = tabName;
+        overlay.querySelectorAll('.pe-tab-btn').forEach(b => b.classList.toggle('active', b.dataset.peTab === tabName));
+        document.getElementById('pePanelInfo')?.classList.toggle('hidden', tabName !== 'info');
+        document.getElementById('pePanelAvatars')?.classList.toggle('hidden', tabName !== 'avatars');
+        document.getElementById('pePanelFrames')?.classList.toggle('hidden', tabName !== 'frames');
+        const bodyEl = overlay.querySelector('.pe-tab-body');
+        if (bodyEl) bodyEl.scrollTop = 0;
     };
 
-    const syncFrameSelectionUI = () => {
-        const fSrc = getPreviewFrameSrc();
-        if (previewBox) previewBox.classList.toggle('has-frame', Boolean(fSrc));
-        if (previewFrameImg) {
-            if (fSrc) {
-                previewFrameImg.src = fSrc;
-                previewFrameImg.classList.remove('hidden');
-            } else {
-                previewFrameImg.src = '';
-                previewFrameImg.classList.add('hidden');
-            }
+    const closeModal = () => {
+        if (saveDebounceTimer) {
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = null;
         }
-        overlay.querySelectorAll('.pe-frame-tile').forEach(btn => {
-            btn.classList.toggle('selected', btn.dataset.frameId === draftFrameId);
-        });
+        if (isDirtyText) {
+            isDirtyText = false;
+            persistProfileChanges();
+        }
+        overlay.classList.add('hidden');
     };
 
+    overlay.querySelectorAll('.pe-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.peTab || 'info'));
+    });
+
+    document.getElementById('azPeCloseBtn')?.addEventListener('click', closeModal);
+    overlay.onclick = (e) => { if (e.target === overlay) closeModal(); };
+
+    document.getElementById('peQuickEditBtn')?.addEventListener('click', () => {
+        switchTab('info');
+        const inp = document.getElementById('peNameInput');
+        if (inp) { inp.focus(); inp.select(); }
+    });
+
+    document.getElementById('pePreviewBox')?.addEventListener('click', () => {
+        if (typeof openAvatarLightbox === 'function') {
+            openAvatarLightbox(getPreviewAvatarSrc(), draftName, getPreviewFrameSrc());
+        }
+    });
+
+    const nameInput = document.getElementById('peNameInput');
     const uidInput = document.getElementById('peCarromUidInput');
-    const previewUser = document.getElementById('pePreviewUser');
     nameInput?.addEventListener('input', () => {
-        draftName = nameInput.value;
-        if (previewName) previewName.textContent = draftName.trim() || 'AZ Player';
+        draftName = nameInput.value.trim() || 'AZ Player';
+        updateTopHeroPreview();
+        scheduleTextAutoSave();
+    });
+    nameInput?.addEventListener('blur', () => {
+        if (isDirtyText) {
+            if (saveDebounceTimer) { clearTimeout(saveDebounceTimer); saveDebounceTimer = null; }
+            isDirtyText = false;
+            persistProfileChanges();
+        }
     });
     uidInput?.addEventListener('input', () => {
         draftCarromUid = uidInput.value.trim();
-        if (previewUser) previewUser.textContent = draftCarromUid || currentUserProfile.username || '@player';
+        updateTopHeroPreview();
+        scheduleTextAutoSave();
     });
+    uidInput?.addEventListener('blur', () => {
+        if (isDirtyText) {
+            if (saveDebounceTimer) { clearTimeout(saveDebounceTimer); saveDebounceTimer = null; }
+            isDirtyText = false;
+            persistProfileChanges();
+        }
+    });
+
+    const updateAvatarSelectionUi = () => {
+        overlay.querySelectorAll('.pe-avatar-item').forEach(b => b.classList.toggle('selected', b.dataset.avatarId === draftAvatarId));
+        document.getElementById('peUseGoogleBtn')?.classList.toggle('selected', draftAvatarId === '');
+        document.getElementById('peUseDefaultBtn')?.classList.toggle('selected', draftAvatarId === 'default');
+    };
 
     overlay.querySelectorAll('.pe-avatar-item').forEach(btn => {
         btn.addEventListener('click', () => {
             draftAvatarId = btn.dataset.avatarId || '';
-            syncAvatarSelectionUI();
+            updateAvatarSelectionUi();
+            if (typeof window.azPlaySound === 'function') window.azPlaySound('click');
+            persistProfileChanges();
         });
     });
 
-    btnGoogle?.addEventListener('click', () => {
+    document.getElementById('peUseGoogleBtn')?.addEventListener('click', () => {
         draftAvatarId = '';
-        syncAvatarSelectionUI();
+        updateAvatarSelectionUi();
+        persistProfileChanges();
     });
 
-    btnDefault?.addEventListener('click', () => {
+    document.getElementById('peUseDefaultBtn')?.addEventListener('click', () => {
         draftAvatarId = 'default';
-        syncAvatarSelectionUI();
+        updateAvatarSelectionUi();
+        persistProfileChanges();
     });
 
     overlay.querySelectorAll('.pe-frame-tile').forEach(btn => {
         btn.addEventListener('click', () => {
             draftFrameId = btn.dataset.frameId || 'none';
-            syncFrameSelectionUI();
+            overlay.querySelectorAll('.pe-frame-tile').forEach(b => b.classList.toggle('selected', b.dataset.frameId === draftFrameId));
+            if (typeof window.azPlaySound === 'function') window.azPlaySound('click');
+            persistProfileChanges();
         });
     });
 
-    const closeEditor = () => overlay.classList.add('hidden');
-    document.getElementById('azPeCloseBtn')?.addEventListener('click', closeEditor);
-    document.getElementById('azPeCancelBtn')?.addEventListener('click', closeEditor);
-    overlay.onclick = (e) => { if (e.target === overlay) closeEditor(); };
-
-    document.getElementById('azPeSaveBtn')?.addEventListener('click', async () => {
-        const cleanName = (nameInput ? nameInput.value : draftName).trim().slice(0, 24) || 'AZ Player';
-        const saveBtn = document.getElementById('azPeSaveBtn');
-        if (saveBtn) {
-            saveBtn.disabled = true;
-            saveBtn.textContent = 'Saving...';
-        }
+    // AI Sync Carrom Pool Profile Screenshot right from Info Tab
+    const syncFileInput = document.getElementById('peSyncCarromFile');
+    const syncTextEl = document.getElementById('peScanSyncText');
+    syncFileInput?.addEventListener('change', async () => {
+        const f = syncFileInput.files && syncFileInput.files[0];
+        if (!f) return;
+        if (syncTextEl) syncTextEl.textContent = '🔍 AI Scanning Carrom Pool Profile...';
+        setSavePillState('saving', 'Scanning...');
         try {
-            const cleanGameUid = (uidInput ? uidInput.value : draftCarromUid).trim().slice(0, 32);
-            await updateDoc(doc(db, "users", auth.currentUser.uid), {
-                name: cleanName,
-                carromUid: cleanGameUid,
-                avatarId: draftAvatarId,
-                frameId: draftFrameId
-            });
-            currentUserProfile = {
-                ...currentUserProfile,
-                name: cleanName,
-                carromUid: cleanGameUid,
-                avatarId: draftAvatarId,
-                frameId: draftFrameId
-            };
-            saveCache('az_cache_user_profile', currentUserProfile);
-            syncHeaderInstantCache(currentUserProfile, true);
-            updateAllUserUI();
-            closeEditor();
-        } catch (err) {
-            console.error('Error updating profile:', err);
-            showCustomAlert('Could not save profile. Please try again.');
-        } finally {
-            if (saveBtn) {
-                saveBtn.disabled = false;
-                saveBtn.textContent = 'Save';
+            const shotData = await compressProfileScreenshotToDataUrl(f);
+            const prof = await scanCarromProfileWithAi(shotData);
+            if (!prof || !prof.isCarromProfile) {
+                showCustomAlert({
+                    icon: '🤖',
+                    title: 'Invalid Screenshot',
+                    message: (prof && prof.rejectionReason) || 'Please upload a clear Carrom Pool in-game Profile screenshot.'
+                });
+                setSavePillState('saved', 'Auto-Save ✓');
+                return;
             }
+            if (prof.gameUid) {
+                draftCarromUid = String(prof.gameUid).trim();
+                if (uidInput) uidInput.value = draftCarromUid;
+            }
+            const richAi = {
+                rankName: prof.rankName || 'Unranked',
+                rankTierScore: Number(prof.rankTierScore) || 1,
+                level: Number(prof.level) || 0,
+                totalWinningsRaw: prof.totalWinningsRaw || (Number(prof.totalWinningsNumeric) > 0 ? formatWinningsShort(prof.totalWinningsNumeric) : null),
+                totalWinningsNumeric: Number(prof.totalWinningsNumeric) || 0,
+                clubName: prof.clubName || null,
+                clubRole: prof.clubRole || null,
+                dailyStreak: prof.dailyStreak != null ? Number(prof.dailyStreak) : null,
+                gamesWon: prof.gamesWon != null ? Number(prof.gamesWon) : null,
+                gamesPlayed: prof.gamesPlayed != null ? Number(prof.gamesPlayed) : null,
+                winPercentage: prof.winPercentage != null ? Number(prof.winPercentage) : null,
+                currentWinStreak: prof.currentWinStreak != null ? Number(prof.currentWinStreak) : null,
+                bestWinStreak: prof.bestWinStreak != null ? Number(prof.bestWinStreak) : null,
+                worldRankRecord: prof.worldRankRecord || null,
+                countryRankRecord: prof.countryRankRecord || null,
+                scannedUid: prof.gameUid || null
+            };
+            await persistProfileChanges({
+                aiProfile: richAi,
+                carromProfileScreenshot: shotData
+            });
+            renderInfoStatsSection();
+            if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+        } catch (err) {
+            showCustomAlert((err && err.message) ? err.message : 'AI scan failed. Please try again.');
+            setSavePillState('saved', 'Auto-Save ✓');
+        } finally {
+            syncFileInput.value = '';
+            if (syncTextEl) syncTextEl.textContent = '📷 Scan / Sync Carrom Pool Profile ID';
         }
     });
 
@@ -1809,7 +2087,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.5';
+const AZ_APP_VERSION = '1.6';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -4906,6 +5184,14 @@ function openTournamentPlayerProfile(playerObj, tourney = null) {
                     '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">⚡ Level</div><div class="az-scout-stat-val">' + escapeHtml(levelText) + '</div></div>' +
                     '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">🪙 Winnings</div><div class="az-scout-stat-val">' + escapeHtml(winText) + '</div></div>' +
                 '</div>' +
+                ((ai.clubName || ai.winPercentage != null || ai.bestWinStreak != null || ai.dailyStreak != null)
+                    ? '<div class="az-scout-extra-pills">' +
+                        (ai.clubName ? '<span class="az-scout-extra-chip">🛡️ ' + escapeHtml(ai.clubName) + (ai.clubRole ? (' • ' + escapeHtml(ai.clubRole)) : '') + '</span>' : '') +
+                        (ai.winPercentage != null ? '<span class="az-scout-extra-chip">🎯 Win ' + Number(ai.winPercentage) + '%</span>' : '') +
+                        (ai.bestWinStreak != null ? '<span class="az-scout-extra-chip">🔥 Best Streak ' + Number(ai.bestWinStreak) + '</span>' : '') +
+                        (ai.dailyStreak != null ? '<span class="az-scout-extra-chip">📅 Streak ' + Number(ai.dailyStreak) + 'd</span>' : '') +
+                      '</div>'
+                    : '') +
                 shotHtml +
                 dmHtml +
             '</div>';
@@ -9058,7 +9344,16 @@ function openJoinTournamentModal(t) {
             level: Number(scannedAiProfile.level) || 0,
             totalWinningsRaw: scannedAiProfile.totalWinningsRaw || formatWinningsShort(scannedAiProfile.totalWinningsNumeric || 0),
             totalWinningsNumeric: Number(scannedAiProfile.totalWinningsNumeric) || 0,
+            clubName: scannedAiProfile.clubName || null,
+            clubRole: scannedAiProfile.clubRole || null,
+            dailyStreak: scannedAiProfile.dailyStreak != null ? Number(scannedAiProfile.dailyStreak) : null,
+            gamesWon: scannedAiProfile.gamesWon != null ? Number(scannedAiProfile.gamesWon) : null,
+            gamesPlayed: scannedAiProfile.gamesPlayed != null ? Number(scannedAiProfile.gamesPlayed) : null,
             winPercentage: scannedAiProfile.winPercentage != null ? Number(scannedAiProfile.winPercentage) : null,
+            currentWinStreak: scannedAiProfile.currentWinStreak != null ? Number(scannedAiProfile.currentWinStreak) : null,
+            bestWinStreak: scannedAiProfile.bestWinStreak != null ? Number(scannedAiProfile.bestWinStreak) : null,
+            worldRankRecord: scannedAiProfile.worldRankRecord || null,
+            countryRankRecord: scannedAiProfile.countryRankRecord || null,
             scannedUid: aiUid || null,
             uidMismatch: uidMismatch
         };
