@@ -28,12 +28,13 @@ const MIME_TYPES = {
 const CARROM_VISION_PROMPT =
     'Check if this image is a Miniclip Carrom Pool in-game profile screenshot. ' +
     'If NOT, return {"isCarromProfile":false,"rejectionReason":"Invalid Carrom Pool profile screenshot"}. ' +
-    'If YES, extract all visible stats accurately and return ONLY raw JSON: ' +
+    'If YES, extract ONLY these visible stats accurately and return raw JSON: ' +
     '{"isCarromProfile":true,"rejectionReason":null,"playerName":string|null,"gameUid":string|null,' +
     '"rankName":string|null,"rankTierScore":1-10,"level":number,"totalWinningsRaw":string|null,"totalWinningsNumeric":number,' +
-    '"clubName":string|null,"clubRole":string|null,"dailyStreak":number|null,"gamesWon":number|null,"gamesPlayed":number|null,' +
-    '"winPercentage":number|null,"currentWinStreak":number|null,"bestWinStreak":number|null,' +
-    '"worldRankRecord":string|null,"countryRankRecord":string|null}.';
+    '"gamesWon":number|null,"gamesPlayed":number|null,"winPercentage":number|null,' +
+    '"currentWinStreak":number|null,"bestWinStreak":number|null,' +
+    '"worldRankRecord":string|null,"countryRankRecord":string|null}. ' +
+    'IMPORTANT: For countryRankRecord, look closely at the small medal/badge icon next to "Country Rank Record:" at the bottom and read the exact rank number printed inside or beside it (e.g. "1", "2", "3", "#15") as "#2" etc., or null if not shown. Do NOT include club or daily streak.';
 
 const FALLBACK_SEED_MODELS = ['gemini-3.5-flash-lite'];
 let cachedDiscoveredModels = [];
@@ -324,11 +325,18 @@ async function runFastDirectGemini(apiKey, parts, expectJson = true) {
 }
 
 async function callGeminiVision(apiKey, mimeType, base64Data) {
-    const parts = [
+    let parts = [
         { text: CARROM_VISION_PROMPT },
         { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
     ];
-    const res = await runFastDirectGemini(apiKey, parts, true);
+    let res;
+    try {
+        res = await runFastDirectGemini(apiKey, parts, true);
+    } finally {
+        // Keep AI stateless & wipe image buffer from server RAM immediately
+        parts = null;
+        base64Data = null;
+    }
     const parsed = res.parsed;
 
     const winningsNum = Number(parsed.totalWinningsNumeric) > 0
@@ -358,6 +366,13 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         const s = String(v).trim();
         return s && s.toLowerCase() !== 'null' ? s : null;
     };
+    const normRankRec = (v) => {
+        const s = optStr(v);
+        if (!s) return null;
+        const m = s.match(/(\d+)/);
+        if (m) return '#' + m[1];
+        return s;
+    };
 
     const gamesWon = optInt(parsed.gamesWon);
     const gamesPlayed = optInt(parsed.gamesPlayed);
@@ -376,16 +391,13 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         level,
         totalWinningsRaw: optStr(parsed.totalWinningsRaw),
         totalWinningsNumeric: winningsNum,
-        clubName: optStr(parsed.clubName),
-        clubRole: optStr(parsed.clubRole),
-        dailyStreak: optInt(parsed.dailyStreak),
         gamesWon,
         gamesPlayed,
         winPercentage: winPct,
         currentWinStreak: optInt(parsed.currentWinStreak),
         bestWinStreak: optInt(parsed.bestWinStreak),
-        worldRankRecord: optStr(parsed.worldRankRecord),
-        countryRankRecord: optStr(parsed.countryRankRecord),
+        worldRankRecord: normRankRec(parsed.worldRankRecord),
+        countryRankRecord: normRankRec(parsed.countryRankRecord),
         confidenceScore: 0.95,
         modelUsed: res.provider + '/' + res.model
     };
@@ -460,7 +472,7 @@ const server = http.createServer(async (req, res) => {
         }
         sendJson(res, 200, {
             ok: true,
-            version: '1.6',
+            version: '1.7',
             aiConfigured: Boolean(key),
             keyPrefix: key ? key.slice(0, 4) : '',
             activeModel: lastHealthyModel,
@@ -528,5 +540,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '0.0.0.0', () => {
     const key = String(process.env.GEMINI_API_KEY || '').trim();
     if (key) getLiveGeminiModels(key).catch(() => {});
-    console.log('AZ Carrom Store v1.6 running on port ' + PORT + ' | AI Key: ' + (key ? 'CONFIGURED' : 'MISSING'));
+    console.log('AZ Carrom Store v1.7 running on port ' + PORT + ' | AI Key: ' + (key ? 'CONFIGURED' : 'MISSING'));
 });

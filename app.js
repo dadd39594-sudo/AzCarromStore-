@@ -12,7 +12,8 @@ import {
     onSnapshot,
     query,
     where,
-    increment
+    increment,
+    deleteField
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { 
     getAuth, 
@@ -801,6 +802,180 @@ function openUniversalLoginModal() {
     overlay.classList.remove('hidden');
 }
 
+function formatCountryRankDisplay(rawVal) {
+    const s = String(rawVal || '').trim();
+    if (!s) return '—';
+    const m = s.match(/(\d+)/);
+    if (!m) return s;
+    const n = parseInt(m[1], 10);
+    if (n === 1) return '🥇 1st (#1)';
+    if (n === 2) return '🥈 2nd (#2)';
+    if (n === 3) return '🥉 3rd (#3)';
+    return '🏅 #' + n;
+}
+
+function formatWorldRankDisplay(rawVal) {
+    const s = String(rawVal || '').trim();
+    if (!s) return '—';
+    const m = s.match(/(\d+)/);
+    return m ? ('🌍 #' + m[1]) : ('🌍 ' + s);
+}
+
+function buildCleanCarromCareerHtml(aiObj, userObj = null, includeEmptyHint = false) {
+    const ai = aiObj || {};
+    const fmtNum = (n) => {
+        const num = Number(n);
+        return Number.isFinite(num) ? num.toLocaleString('en-US') : '—';
+    };
+
+    const hasStats = Boolean(
+        (ai.rankName && ai.rankName !== 'Unranked') ||
+        Number(ai.level) > 0 ||
+        Number(ai.totalWinningsNumeric) > 0 ||
+        ai.totalWinningsRaw ||
+        ai.gamesPlayed != null ||
+        ai.gamesWon != null ||
+        ai.worldRankRecord ||
+        ai.countryRankRecord
+    );
+
+    const winRaw = ai.totalWinningsRaw || (Number(ai.totalWinningsNumeric) > 0 ? formatWinningsShort(ai.totalWinningsNumeric) : '—');
+    const gamesLine = (ai.gamesWon != null && ai.gamesPlayed != null)
+        ? (fmtNum(ai.gamesWon) + ' / ' + fmtNum(ai.gamesPlayed))
+        : (ai.gamesWon != null ? fmtNum(ai.gamesWon) : '—');
+    const winRateLine = ai.winPercentage != null ? (Number(ai.winPercentage) + '%') : '—';
+    const curStreakLine = ai.currentWinStreak != null ? String(ai.currentWinStreak) : '—';
+    const bestStreakLine = ai.bestWinStreak != null ? String(ai.bestWinStreak) : '—';
+    const worldRankLine = formatWorldRankDisplay(ai.worldRankRecord);
+    const countryRankLine = formatCountryRankDisplay(ai.countryRankRecord);
+
+    const winsCount = Number(userObj && userObj.tournamentWins) || 0;
+    const playedCount = Number(userObj && userObj.tournamentsPlayed) || 0;
+    const ptsCount = Number(userObj && userObj.tourneyPoints) || 0;
+    const wonCups = Array.isArray(userObj && userObj.wonCups) ? userObj.wonCups : [];
+
+    const statsBlock = hasStats
+        ? '<div class="pe-highlight-row">' +
+              '<div class="pe-hl-box">' +
+                  '<span class="pe-hl-lbl">Total Winnings</span>' +
+                  '<span class="pe-hl-val gold">🪙 ' + escapeHtml(winRaw) + '</span>' +
+              '</div>' +
+              '<div class="pe-hl-box">' +
+                  '<span class="pe-hl-lbl">Country Rank</span>' +
+                  '<span class="pe-hl-val medal">' + escapeHtml(countryRankLine) + '</span>' +
+              '</div>' +
+          '</div>' +
+          '<div class="pe-career-box">' +
+              '<div class="pe-career-row"><span>Games Won</span><strong>' + escapeHtml(gamesLine) + '</strong></div>' +
+              '<div class="pe-career-row"><span>Win Rate</span><strong class="accent">' + escapeHtml(winRateLine) + '</strong></div>' +
+              '<div class="pe-career-row"><span>Current Win Streak</span><strong>' + escapeHtml(curStreakLine) + '</strong></div>' +
+              '<div class="pe-career-row"><span>Best Win Streak</span><strong>' + escapeHtml(bestStreakLine) + '</strong></div>' +
+              '<div class="pe-career-row"><span>World Rank Record</span><strong class="gold">' + escapeHtml(worldRankLine) + '</strong></div>' +
+              '<div class="pe-career-row"><span>Country Rank Record</span><strong class="gold">' + escapeHtml(countryRankLine) + '</strong></div>' +
+          '</div>'
+        : (includeEmptyHint
+            ? '<div class="pe-scan-empty-note">' +
+                  '🎮 Scan your Carrom Pool Profile screenshot above to auto-fill Rank, Level, Winnings, Win Rate, World &amp; Country Rank! (Screenshot is deleted automatically after scan — 0 KB stored).' +
+              '</div>'
+            : '');
+
+    const cupsShelfHtml = (winsCount > 0 || wonCups.length > 0)
+        ? '<div class="pe-cups-shelf">' +
+              '<div class="pe-cups-head"><span>🏆 Champion Cups</span><strong>' + Math.max(winsCount, wonCups.length) + ' Cup' + (Math.max(winsCount, wonCups.length) > 1 ? 's' : '') + '</strong></div>' +
+              (wonCups.length > 0
+                  ? '<div class="pe-cups-pills">' +
+                        wonCups.slice(0, 6).map(c => '<span class="pe-cup-pill">🏆 ' + escapeHtml(c.title || 'Champion Cup') + '</span>').join('') +
+                    '</div>'
+                  : '') +
+          '</div>'
+        : '';
+
+    const arenaStripHtml =
+        '<div class="pe-arena-strip">' +
+            '<div class="pe-arena-cell"><span>🏆 Cups</span><strong>' + winsCount + '</strong></div>' +
+            '<div class="pe-arena-cell"><span>⚔️ Played</span><strong>' + playedCount + '</strong></div>' +
+            '<div class="pe-arena-cell"><span>⭐ Points</span><strong>' + ptsCount + '</strong></div>' +
+        '</div>';
+
+    return statsBlock + cupsShelfHtml + arenaStripHtml;
+}
+
+const __azPublicUserDocCache = new Map();
+
+function syncLocalUserInDirectory(userObj) {
+    if (!userObj) return;
+    const uid = String(userObj.uid || userObj.id || '').trim();
+    if (!uid) return;
+    __azPublicUserDocCache.set(uid, { doc: { ...userObj, uid, id: uid }, at: Date.now() });
+    const idx = allUsers.findIndex(u => (u.uid || u.id) === uid);
+    if (idx !== -1) {
+        allUsers[idx] = { ...allUsers[idx], ...userObj, uid, id: uid };
+    } else if ((Number(userObj.tournamentsPlayed) || 0) > 0 || (Number(userObj.tournamentWins) || 0) > 0) {
+        allUsers.push({ ...userObj, uid, id: uid });
+    }
+    saveCache('az_cache_users', allUsers);
+}
+
+function resolveLivePlayerVisuals(playerObj, overrideUserDoc = null) {
+    const p = playerObj || {};
+    const uid = String(p.uid || p.id || '').trim();
+    const myUid = auth.currentUser ? auth.currentUser.uid : '';
+    let liveUser = overrideUserDoc || null;
+
+    if (!liveUser && uid && myUid && uid === myUid && currentUserProfile) {
+        liveUser = currentUserProfile;
+    }
+    if (!liveUser && uid) {
+        const cachedEntry = __azPublicUserDocCache.get(uid);
+        if (cachedEntry && cachedEntry.doc) liveUser = cachedEntry.doc;
+    }
+    if (!liveUser && uid && Array.isArray(allUsers)) {
+        liveUser = allUsers.find(u => (u.uid || u.id) === uid) || null;
+    }
+
+    const name = String((liveUser && liveUser.name) || p.name || 'Player').trim();
+    const username = String((liveUser && liveUser.username) || p.username || '@player').trim();
+    const carromUid = String((liveUser && liveUser.carromUid) || p.carromUid || '').trim();
+    const avatarSrc = liveUser
+        ? resolveUserAvatar(liveUser)
+        : String(p.logo || p.photoURL || AZ_DEFAULT_AVATAR_URI);
+    const frameSrc = liveUser ? resolveUserFrameSrc(liveUser) : '';
+
+    const snapAi = (p.aiProfile && typeof p.aiProfile === 'object') ? p.aiProfile : {};
+    const liveAi = (liveUser && liveUser.aiProfile && typeof liveUser.aiProfile === 'object') ? liveUser.aiProfile : {};
+    const mergedAi = { ...snapAi };
+    Object.keys(liveAi).forEach(k => {
+        if (liveAi[k] !== null && liveAi[k] !== undefined && liveAi[k] !== '') {
+            mergedAi[k] = liveAi[k];
+        }
+    });
+
+    const dmPlatform = String((liveUser && liveUser.dmPlatform) || p.dmPlatform || 'whatsapp').toLowerCase();
+    const dmContactRaw = String((liveUser && liveUser.dmContactRaw) || p.dmContactRaw || '').trim();
+    let dmLink = String((liveUser && liveUser.dmLink) || p.dmLink || '').trim();
+    if (!dmLink && dmContactRaw && typeof normalizeDmContactLink === 'function') {
+        dmLink = normalizeDmContactLink(dmPlatform, dmContactRaw);
+    }
+
+    return {
+        uid,
+        name,
+        username,
+        carromUid,
+        avatarSrc,
+        frameSrc,
+        aiProfile: mergedAi,
+        dmPlatform,
+        dmContactRaw,
+        dmLink,
+        winsCount: Number(liveUser && liveUser.tournamentWins) || 0,
+        playedCount: Number(liveUser && liveUser.tournamentsPlayed) || 0,
+        tourneyPoints: Number(liveUser && liveUser.tourneyPoints) || 0,
+        wonCups: Array.isArray(liveUser && liveUser.wonCups) ? liveUser.wonCups : [],
+        userDoc: liveUser
+    };
+}
+
 function openProfileEditorModal(initialTab = 'info') {
     if (!auth.currentUser || !currentUserProfile) {
         openUniversalLoginModal();
@@ -842,11 +1017,6 @@ function openProfileEditorModal(initialTab = 'info') {
         return found ? found.src : '';
     };
 
-    const fmtNum = (n) => {
-        const num = Number(n);
-        return Number.isFinite(num) ? num.toLocaleString('en-US') : '—';
-    };
-
     const setSavePillState = (state, text) => {
         const pill = document.getElementById('peSavePill');
         if (!pill) return;
@@ -857,9 +1027,14 @@ function openProfileEditorModal(initialTab = 'info') {
     const refreshAppProfileUi = () => {
         try {
             saveCache('az_cache_user_profile', currentUserProfile);
+            syncLocalUserInDirectory(currentUserProfile);
             syncHeaderInstantCache(currentUserProfile, true);
             syncCarromUidPill();
             if (typeof updateAllUserUI === 'function') updateAllUserUI();
+            if (typeof renderTournamentHub === 'function' && document.getElementById('tourneyCardsList')) {
+                renderTournamentHub();
+            }
+            if (typeof renderLeaderboard === 'function') renderLeaderboard(false);
         } catch (e) {}
     };
 
@@ -901,7 +1076,7 @@ function openProfileEditorModal(initialTab = 'info') {
         const cleanUid = (draftCarromUid || '').trim().slice(0, 32);
         const cleanFrame = (draftFrameId && draftFrameId !== 'none') ? draftFrameId : 'none';
 
-        const patch = {
+        const localPatch = {
             name: cleanName,
             carromUid: cleanUid,
             avatarId: draftAvatarId,
@@ -909,14 +1084,23 @@ function openProfileEditorModal(initialTab = 'info') {
             ...(extraPatch || {})
         };
 
-        Object.assign(currentUserProfile, patch);
+        const dbPatch = {
+            ...localPatch,
+            carromProfileScreenshot: deleteField(),
+            tourneyLogo: deleteField()
+        };
+
+        Object.assign(currentUserProfile, localPatch);
+        delete currentUserProfile.carromProfileScreenshot;
+        delete currentUserProfile.tourneyLogo;
+
         refreshAppProfileUi();
         updateTopHeroPreview();
 
         const mySeq = ++saveSeq;
         setSavePillState('saving', 'Saving...');
         try {
-            await updateDoc(doc(db, "users", auth.currentUser.uid), patch);
+            await updateDoc(doc(db, "users", auth.currentUser.uid), dbPatch);
             if (mySeq === saveSeq) {
                 setSavePillState('saved', 'Saved ✓');
             }
@@ -936,93 +1120,13 @@ function openProfileEditorModal(initialTab = 'info') {
             saveDebounceTimer = null;
             isDirtyText = false;
             persistProfileChanges();
-        }, 480);
+        }, 420);
     };
 
     const renderInfoStatsSection = () => {
         const container = document.getElementById('peGameInfoStatsWrap');
         if (!container) return;
-        const ai = currentUserProfile.aiProfile || {};
-        const hasScanned = Boolean(
-            (ai.rankName && ai.rankName !== 'Unranked') ||
-            Number(ai.level) > 0 ||
-            Number(ai.totalWinningsNumeric) > 0 ||
-            ai.totalWinningsRaw ||
-            ai.clubName ||
-            ai.gamesPlayed != null
-        );
-        const shotSrc = String(currentUserProfile.carromProfileScreenshot || '').trim();
-        const winsCount = Number(currentUserProfile.tournamentWins) || 0;
-        const playedCount = Number(currentUserProfile.tournamentsPlayed) || 0;
-        const ptsCount = Number(currentUserProfile.tourneyPoints) || 0;
-
-        const winRaw = ai.totalWinningsRaw || (Number(ai.totalWinningsNumeric) > 0 ? formatWinningsShort(ai.totalWinningsNumeric) : '—');
-        const streakVal = ai.dailyStreak != null ? String(ai.dailyStreak) : '—';
-        const gamesLine = (ai.gamesWon != null && ai.gamesPlayed != null)
-            ? (fmtNum(ai.gamesWon) + ' out of ' + fmtNum(ai.gamesPlayed))
-            : (ai.gamesWon != null ? fmtNum(ai.gamesWon) : '—');
-        const winRateLine = ai.winPercentage != null ? (Number(ai.winPercentage) + '%') : '—';
-        const curStreakLine = ai.currentWinStreak != null ? String(ai.currentWinStreak) : '—';
-        const bestStreakLine = ai.bestWinStreak != null ? String(ai.bestWinStreak) : '—';
-        const worldRankLine = ai.worldRankRecord ? String(ai.worldRankRecord) : '—';
-        const countryRankLine = ai.countryRankRecord ? String(ai.countryRankRecord) : '—';
-
-        const clubHtml = ai.clubName
-            ? '<div class="pe-club-banner">' +
-                  '<div class="pe-club-crest">🛡️</div>' +
-                  '<div class="pe-club-meta">' +
-                      '<div class="pe-club-name">' + escapeHtml(ai.clubName) + '</div>' +
-                      (ai.clubRole ? '<div class="pe-club-role">' + escapeHtml(ai.clubRole) + '</div>' : '') +
-                  '</div>' +
-              '</div>'
-            : '';
-
-        const statsCardHtml = hasScanned
-            ? clubHtml +
-              '<div class="pe-highlight-row">' +
-                  '<div class="pe-hl-box">' +
-                      '<span class="pe-hl-lbl">Total Winnings</span>' +
-                      '<span class="pe-hl-val gold">🪙 ' + escapeHtml(winRaw) + '</span>' +
-                  '</div>' +
-                  '<div class="pe-hl-box">' +
-                      '<span class="pe-hl-lbl">Daily Streak</span>' +
-                      '<span class="pe-hl-val fire">🔥 ' + escapeHtml(streakVal) + '</span>' +
-                  '</div>' +
-              '</div>' +
-              '<div class="pe-career-box">' +
-                  '<div class="pe-career-row"><span>Games Won</span><strong>' + escapeHtml(gamesLine) + '</strong></div>' +
-                  '<div class="pe-career-row"><span>Win Rate</span><strong class="accent">' + escapeHtml(winRateLine) + '</strong></div>' +
-                  '<div class="pe-career-row"><span>Current Win Streak</span><strong>' + escapeHtml(curStreakLine) + '</strong></div>' +
-                  '<div class="pe-career-row"><span>Best Win Streak</span><strong>' + escapeHtml(bestStreakLine) + '</strong></div>' +
-                  '<div class="pe-career-row"><span>World Rank Record</span><strong class="gold">' + escapeHtml(worldRankLine) + '</strong></div>' +
-                  '<div class="pe-career-row"><span>Country Rank Record</span><strong class="gold">' + escapeHtml(countryRankLine) + '</strong></div>' +
-              '</div>'
-            : '<div class="pe-scan-empty-note">' +
-                  '🎮 Upload your Carrom Pool Profile screenshot above to auto-fill your real Rank, Club, Total Winnings, Win Rate &amp; Streak!' +
-              '</div>';
-
-        const arenaHtml =
-            '<div class="pe-arena-strip">' +
-                '<div class="pe-arena-cell"><span>🏆 Wins</span><strong>' + winsCount + '</strong></div>' +
-                '<div class="pe-arena-cell"><span>⚔️ Played</span><strong>' + playedCount + '</strong></div>' +
-                '<div class="pe-arena-cell"><span>⭐ Points</span><strong>' + ptsCount + '</strong></div>' +
-            '</div>';
-
-        const shotHtml = shotSrc
-            ? '<div class="az-scout-shot-card pe-id-shot-card" id="peProfileShotZoom" title="Tap to zoom full Carrom ID">' +
-                  '<img src="' + escapeHtml(shotSrc) + '" class="az-scout-shot-img" alt="Carrom Profile">' +
-                  '<span class="az-scout-zoom-badge">🔍 Tap to Zoom Carrom ID</span>' +
-              '</div>'
-            : '';
-
-        container.innerHTML = statsCardHtml + arenaHtml + shotHtml;
-
-        if (shotSrc) {
-            document.getElementById('peProfileShotZoom')?.addEventListener('click', () => {
-                const meta = (ai.rankName || 'Carrom Pool') + (Number(ai.level) > 0 ? (' • Lv.' + ai.level) : '') + (winRaw !== '—' ? (' • 🪙 ' + winRaw) : '');
-                openScreenshotLightbox(shotSrc, draftName + ' — Carrom Pool ID', draftCarromUid, meta);
-            });
-        }
+        container.innerHTML = buildCleanCarromCareerHtml(currentUserProfile.aiProfile || {}, currentUserProfile, true);
     };
 
     const avatarGridHtml = AZ_CUSTOM_AVATARS.map(av =>
@@ -1092,7 +1196,7 @@ function openProfileEditorModal(initialTab = 'info') {
                             '</div>' +
                         '</div>' +
                         '<label class="pe-scan-sync-btn" for="peSyncCarromFile">' +
-                            '<span id="peScanSyncText">📷 Scan / Sync Carrom Pool Profile ID</span>' +
+                            '<span id="peScanSyncText">📷 Scan Carrom Pool Profile (Stats Only)</span>' +
                             '<input type="file" id="peSyncCarromFile" accept="image/*" style="display:none;">' +
                         '</label>' +
                     '</div>' +
@@ -1227,17 +1331,18 @@ function openProfileEditorModal(initialTab = 'info') {
         });
     });
 
-    // AI Sync Carrom Pool Profile Screenshot right from Info Tab
     const syncFileInput = document.getElementById('peSyncCarromFile');
     const syncTextEl = document.getElementById('peScanSyncText');
     syncFileInput?.addEventListener('change', async () => {
         const f = syncFileInput.files && syncFileInput.files[0];
         if (!f) return;
-        if (syncTextEl) syncTextEl.textContent = '🔍 AI Scanning Carrom Pool Profile...';
+        if (syncTextEl) syncTextEl.textContent = '🔍 AI Scanning Stats...';
         setSavePillState('saving', 'Scanning...');
+        let tempShotData = null;
         try {
-            const shotData = await compressProfileScreenshotToDataUrl(f);
-            const prof = await scanCarromProfileWithAi(shotData);
+            tempShotData = await compressProfileScreenshotToDataUrl(f);
+            const prof = await scanCarromProfileWithAi(tempShotData);
+            tempShotData = null;
             if (!prof || !prof.isCarromProfile) {
                 showCustomAlert({
                     icon: '🤖',
@@ -1251,15 +1356,12 @@ function openProfileEditorModal(initialTab = 'info') {
                 draftCarromUid = String(prof.gameUid).trim();
                 if (uidInput) uidInput.value = draftCarromUid;
             }
-            const richAi = {
+            const cleanAi = {
                 rankName: prof.rankName || 'Unranked',
                 rankTierScore: Number(prof.rankTierScore) || 1,
                 level: Number(prof.level) || 0,
                 totalWinningsRaw: prof.totalWinningsRaw || (Number(prof.totalWinningsNumeric) > 0 ? formatWinningsShort(prof.totalWinningsNumeric) : null),
                 totalWinningsNumeric: Number(prof.totalWinningsNumeric) || 0,
-                clubName: prof.clubName || null,
-                clubRole: prof.clubRole || null,
-                dailyStreak: prof.dailyStreak != null ? Number(prof.dailyStreak) : null,
                 gamesWon: prof.gamesWon != null ? Number(prof.gamesWon) : null,
                 gamesPlayed: prof.gamesPlayed != null ? Number(prof.gamesPlayed) : null,
                 winPercentage: prof.winPercentage != null ? Number(prof.winPercentage) : null,
@@ -1267,20 +1369,20 @@ function openProfileEditorModal(initialTab = 'info') {
                 bestWinStreak: prof.bestWinStreak != null ? Number(prof.bestWinStreak) : null,
                 worldRankRecord: prof.worldRankRecord || null,
                 countryRankRecord: prof.countryRankRecord || null,
-                scannedUid: prof.gameUid || null
+                scannedUid: prof.gameUid || null,
+                syncedAt: Date.now()
             };
-            await persistProfileChanges({
-                aiProfile: richAi,
-                carromProfileScreenshot: shotData
-            });
+            await persistProfileChanges({ aiProfile: cleanAi });
             renderInfoStatsSection();
+            setSavePillState('saved', 'Synced ✓');
             if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
         } catch (err) {
             showCustomAlert((err && err.message) ? err.message : 'AI scan failed. Please try again.');
             setSavePillState('saved', 'Auto-Save ✓');
         } finally {
+            tempShotData = null;
             syncFileInput.value = '';
-            if (syncTextEl) syncTextEl.textContent = '📷 Scan / Sync Carrom Pool Profile ID';
+            if (syncTextEl) syncTextEl.textContent = '📷 Scan Carrom Pool Profile (Stats Only)';
         }
     });
 
@@ -1900,7 +2002,7 @@ function startUsersListener(ownerMode = false) {
         snapshot.forEach(d => {
             const data = d.data() || {};
             if (ownerMode) {
-                loaded.push({ id: d.id, ...data });
+                loaded.push({ id: d.id, uid: data.uid || d.id, ...data });
             } else {
                 loaded.push({
                     id: d.id,
@@ -1911,7 +2013,11 @@ function startUsersListener(ownerMode = false) {
                     photoURL: data.photoURL || '',
                     avatarId: data.avatarId || '',
                     frameId: data.frameId || '',
-                    tourneyLogo: data.tourneyLogo || '',
+                    aiProfile: data.aiProfile || null,
+                    dmLink: data.dmLink || '',
+                    dmPlatform: data.dmPlatform || 'whatsapp',
+                    dmContactRaw: data.dmContactRaw || '',
+                    wonCups: Array.isArray(data.wonCups) ? data.wonCups : [],
                     tourneyPoints: Number(data.tourneyPoints) || 0,
                     tournamentWins: Number(data.tournamentWins) || 0,
                     tournamentsPlayed: Number(data.tournamentsPlayed) || 0,
@@ -1925,6 +2031,9 @@ function startUsersListener(ownerMode = false) {
         isLiveUsersLoaded = true;
         saveCache('az_cache_users', allUsers);
         renderLeaderboard(true);
+        if (typeof renderTournamentHub === 'function' && document.getElementById('tourneyCardsList')) {
+            renderTournamentHub();
+        }
         if (ownerMode && typeof renderAdminCheatAlerts === 'function' && document.getElementById('adminCheatAlertsList')) {
             renderAdminCheatAlerts();
         }
@@ -2087,7 +2196,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.6';
+const AZ_APP_VERSION = '1.7';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -5089,73 +5198,39 @@ function openTournamentPlayerProfile(playerObj, tourney = null) {
         document.body.appendChild(overlay);
     }
 
-    const uid = String(playerObj.uid || '').trim();
-    const cachedUser = uid ? (allUsers.find(u => (u.uid || u.id) === uid) || null) : null;
-    const pendingMatch = (tourney && Array.isArray(tourney.pendingRequests) && uid)
-        ? tourney.pendingRequests.find(r => r.uid === uid)
-        : null;
+    const uid = String(playerObj.uid || playerObj.id || '').trim();
+    const myUid = auth.currentUser ? auth.currentUser.uid : '';
+    const isOwn = Boolean(myUid && uid && uid === myUid);
 
-    const renderModalBody = (userDoc) => {
-        const name = String(playerObj.name || (userDoc && userDoc.name) || 'Player').trim();
-        const username = String(playerObj.username || (userDoc && userDoc.username) || '@player').trim();
-        const carromUid = String(playerObj.carromUid || (userDoc && userDoc.carromUid) || '').trim();
-        const avatarSrc = String(
-            (userDoc && typeof resolveUserAvatar === 'function' ? resolveUserAvatar(userDoc) : '') ||
-            playerObj.logo ||
-            (userDoc && userDoc.photoURL) ||
-            'images/Logo.png'
-        );
-        const frameSrc = (userDoc && typeof resolveUserFrame === 'function')
-            ? resolveUserFrame(userDoc)
-            : (userDoc && userDoc.avatarFrame ? String(userDoc.avatarFrame) : '');
-        const winsCount = Number(userDoc && userDoc.tournamentWins) || 0;
-
-        const ai = playerObj.aiProfile || (userDoc && userDoc.aiProfile) || (pendingMatch && pendingMatch.aiProfile) || {};
+    const renderModalBody = (overrideUserDoc = null) => {
+        const vis = resolveLivePlayerVisuals(playerObj, overrideUserDoc);
+        const ai = vis.aiProfile || {};
         const rankText = String(ai.rankName || 'Unranked');
         const levelText = Number(ai.level) > 0 ? ('Lv.' + Number(ai.level)) : '—';
         const winText = ai.totalWinningsRaw || (Number(ai.totalWinningsNumeric) > 0 ? formatWinningsShort(ai.totalWinningsNumeric) : '—');
 
-        const shotSrc = String(
-            (userDoc && userDoc.carromProfileScreenshot) ||
-            playerObj.profileScreenshot ||
-            (pendingMatch && pendingMatch.profileScreenshot) ||
-            ''
-        ).trim();
-
-        const dmPlat = String(playerObj.dmPlatform || (userDoc && userDoc.dmPlatform) || (pendingMatch && pendingMatch.dmPlatform) || 'whatsapp').toLowerCase();
-        const dmRaw = String(playerObj.dmContactRaw || (userDoc && userDoc.dmContactRaw) || (pendingMatch && pendingMatch.dmContactRaw) || '').trim();
-        let dmLink = String(playerObj.dmLink || (userDoc && userDoc.dmLink) || (pendingMatch && pendingMatch.dmLink) || '').trim();
-        if (!dmLink && dmRaw) {
-            dmLink = normalizeDmContactLink(dmPlat, dmRaw);
-        }
-
-        const isTg = dmPlat === 'telegram' || /t\.me\//i.test(dmLink);
-        let finalDmHref = dmLink;
-        if (finalDmHref && !isTg && /^https:\/\/wa\.me\//i.test(finalDmHref) && !finalDmHref.includes('text=')) {
-            const msg = 'Hi ' + name + '! Ready for our ' + ((tourney && tourney.title) ? tourney.title : 'AZ Carrom Tournament') + ' match?';
+        const isTg = vis.dmPlatform === 'telegram' || vis.dmLink.toLowerCase().includes('t.me/');
+        let finalDmHref = vis.dmLink;
+        if (finalDmHref && !isTg && finalDmHref.toLowerCase().startsWith('https://wa.me/') && !finalDmHref.includes('text=')) {
+            const msg = 'Hi ' + vis.name + '! Ready for our ' + ((tourney && tourney.title) ? tourney.title : 'AZ Carrom Tournament') + ' match?';
             finalDmHref += (finalDmHref.includes('?') ? '&' : '?') + 'text=' + encodeURIComponent(msg);
         }
-
-        const shotHtml = shotSrc
-            ? '<div class="az-scout-shot-card" id="azScoutShotTrigger" title="Tap to zoom full Carrom ID">' +
-                  '<img src="' + escapeHtml(shotSrc) + '" class="az-scout-shot-img" alt="Carrom Profile Screenshot">' +
-                  '<span class="az-scout-zoom-badge">🔍 Tap to Zoom Full ID</span>' +
-              '</div>'
-            : '<div class="az-scout-shot-empty" id="azScoutShotPlaceholder">' +
-                  (uid && !uid.startsWith('manual_') && !userDoc ? '⏳ Loading Carrom Pool ID screenshot...' : '📸 Carrom Pool ID screenshot not uploaded yet.') +
-              '</div>';
 
         const dmHtml = finalDmHref
             ? '<div class="az-scout-dm-box">' +
                   '<a href="' + escapeHtml(finalDmHref) + '" target="_blank" rel="noopener noreferrer" class="az-scout-dm-btn ' + (isTg ? 'telegram' : 'whatsapp') + '">' +
                       (isTg ? '✈️ Message on Telegram' : '💬 Message on WhatsApp') +
                   '</a>' +
-                  (dmRaw
-                      ? '<div class="az-scout-dm-sub"><span>' + (isTg ? 'Telegram: ' : 'WhatsApp: ') + escapeHtml(dmRaw) + '</span>' +
+                  (vis.dmContactRaw
+                      ? '<div class="az-scout-dm-sub"><span>' + (isTg ? 'Telegram: ' : 'WhatsApp: ') + escapeHtml(vis.dmContactRaw) + '</span>' +
                         '<button type="button" id="azScoutCopyDmBtn" class="upi-copy-btn">Copy</button></div>'
                       : '') +
               '</div>'
-            : '<div class="az-scout-shot-empty">💬 No WhatsApp / Telegram DM added for this player.</div>';
+            : '';
+
+        const editSelfBtn = isOwn
+            ? '<button type="button" id="azScoutEditSelfBtn" class="cyber-btn pe-save-btn">✏️ Edit My Profile</button>'
+            : '';
 
         overlay.innerHTML =
             '<div class="az-scout-card">' +
@@ -5163,37 +5238,29 @@ function openTournamentPlayerProfile(playerObj, tourney = null) {
                     '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
                 '</button>' +
                 '<div class="az-scout-head">' +
-                    '<div class="az-scout-av-wrap' + (frameSrc ? ' has-frame' : '') + '" id="azScoutAvTrigger">' +
-                        '<img src="' + escapeHtml(avatarSrc) + '" class="az-scout-av-img" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
-                        (frameSrc ? '<img src="' + escapeHtml(frameSrc) + '" class="az-scout-av-frame" alt="">' : '') +
+                    '<div class="az-scout-av-wrap' + (vis.frameSrc ? ' has-frame' : '') + '" id="azScoutAvTrigger" title="Tap to zoom">' +
+                        buildAvatarBoxHtml(vis.avatarSrc, vis.frameSrc, 'az-av-scout') +
                     '</div>' +
                     '<div class="az-scout-ident">' +
-                        '<div class="az-scout-name">' + escapeHtml(name) + '</div>' +
+                        '<div class="az-scout-name">' + escapeHtml(vis.name) + '</div>' +
                         '<div class="az-scout-sub">' +
-                            '<span>' + escapeHtml(username) + '</span>' +
-                            (winsCount > 0 ? '<span class="az-scout-wins-pill">🏆 ' + winsCount + ' Win' + (winsCount > 1 ? 's' : '') + '</span>' : '') +
+                            '<span>' + escapeHtml(vis.username) + '</span>' +
+                            (vis.winsCount > 0 ? '<span class="az-scout-wins-pill">🏆 ' + vis.winsCount + ' Cup' + (vis.winsCount > 1 ? 's' : '') + '</span>' : '') +
                         '</div>' +
                     '</div>' +
                 '</div>' +
                 '<div class="az-scout-uid-bar">' +
-                    '<span class="az-scout-uid-val">🎯 ' + escapeHtml(carromUid || 'UID Not Set') + '</span>' +
-                    (carromUid ? '<button type="button" id="azScoutCopyUidBtn" class="upi-copy-btn">📋 Copy UID</button>' : '') +
+                    '<span class="az-scout-uid-val">🎯 ' + escapeHtml(vis.carromUid || 'UID Not Set') + '</span>' +
+                    (vis.carromUid ? '<button type="button" id="azScoutCopyUidBtn" class="upi-copy-btn">📋 Copy UID</button>' : '') +
                 '</div>' +
                 '<div class="az-scout-stats-grid">' +
                     '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">🏅 Rank</div><div class="az-scout-stat-val">' + escapeHtml(rankText) + '</div></div>' +
                     '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">⚡ Level</div><div class="az-scout-stat-val">' + escapeHtml(levelText) + '</div></div>' +
                     '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">🪙 Winnings</div><div class="az-scout-stat-val">' + escapeHtml(winText) + '</div></div>' +
                 '</div>' +
-                ((ai.clubName || ai.winPercentage != null || ai.bestWinStreak != null || ai.dailyStreak != null)
-                    ? '<div class="az-scout-extra-pills">' +
-                        (ai.clubName ? '<span class="az-scout-extra-chip">🛡️ ' + escapeHtml(ai.clubName) + (ai.clubRole ? (' • ' + escapeHtml(ai.clubRole)) : '') + '</span>' : '') +
-                        (ai.winPercentage != null ? '<span class="az-scout-extra-chip">🎯 Win ' + Number(ai.winPercentage) + '%</span>' : '') +
-                        (ai.bestWinStreak != null ? '<span class="az-scout-extra-chip">🔥 Best Streak ' + Number(ai.bestWinStreak) + '</span>' : '') +
-                        (ai.dailyStreak != null ? '<span class="az-scout-extra-chip">📅 Streak ' + Number(ai.dailyStreak) + 'd</span>' : '') +
-                      '</div>'
-                    : '') +
-                shotHtml +
+                buildCleanCarromCareerHtml(ai, vis.userDoc || { tournamentWins: vis.winsCount, tournamentsPlayed: vis.playedCount, tourneyPoints: vis.tourneyPoints, wonCups: vis.wonCups }, false) +
                 dmHtml +
+                editSelfBtn +
             '</div>';
 
         const closeScout = () => overlay.classList.add('hidden');
@@ -5201,50 +5268,50 @@ function openTournamentPlayerProfile(playerObj, tourney = null) {
         overlay.onclick = (e) => { if (e.target === overlay) closeScout(); };
 
         document.getElementById('azScoutAvTrigger')?.addEventListener('click', () => {
-            if (typeof openAvatarLightbox === 'function') openAvatarLightbox(avatarSrc, name, frameSrc || '');
+            if (typeof openAvatarLightbox === 'function') openAvatarLightbox(vis.avatarSrc, vis.name, vis.frameSrc || '');
+        });
+
+        document.getElementById('azScoutEditSelfBtn')?.addEventListener('click', () => {
+            closeScout();
+            openProfileEditorModal('info');
         });
 
         const copyUidBtn = document.getElementById('azScoutCopyUidBtn');
-        if (copyUidBtn && carromUid) {
+        if (copyUidBtn && vis.carromUid) {
             copyUidBtn.addEventListener('click', () => {
-                navigator.clipboard.writeText(carromUid).catch(() => {});
+                navigator.clipboard.writeText(vis.carromUid).catch(() => {});
                 copyUidBtn.textContent = '✅ Copied';
                 setTimeout(() => { copyUidBtn.textContent = '📋 Copy UID'; }, 1300);
             });
         }
 
         const copyDmBtn = document.getElementById('azScoutCopyDmBtn');
-        if (copyDmBtn && dmRaw) {
+        if (copyDmBtn && vis.dmContactRaw) {
             copyDmBtn.addEventListener('click', () => {
-                navigator.clipboard.writeText(dmRaw).catch(() => {});
+                navigator.clipboard.writeText(vis.dmContactRaw).catch(() => {});
                 copyDmBtn.textContent = '✅';
                 setTimeout(() => { copyDmBtn.textContent = 'Copy'; }, 1300);
             });
         }
-
-        if (shotSrc) {
-            document.getElementById('azScoutShotTrigger')?.addEventListener('click', () => {
-                const meta = rankText + (levelText !== '—' ? (' • ' + levelText) : '') + (winText !== '—' ? (' • 🪙 ' + winText) : '');
-                openScreenshotLightbox(shotSrc, name + ' — Carrom Pool ID', carromUid, meta);
-            });
-        }
     };
 
-    renderModalBody(cachedUser);
+    renderModalBody(null);
     overlay.classList.remove('hidden');
 
-    if (uid && !uid.startsWith('manual_') && (!cachedUser || !cachedUser.carromProfileScreenshot)) {
-        getDoc(doc(db, "users", uid)).then((snap) => {
-            if (snap.exists() && !overlay.classList.contains('hidden')) {
-                renderModalBody({ id: snap.id, uid: snap.id, ...snap.data() });
-            } else if (!snap.exists() && !overlay.classList.contains('hidden')) {
-                const ph = document.getElementById('azScoutShotPlaceholder');
-                if (ph) ph.textContent = '📸 Carrom Pool ID screenshot not uploaded yet.';
-            }
-        }).catch(() => {
-            const ph = document.getElementById('azScoutShotPlaceholder');
-            if (ph) ph.textContent = '📸 Carrom Pool ID screenshot not available.';
-        });
+    if (uid && !uid.startsWith('manual_')) {
+        const cached = __azPublicUserDocCache.get(uid);
+        const isFresh = Boolean(cached && (Date.now() - cached.at) < 10000);
+        if (!isFresh) {
+            getDoc(doc(db, "users", uid)).then((snap) => {
+                if (snap.exists()) {
+                    const liveDoc = { id: snap.id, uid: snap.id, ...snap.data() };
+                    syncLocalUserInDirectory(liveDoc);
+                    if (!overlay.classList.contains('hidden')) {
+                        renderModalBody(liveDoc);
+                    }
+                }
+            }).catch(() => {});
+        }
     }
 }
 window.openTournamentPlayerProfile = openTournamentPlayerProfile;
@@ -5269,134 +5336,108 @@ function openPlayerProfilePopup(userObj, rank) {
         document.body.appendChild(overlay);
     }
 
+    const uid = String(userObj.uid || userObj.id || '').trim();
     const myUid = auth.currentUser ? auth.currentUser.uid : null;
-    const isOwnProfile = Boolean(myUid && (userObj.uid || userObj.id) === myUid);
+    const isOwnProfile = Boolean(myUid && uid === myUid);
 
-    const name = userObj.name || 'Player';
-    const username = getUserDisplayGameId(userObj);
-    const pts = Number(userObj.tourneyPoints) || 0;
-    const ads = Number(userObj.tournamentWins) || 0;
-    const refs = Number(userObj.tournamentsPlayed) || 0;
-    const photoUrl = resolveUserAvatar(userObj);
-    const frameSrc = resolveUserFrameSrc(userObj);
-    const claimedIds = Array.isArray(userObj.claimedRewards) ? userObj.claimedRewards : [];
-    const tier = getPlayerTierInfo(rank, pts);
-    const rankChipClass = rank === 1 ? 'frame-gold' : rank === 2 ? 'frame-silver' : rank === 3 ? 'frame-bronze' : 'frame-neon';
+    const renderPopup = (liveOverride = null) => {
+        const vis = resolveLivePlayerVisuals(userObj, liveOverride);
+        const u = vis.userDoc || userObj;
+        const pts = Number(u.tourneyPoints) || 0;
+        const wins = Number(u.tournamentWins) || 0;
+        const played = Number(u.tournamentsPlayed) || 0;
+        const displayId = vis.carromUid || vis.username || '@player';
+        const rankNum = Number(rank) || 0;
+        const tier = getPlayerTierInfo(rankNum || 99, pts);
+        const rankChipClass = rankNum === 1 ? 'frame-gold' : rankNum === 2 ? 'frame-silver' : rankNum === 3 ? 'frame-bronze' : 'frame-neon';
 
-    const sortedRewards = [...rewards].sort((a, b) => {
-        const aCol = claimedIds.includes(a.id) ? 1 : 0;
-        const bCol = claimedIds.includes(b.id) ? 1 : 0;
-        if (bCol !== aCol) return bCol - aCol;
-        return (Number(a.pointsCost) || 0) - (Number(b.pointsCost) || 0);
-    });
+        const ai = vis.aiProfile || {};
+        const rankText = String(ai.rankName || 'Unranked');
+        const levelText = Number(ai.level) > 0 ? ('Lv.' + Number(ai.level)) : '—';
+        const winText = ai.totalWinningsRaw || (Number(ai.totalWinningsNumeric) > 0 ? formatWinningsShort(ai.totalWinningsNumeric) : '—');
 
-    const collectedCount = sortedRewards.filter(r => claimedIds.includes(r.id)).length;
-    const totalRewardsCount = sortedRewards.length;
+        const isTg = vis.dmPlatform === 'telegram' || vis.dmLink.toLowerCase().includes('t.me/');
+        const dmHtml = (!isOwnProfile && vis.dmLink)
+            ? '<div class="az-scout-dm-box" style="margin-top:10px;">' +
+                  '<a href="' + escapeHtml(vis.dmLink) + '" target="_blank" rel="noopener noreferrer" class="az-scout-dm-btn ' + (isTg ? 'telegram' : 'whatsapp') + '">' +
+                      (isTg ? '✈️ Message on Telegram' : '💬 Message on WhatsApp') +
+                  '</a>' +
+              '</div>'
+            : '';
 
-    let rewardsHtml = '';
-    if (totalRewardsCount === 0) {
-        const fallbackClaims = Math.max(claimedIds.length, Number(userObj.totalClaims || 0));
-        rewardsHtml =
-            '<div class="pprof-empty-rewards">' +
-                (fallbackClaims > 0 ? ('🏆 ' + fallbackClaims + ' Collected') : 'No rewards') +
+        const ownEditBtnHtml = isOwnProfile
+            ? '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn" style="margin-top: 12px;">✏️ Edit Profile</button>'
+            : '';
+
+        overlay.innerHTML =
+            '<div class="az-pprof-card">' +
+                '<button type="button" id="azPprofCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
+                '<div class="pprof-header">' +
+                    '<button type="button" id="azPprofAvatarTrigger" class="pprof-avatar-trigger" aria-label="Zoom Photo">' +
+                        buildAvatarBoxHtml(vis.avatarSrc, vis.frameSrc, 'az-av-popup') +
+                        (rankNum > 0 ? '<span class="pprof-rank-chip ' + rankChipClass + '">#' + rankNum + '</span>' : '') +
+                        '<span class="pprof-zoom-dot" aria-hidden="true">🔍</span>' +
+                    '</button>' +
+                    '<div class="pprof-identity">' +
+                        '<h3 class="pprof-name">' + escapeHtml(vis.name) + '</h3>' +
+                        '<div class="pprof-user-row">' +
+                            '<button type="button" id="azPprofCopyUser" class="pprof-user-pill" title="Copy ID">' + escapeHtml(displayId) + ' 📋</button>' +
+                        '</div>' +
+                        '<span class="pprof-tier-badge ' + tier.cls + '">' + tier.label + '</span>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="az-scout-stats-grid" style="margin-bottom:10px;">' +
+                    '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">🏅 Rank</div><div class="az-scout-stat-val">' + escapeHtml(rankText) + '</div></div>' +
+                    '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">⚡ Level</div><div class="az-scout-stat-val">' + escapeHtml(levelText) + '</div></div>' +
+                    '<div class="az-scout-stat-box"><div class="az-scout-stat-lbl">🪙 Winnings</div><div class="az-scout-stat-val">' + escapeHtml(winText) + '</div></div>' +
+                '</div>' +
+                '<div class="pe-game-info-wrap">' +
+                    buildCleanCarromCareerHtml(ai, { ...u, tournamentWins: wins, tournamentsPlayed: played, tourneyPoints: pts }, false) +
+                '</div>' +
+                dmHtml +
+                ownEditBtnHtml +
             '</div>';
-    } else {
-        rewardsHtml = sortedRewards.map((rew) => {
-            const isCollected = claimedIds.includes(rew.id);
-            const rTitle = escapeHtml(rew.title || 'VIP Reward');
-            const rCost = Number(rew.pointsCost) || 0;
-            const rImg = escapeHtml(rew.img || 'images/Logo.png');
-            return (
-                '<div class="pprof-rew-item ' + (isCollected ? 'collected' : 'pending') + '">' +
-                    '<img src="' + rImg + '" class="pprof-rew-img" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=VIP\'">' +
-                    '<div class="pprof-rew-meta">' +
-                        '<div class="pprof-rew-title">' + rTitle + '</div>' +
-                        '<div class="pprof-rew-cost">💎 ' + rCost + ' Pts</div>' +
-                    '</div>' +
-                    '<span class="pprof-rew-status ' + (isCollected ? 'collected' : 'pending') + '">' +
-                        (isCollected ? 'Collected ✓' : 'Pending') +
-                    '</span>' +
-                '</div>'
-            );
-        }).join('');
-    }
 
-    const ownEditBtnHtml = isOwnProfile
-        ? '<button type="button" id="azPprofEditSelfBtn" class="cyber-btn pe-save-btn" style="margin-top: 14px;">✏️ Edit Profile</button>'
-        : '';
-
-    overlay.innerHTML =
-        '<div class="az-pprof-card">' +
-            '<button type="button" id="azPprofCloseBtn" class="az-rankup-close-red" aria-label="Close">✕</button>' +
-            '<div class="pprof-header">' +
-                '<button type="button" id="azPprofAvatarTrigger" class="pprof-avatar-trigger" aria-label="Zoom Photo">' +
-                    buildAvatarBoxHtml(photoUrl, frameSrc, 'az-av-popup') +
-                    '<span class="pprof-rank-chip ' + rankChipClass + '">#' + rank + '</span>' +
-                    '<span class="pprof-zoom-dot" aria-hidden="true">🔍</span>' +
-                '</button>' +
-                '<div class="pprof-identity">' +
-                    '<h3 class="pprof-name">' + escapeHtml(name) + '</h3>' +
-                    '<div class="pprof-user-row">' +
-                        '<button type="button" id="azPprofCopyUser" class="pprof-user-pill" title="Copy username">' + escapeHtml(username) + ' 📋</button>' +
-                    '</div>' +
-                    '<span class="pprof-tier-badge ' + tier.cls + '">' + tier.label + '</span>' +
-                '</div>' +
-            '</div>' +
-            '<div class="pprof-stats-grid">' +
-                '<div class="pprof-stat-box">' +
-                    '<span class="pprof-stat-label">Rank</span>' +
-                    '<span class="pprof-stat-val cyan">#' + rank + '</span>' +
-                '</div>' +
-                '<div class="pprof-stat-box">' +
-                    '<span class="pprof-stat-label">T-Pts</span>' +
-                    '<span class="pprof-stat-val cyan">🏆 ' + pts + '</span>' +
-                '</div>' +
-                '<div class="pprof-stat-box">' +
-                    '<span class="pprof-stat-label">Wins</span>' +
-                    '<span class="pprof-stat-val green">' + ads + '</span>' +
-                '</div>' +
-                '<div class="pprof-stat-box">' +
-                    '<span class="pprof-stat-label">Played</span>' +
-                    '<span class="pprof-stat-val">' + refs + '</span>' +
-                '</div>' +
-            '</div>' +
-            (totalRewardsCount > 0 ? (
-            '<div class="pprof-rewards-section">' +
-                '<div class="pprof-rew-head">' +
-                    '<span>🏆 Rewards</span>' +
-                    '<span class="pprof-rew-count">' + collectedCount + ' / ' + totalRewardsCount + '</span>' +
-                '</div>' +
-                '<div class="pprof-rew-list">' + rewardsHtml + '</div>' +
-            '</div>'
-            ) : '') +
-            ownEditBtnHtml +
-        '</div>';
-
-    document.getElementById('azPprofAvatarTrigger')?.addEventListener('click', () => {
-        openAvatarLightbox(photoUrl, name, frameSrc);
-    });
-
-    const copyBtn = document.getElementById('azPprofCopyUser');
-    if (copyBtn) {
-        copyBtn.addEventListener('click', () => {
-            navigator.clipboard.writeText(username).catch(() => {});
-            const original = copyBtn.textContent;
-            copyBtn.textContent = 'Copied ✓';
-            setTimeout(() => { copyBtn.textContent = original; }, 1400);
+        document.getElementById('azPprofAvatarTrigger')?.addEventListener('click', () => {
+            openAvatarLightbox(vis.avatarSrc, vis.name, vis.frameSrc);
         });
-    }
 
-    const closeProfile = () => overlay.classList.add('hidden');
-    document.getElementById('azPprofCloseBtn')?.addEventListener('click', closeProfile);
-    document.getElementById('azPprofEditSelfBtn')?.addEventListener('click', () => {
-        closeProfile();
-        openProfileEditorModal();
-    });
-    overlay.onclick = (e) => {
-        if (e.target === overlay) closeProfile();
+        const copyBtn = document.getElementById('azPprofCopyUser');
+        if (copyBtn) {
+            copyBtn.addEventListener('click', () => {
+                navigator.clipboard.writeText(displayId).catch(() => {});
+                const original = copyBtn.textContent;
+                copyBtn.textContent = 'Copied ✓';
+                setTimeout(() => { copyBtn.textContent = original; }, 1400);
+            });
+        }
+
+        const closeProfile = () => overlay.classList.add('hidden');
+        document.getElementById('azPprofCloseBtn')?.addEventListener('click', closeProfile);
+        document.getElementById('azPprofEditSelfBtn')?.addEventListener('click', () => {
+            closeProfile();
+            openProfileEditorModal('info');
+        });
+        overlay.onclick = (e) => {
+            if (e.target === overlay) closeProfile();
+        };
     };
 
+    renderPopup(null);
     overlay.classList.remove('hidden');
+
+    if (uid && !isOwnProfile && !uid.startsWith('manual_')) {
+        const cached = __azPublicUserDocCache.get(uid);
+        if (!cached || (Date.now() - cached.at) >= 10000) {
+            getDoc(doc(db, "users", uid)).then((snap) => {
+                if (snap.exists()) {
+                    const liveDoc = { id: snap.id, uid: snap.id, ...snap.data() };
+                    syncLocalUserInDirectory(liveDoc);
+                    if (!overlay.classList.contains('hidden')) renderPopup(liveDoc);
+                }
+            }).catch(() => {});
+        }
+    }
 }
 /* AZ_PLAYER_PROFILE_POPUP_V12_3_2_END */
 
@@ -5482,7 +5523,7 @@ function renderLeaderboard(checkRankUp = false) {
                 ? '<span class="lb-move-chip ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + move.diff + '</span>'
                 : '';
             const isMe = myUid && uid === myUid;
-            const avatarSrc = u.tourneyLogo || resolveUserAvatar(u);
+            const avatarSrc = resolveUserAvatar(u);
             const frameSrc = resolveUserFrameSrc(u);
             const podSize = rank === 1 ? 'az-av-podium-1' : 'az-av-podium';
             const tPts = Number(u.tourneyPoints) || 0;
@@ -5494,7 +5535,7 @@ function renderLeaderboard(checkRankUp = false) {
             card.setAttribute('role', 'button');
             card.setAttribute('tabindex', '0');
             card.innerHTML =
-                (rank === 1 ? '<div class="podium-crown">👑</div>' : '') +
+                (rank === 1 ? '<div class="podium-crown">🥇</div>' : rank === 2 ? '<div class="podium-crown">🥈</div>' : rank === 3 ? '<div class="podium-crown">🥉</div>' : '') +
                 moveHtml +
                 '<div class="podium-av-wrap">' +
                     buildAvatarBoxHtml(avatarSrc, frameSrc, podSize) +
@@ -5534,7 +5575,7 @@ function renderLeaderboard(checkRankUp = false) {
         const moveTag = move
             ? '<span class="lb-move-inline ' + move.dir + '">' + (move.dir === 'up' ? '▲' : '▼') + '</span>'
             : '';
-        const avatarSrc = u.tourneyLogo || resolveUserAvatar(u);
+        const avatarSrc = resolveUserAvatar(u);
         const frameSrc = resolveUserFrameSrc(u);
 
         const row = document.createElement('div');
@@ -5549,7 +5590,7 @@ function renderLeaderboard(checkRankUp = false) {
                     '<div class="lb-row-name-line">' +
                         '<span class="lb-row-name">' + escapeHtml(u.name || 'Player') + '</span>' +
                         moveTag +
-                        (tWins > 0 ? '<span class="lb-wins-chip">👑 ' + tWins + ' Win' + (tWins > 1 ? 's' : '') + '</span>' : '') +
+                        (tWins > 0 ? '<span class="lb-wins-chip">🏆 ' + tWins + ' Cup' + (tWins > 1 ? 's' : '') + '</span>' : '') +
                     '</div>' +
                     '<span class="lb-row-user">' + escapeHtml(u.carromUid || u.username || '@player') + ' • ' + tPlayed + ' Played</span>' +
                 '</div>' +
@@ -8678,16 +8719,18 @@ function openRosterModal(t) {
     } else {
         listEl.innerHTML = '';
         players.forEach((p, idx) => {
-            const ai = p.aiProfile || {};
+            const vis = resolveLivePlayerVisuals(p);
+            const ai = vis.aiProfile || {};
             const rankSub = ai.rankName && ai.rankName !== 'Unranked' ? (' • 🏅 ' + ai.rankName) : '';
+            const cupSub = vis.winsCount > 0 ? (' • 🏆 ' + vis.winsCount) : '';
             const row = document.createElement('div');
             row.className = 'adm-item-card tr-roster-row';
             row.title = 'Tap to view Carrom ID & Message';
             row.innerHTML =
-                '<img src="' + escapeHtml(p.logo || 'images/Logo.png') + '" class="adm-item-thumb" style="border-radius:50%;" alt="" onerror="this.src=\'images/Logo.png\'">' +
+                buildAvatarBoxHtml(vis.avatarSrc, vis.frameSrc, 'az-av-row') +
                 '<div class="adm-item-info">' +
-                    '<div class="adm-item-title">#' + (idx + 1) + ' ' + escapeHtml(p.name || 'Player') + '</div>' +
-                    '<div class="adm-item-sub" style="color:var(--accent-cyan);">🎯 ' + escapeHtml(p.carromUid || '') + escapeHtml(rankSub) + '</div>' +
+                    '<div class="adm-item-title">#' + (idx + 1) + ' ' + escapeHtml(vis.name) + '</div>' +
+                    '<div class="adm-item-sub" style="color:var(--accent-cyan);">🎯 ' + escapeHtml(vis.carromUid || '') + escapeHtml(rankSub + cupSub) + '</div>' +
                 '</div>' +
                 '<button type="button" class="upi-copy-btn">View ID</button>';
 
@@ -8801,7 +8844,10 @@ function renderTournamentHub() {
 
         const avStackHtml = players.length > 0
             ? '<div class="ec-av-stack">' +
-                  players.slice(0, 4).map(p => '<img src="' + escapeHtml(p.logo || 'images/Logo.png') + '" alt="" onerror="this.src=\'images/Logo.png\'">').join('') +
+                  players.slice(0, 4).map(p => {
+                      const vis = resolveLivePlayerVisuals(p);
+                      return buildAvatarBoxHtml(vis.avatarSrc, vis.frameSrc, 'az-av-mini');
+                  }).join('') +
               '</div>'
             : '<span>👥</span>';
 
@@ -9129,17 +9175,24 @@ function openJoinTournamentModal(t) {
     let isSubmittingNow = false;
     let userManuallyTypedUid = false;
 
+    const clearTempShotMemory = () => {
+        uploadedShotData = '';
+        if (shotFile) shotFile.value = '';
+        if (shotPreview) {
+            shotPreview.src = '';
+            shotPreview.classList.add('hidden');
+        }
+    };
+
     if (ignInput) ignInput.value = currentUserProfile.name || '';
     if (uidInput) {
         uidInput.value = '';
         uidInput.oninput = () => { userManuallyTypedUid = uidInput.value.trim().length > 0; };
     }
-    if (shotFile) shotFile.value = '';
+    clearTempShotMemory();
     if (shotPreview) {
-        shotPreview.src = '';
-        shotPreview.classList.add('hidden');
         shotPreview.onclick = () => {
-            if (uploadedShotData) openScreenshotLightbox(uploadedShotData, (ignInput?.value || 'Your Carrom Profile').trim(), (uidInput?.value || '').trim(), 'Full Carrom Pool Profile Screenshot');
+            if (uploadedShotData) openScreenshotLightbox(uploadedShotData, (ignInput?.value || 'Your Carrom Profile').trim(), (uidInput?.value || '').trim(), 'Temporary Scan Preview (Auto-Deleted After Join)');
         };
     }
     if (aiStatusEl) {
@@ -9249,6 +9302,7 @@ function openJoinTournamentModal(t) {
                     if (prof.totalWinningsRaw || prof.totalWinningsNumeric > 0) {
                         chips.push('<span class="tj-stat-chip">🪙 ' + escapeHtml(prof.totalWinningsRaw || formatWinningsShort(prof.totalWinningsNumeric)) + '</span>');
                     }
+                    if (prof.countryRankRecord) chips.push('<span class="tj-stat-chip">' + escapeHtml(formatCountryRankDisplay(prof.countryRankRecord)) + '</span>');
                     aiStatsEl.innerHTML = chips.join('');
                     aiStatsEl.classList.toggle('hidden', chips.length === 0);
                 }
@@ -9323,6 +9377,7 @@ function openJoinTournamentModal(t) {
         const cuidLower = cuid.toLowerCase();
 
         if (curPlayers.some(p => p.uid === auth.currentUser.uid)) {
+            clearTempShotMemory();
             modal.classList.add('hidden');
             return;
         }
@@ -9332,6 +9387,7 @@ function openJoinTournamentModal(t) {
         }
         if (curPlayers.length >= maxP) {
             showCustomAlert('Sorry! All slots are full and the tournament is already LIVE.');
+            clearTempShotMemory();
             modal.classList.add('hidden');
             return;
         }
@@ -9344,9 +9400,6 @@ function openJoinTournamentModal(t) {
             level: Number(scannedAiProfile.level) || 0,
             totalWinningsRaw: scannedAiProfile.totalWinningsRaw || formatWinningsShort(scannedAiProfile.totalWinningsNumeric || 0),
             totalWinningsNumeric: Number(scannedAiProfile.totalWinningsNumeric) || 0,
-            clubName: scannedAiProfile.clubName || null,
-            clubRole: scannedAiProfile.clubRole || null,
-            dailyStreak: scannedAiProfile.dailyStreak != null ? Number(scannedAiProfile.dailyStreak) : null,
             gamesWon: scannedAiProfile.gamesWon != null ? Number(scannedAiProfile.gamesWon) : null,
             gamesPlayed: scannedAiProfile.gamesPlayed != null ? Number(scannedAiProfile.gamesPlayed) : null,
             winPercentage: scannedAiProfile.winPercentage != null ? Number(scannedAiProfile.winPercentage) : null,
@@ -9370,26 +9423,30 @@ function openJoinTournamentModal(t) {
                 dmPlatform: dmPlat,
                 dmContactRaw: dmRaw,
                 dmLink: dmLink,
-                aiProfile: aiObj
+                aiProfile: aiObj,
+                carromProfileScreenshot: deleteField(),
+                tourneyLogo: deleteField()
             };
-            if (uploadedShotData) uUpd.carromProfileScreenshot = uploadedShotData;
             if (fee.isFree) {
                 uUpd.tournamentsPlayed = increment(1);
                 uUpd.lastTourneyAt = Date.now();
-                if (defaultLogo) uUpd.tourneyLogo = defaultLogo;
                 if (!currentUserProfile.firstTourneyAt) uUpd.firstTourneyAt = Date.now();
             }
             updateDoc(doc(db, "users", auth.currentUser.uid), uUpd).catch(() => {});
             currentUserProfile.carromUid = cuid;
             currentUserProfile.dmPlatform = dmPlat;
             currentUserProfile.dmContactRaw = dmRaw;
+            currentUserProfile.dmLink = dmLink;
+            currentUserProfile.aiProfile = aiObj;
+            delete currentUserProfile.carromProfileScreenshot;
+            delete currentUserProfile.tourneyLogo;
             saveCache('az_cache_user_profile', currentUserProfile);
+            syncLocalUserInDirectory(currentUserProfile);
             syncCarromUidPill();
         };
 
         try {
             if (fee.isFree) {
-                // FREE TOURNAMENT: Zero-Admin Instant Auto-Seat & Auto AI Matchmake + LIVE when Full!
                 const newPlayer = {
                     uid: auth.currentUser.uid,
                     name: ign,
@@ -9408,6 +9465,7 @@ function openJoinTournamentModal(t) {
                 try {
                     await updateDoc(doc(db, "tournaments", t.id), updates);
                     syncUserMeta();
+                    clearTempShotMemory();
                     modal.classList.add('hidden');
                     if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
                     __azActiveBracketTourneyId = t.id;
@@ -9421,7 +9479,6 @@ function openJoinTournamentModal(t) {
                 } catch (permErr) {
                     const isPerm = permErr && (permErr.code === 'permission-denied' || String(permErr.message || '').toLowerCase().includes('permission'));
                     if (!isPerm) throw permErr;
-                    // Graceful fallback if owner hasn't pasted updated Firestore Rules yet
                     const fallbackReq = {
                         reqId: 'req_' + Date.now(),
                         uid: auth.currentUser.uid,
@@ -9429,7 +9486,6 @@ function openJoinTournamentModal(t) {
                         username: currentUserProfile.username || '@player',
                         carromUid: cuid,
                         logo: defaultLogo,
-                        profileScreenshot: uploadedShotData,
                         dmPlatform: dmPlat,
                         dmContactRaw: dmRaw,
                         dmLink: dmLink,
@@ -9442,10 +9498,10 @@ function openJoinTournamentModal(t) {
                     cleanedReqs.push(fallbackReq);
                     await updateDoc(doc(db, "tournaments", t.id), { pendingRequests: cleanedReqs });
                     syncUserMeta();
+                    clearTempShotMemory();
                     openJoinRequestSentView(latest, fallbackReq);
                 }
             } else {
-                // PAID TOURNAMENT: Payment-locked Request -> Admin Approves after checking UTR
                 const newReq = {
                     reqId: 'req_' + Date.now(),
                     uid: auth.currentUser.uid,
@@ -9453,7 +9509,6 @@ function openJoinTournamentModal(t) {
                     username: currentUserProfile.username || '@player',
                     carromUid: cuid,
                     logo: defaultLogo,
-                    profileScreenshot: uploadedShotData,
                     dmPlatform: dmPlat,
                     dmContactRaw: dmRaw,
                     dmLink: dmLink,
@@ -9467,6 +9522,7 @@ function openJoinTournamentModal(t) {
                 nextReqs.push(newReq);
                 await updateDoc(doc(db, "tournaments", t.id), { pendingRequests: nextReqs });
                 syncUserMeta();
+                clearTempShotMemory();
                 if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
                 openJoinRequestSentView(latest, newReq);
             }
@@ -9677,6 +9733,7 @@ function renderTournamentBracket() {
                     '</div>';
                 }
 
+                const vis = resolveLivePlayerVisuals(pObj);
                 let adminBtnsHtml = '';
                 if (isAdminUser && pObj.uid) {
                     const prevBtn = (rIdx > 0)
@@ -9688,10 +9745,10 @@ function renderTournamentBracket() {
                 }
 
                 return '<div class="tb-slot is-scoutable' + (isWin ? ' winner' : '') + (isPromo ? ' promoted' : '') + '" data-scout-slot="' + slotKey + '" title="Tap to view Carrom ID & DM">' +
-                    '<img src="' + escapeHtml(pObj.logo || 'images/Logo.png') + '" class="tb-slot-logo" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">' +
+                    buildAvatarBoxHtml(vis.avatarSrc, vis.frameSrc, 'az-av-slot') +
                     '<div class="tb-slot-meta">' +
-                        '<span class="tb-slot-name">' + escapeHtml(pObj.name || 'Player') + '</span>' +
-                        '<span class="tb-slot-uid">' + escapeHtml(pObj.carromUid || 'UID') + '</span>' +
+                        '<span class="tb-slot-name">' + escapeHtml(vis.name) + '</span>' +
+                        '<span class="tb-slot-uid">' + escapeHtml(vis.carromUid || 'UID') + '</span>' +
                     '</div>' +
                     (isWin ? '<span style="font-size:0.75rem;">👑</span>' : '') +
                     adminBtnsHtml +
@@ -9761,9 +9818,9 @@ function renderTournamentBracket() {
         tree.appendChild(col);
     });
 
-    // Champion Pedestal Column (Admin gets ONLY Back arrow here — Forward arrow disappears!)
     const champCol = document.createElement('div');
     champCol.className = 'tb-champ-col';
+    const champVis = tourney.winner ? resolveLivePlayerVisuals(tourney.winner) : null;
     const champBackBtnHtml = (isAdminUser && tourney.winner && tourney.winner.uid)
         ? '<button type="button" id="tbChampStepBackBtn" class="tb-champ-undo-btn" title="Move Champion Back to Final">' + svgPrev + '<span>Step Back</span></button>'
         : '';
@@ -9772,10 +9829,10 @@ function renderTournamentBracket() {
         '<div class="tb-round-head tb-champ-head">👑 Champion</div>' +
         '<div class="tb-round-matches"><div class="tb-match-wrap">' +
             '<div class="tb-champ-card">' +
-                '<div style="font-size:1.8rem;">🏆</div>' +
-                (tourney.winner ? ('<img src="' + escapeHtml(tourney.winner.logo || 'images/Logo.png') + '" class="tb-champ-logo" alt="" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=\'images/Logo.png\';">') : '') +
-                '<div style="font-size:0.9rem; font-weight:800; color:var(--text-primary); margin-top:4px;">' + escapeHtml(tourney.winner ? tourney.winner.name : 'Awaiting Final') + '</div>' +
-                (tourney.winner && tourney.winner.carromUid ? '<div style="font-size:0.68rem; font-weight:700; color:var(--accent-cyan); margin-top:2px;">' + escapeHtml(tourney.winner.carromUid) + '</div>' : '') +
+                '<div style="font-size:1.8rem; margin-bottom:4px;">🏆</div>' +
+                (champVis ? ('<div style="display:flex; justify-content:center; margin:4px 0 8px;">' + buildAvatarBoxHtml(champVis.avatarSrc, champVis.frameSrc, 'az-av-champ') + '</div>') : '') +
+                '<div style="font-size:0.9rem; font-weight:800; color:var(--text-primary); margin-top:4px;">' + escapeHtml(champVis ? champVis.name : 'Awaiting Final') + '</div>' +
+                (champVis && champVis.carromUid ? '<div style="font-size:0.68rem; font-weight:700; color:var(--accent-cyan); margin-top:2px;">' + escapeHtml(champVis.carromUid) + '</div>' : '') +
                 champBackBtnHtml +
             '</div>' +
         '</div></div>';
@@ -9816,18 +9873,20 @@ function openMatchRoomModal(tourney, rIdx, mIdx, match) {
     if (vsBox) {
         const p1Del = (ownerDel && p1.uid) ? '<button type="button" class="tm-admin-del-btn" data-slot="p1">✕ Remove</button>' : '';
         const p2Del = (ownerDel && p2.uid) ? '<button type="button" class="tm-admin-del-btn" data-slot="p2">✕ Remove</button>' : '';
+        const v1 = p1.uid ? resolveLivePlayerVisuals(p1) : { name: p1.name, carromUid: p1.carromUid, avatarSrc: 'images/Logo.png', frameSrc: '' };
+        const v2 = p2.uid ? resolveLivePlayerVisuals(p2) : { name: p2.name, carromUid: p2.carromUid, avatarSrc: 'images/Logo.png', frameSrc: '' };
         vsBox.innerHTML =
             '<div class="tm-player-box is-scoutable" title="Tap to view Carrom ID & DM">' +
-                '<img src="' + escapeHtml(p1.logo || 'images/Logo.png') + '" class="tm-p-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
-                '<div class="tm-p-name">' + escapeHtml(p1.name) + '</div>' +
-                '<div class="tm-p-uid" data-copy="' + escapeHtml(p1.carromUid || '') + '">📋 ' + escapeHtml(p1.carromUid || 'TBD') + '</div>' +
+                '<div style="display:flex; justify-content:center; margin-bottom:5px;">' + buildAvatarBoxHtml(v1.avatarSrc, v1.frameSrc, 'az-av-match') + '</div>' +
+                '<div class="tm-p-name">' + escapeHtml(v1.name) + '</div>' +
+                '<div class="tm-p-uid" data-copy="' + escapeHtml(v1.carromUid || '') + '">📋 ' + escapeHtml(v1.carromUid || 'TBD') + '</div>' +
                 p1Del +
             '</div>' +
             '<div class="tm-vs-pill">VS</div>' +
             '<div class="tm-player-box is-scoutable" title="Tap to view Carrom ID & DM">' +
-                '<img src="' + escapeHtml(p2.logo || 'images/Logo.png') + '" class="tm-p-logo" alt="" onerror="this.src=\'images/Logo.png\'">' +
-                '<div class="tm-p-name">' + escapeHtml(p2.name) + '</div>' +
-                '<div class="tm-p-uid" data-copy="' + escapeHtml(p2.carromUid || '') + '">📋 ' + escapeHtml(p2.carromUid || 'TBD') + '</div>' +
+                '<div style="display:flex; justify-content:center; margin-bottom:5px;">' + buildAvatarBoxHtml(v2.avatarSrc, v2.frameSrc, 'az-av-match') + '</div>' +
+                '<div class="tm-p-name">' + escapeHtml(v2.name) + '</div>' +
+                '<div class="tm-p-uid" data-copy="' + escapeHtml(v2.carromUid || '') + '">📋 ' + escapeHtml(v2.carromUid || 'TBD') + '</div>' +
                 p2Del +
             '</div>';
         vsBox.querySelectorAll('.tm-player-box').forEach((boxEl, bIdx) => {
@@ -10286,8 +10345,8 @@ async function approveJoinRequest(tourneyId, playerUid) {
             carromUid: approvedPlayer.carromUid,
             lastTourneyAt: Date.now()
         };
-        if (approvedPlayer.logo) userUpdates.tourneyLogo = approvedPlayer.logo;
-        if (targetReq.profileScreenshot) userUpdates.carromProfileScreenshot = targetReq.profileScreenshot;
+        userUpdates.carromProfileScreenshot = deleteField();
+        userUpdates.tourneyLogo = deleteField();
         if (targetReq.dmLink) userUpdates.dmLink = targetReq.dmLink;
         if (targetReq.dmPlatform) userUpdates.dmPlatform = targetReq.dmPlatform;
         if (targetReq.dmContactRaw) userUpdates.dmContactRaw = targetReq.dmContactRaw;
@@ -10529,8 +10588,29 @@ function editTournament(id) {
 
 async function deleteTournament(id) {
     if (!isSuperAdmin()) return;
-    const ok = await showCustomConfirm({ icon: '🗑️', title: 'Delete Tournament', message: 'Permanently delete this tournament and its bracket?', confirmText: 'Delete', cancelText: 'Cancel', danger: true });
+    const ok = await showCustomConfirm({
+        icon: '🗑️',
+        title: 'Delete Tournament',
+        message: 'Permanently delete this tournament, its bracket, and all temporary registration data? (Leaderboard Cups & Points stay safe!)',
+        confirmText: 'Delete',
+        cancelText: 'Cancel',
+        danger: true
+    });
     if (!ok) return;
+
+    const targetT = tournaments.find(x => x.id === id);
+    if (targetT) {
+        const uids = new Set();
+        (targetT.players || []).forEach(p => { if (p && p.uid && !String(p.uid).startsWith('manual_')) uids.add(p.uid); });
+        (targetT.pendingRequests || []).forEach(r => { if (r && r.uid && !String(r.uid).startsWith('manual_')) uids.add(r.uid); });
+        uids.forEach(uid => {
+            updateDoc(doc(db, "users", uid), {
+                carromProfileScreenshot: deleteField(),
+                tourneyLogo: deleteField()
+            }).catch(() => {});
+        });
+    }
+
     await deleteDoc(doc(db, "tournaments", id)).catch(() => {});
 }
 
@@ -10728,9 +10808,15 @@ async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
 
         if (oldChampUid !== winnerUid) {
             const existingWinner = allUsers.find(u => (u.uid || u.id) === winnerUid);
+            const prevCups = Array.isArray(existingWinner && existingWinner.wonCups) ? existingWinner.wonCups : [];
+            const nextCups = [
+                { tid: tourneyId, title: String(t.title || 'Champion Cup').slice(0, 42), at: Date.now() },
+                ...prevCups.filter(c => c && c.tid !== tourneyId)
+            ].slice(0, 20);
             const winUpdates = {
                 tourneyPoints: increment(100),
                 tournamentWins: increment(1),
+                wonCups: nextCups,
                 lastWinAt: Date.now()
             };
             if (!existingWinner || !existingWinner.firstWinAt) winUpdates.firstWinAt = Date.now();

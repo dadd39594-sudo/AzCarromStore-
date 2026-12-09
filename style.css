@@ -10099,3 +10099,66 @@ body.az-in-motion .adm-swipe-page * {
     border-color: rgba(15, 23, 42, 0.1);
 }
 /* AZ_V1_6_GAME_PROFILE_MODAL_END */
+
+/* AZ_V1_7_LIVE_PROFILE_CUPS_START */
+/* Responsive Framed Avatar Box Sizes Across Every Tournament Surface */
+.az-av-mini  { width: 25px; height: 25px; margin-left: -6px; }
+.ec-av-stack .az-av-mini:first-child { margin-left: 0; }
+.az-av-slot  { width: 32px; height: 32px; }
+.az-av-match { width: 52px; height: 52px; }
+.az-av-champ { width: 66px; height: 66px; }
+.az-av-scout { width: 68px; height: 68px; }
+
+.az-scout-av-wrap {
+    width: 68px;
+    height: 68px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: zoom-in;
+}
+
+/* Champion Cups Showcase Shelf (Tiny Permanent Trophy Record) */
+.pe-cups-shelf {
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.14) 0%, rgba(217, 119, 6, 0.05) 100%);
+    border: 1px solid rgba(251, 191, 36, 0.38);
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+.pe-cups-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.76rem;
+    font-weight: 800;
+    color: #fbbf24;
+}
+.pe-cups-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.pe-cup-pill {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-out-sm);
+    border: 1px solid rgba(251, 191, 36, 0.35);
+}
+.pe-hl-val.medal {
+    color: #fbbf24;
+}
+:is(body.light-mode, html.light-mode body) .pe-cups-head,
+:is(body.light-mode, html.light-mode body) .pe-hl-val.medal {
+    color: #b45309;
+}
+:is(body.light-mode, html.light-mode body) .pe-cups-shelf {
+    border-color: rgba(180, 83, 9, 0.4);
+}
+/* AZ_V1_7_LIVE_PROFILE_CUPS_END */
