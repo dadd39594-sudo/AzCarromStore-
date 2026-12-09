@@ -1,7 +1,7 @@
 {
-  "v": "1.7.2",
+  "v": "1.7.3",
   "apkUrl": "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk",
   "force": true,
-  "notes": "AZ Carrom Store v1.7.2: Smart Seen-State Engine \u2014 NEW badges and Notification Bell counter clear automatically once viewed!",
-  "updatedAt": 1796960000000
+  "notes": "AZ Carrom Store v1.7.3: Edge-to-edge magnetic bottom navigation bar \u2014 taps anywhere on the bar instantly open the closest page!",
+  "updatedAt": 1796965000000
 }

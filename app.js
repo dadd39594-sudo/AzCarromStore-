@@ -2284,7 +2284,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.7.2';
+const AZ_APP_VERSION = '1.7.3';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -3101,7 +3101,28 @@ function initInstantSpaRouter() {
     initRouteOnce(__azCurrentSpaRoute);
 
     document.addEventListener('click', (e) => {
-        const link = e.target.closest('.bottom-nav a.nav-item, .notif-list a.notif-item');
+        let link = e.target.closest('.bottom-nav a.nav-item, .notif-list a.notif-item');
+        if (!link) {
+            const navBar = e.target.closest('.bottom-nav');
+            if (navBar) {
+                const items = Array.from(navBar.querySelectorAll('a.nav-item'));
+                if (items.length > 0) {
+                    const tapX = Number.isFinite(e.clientX) ? e.clientX : 0;
+                    let closest = items[0];
+                    let minDist = Infinity;
+                    items.forEach((it) => {
+                        const rect = it.getBoundingClientRect();
+                        const centerX = rect.left + (rect.width / 2);
+                        const dist = Math.abs(tapX - centerX);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            closest = it;
+                        }
+                    });
+                    link = closest;
+                }
+            }
+        }
         if (!link) return;
         const targetRoute = normalizeSpaRoute(link.getAttribute('href'));
         if (!targetRoute) return;

@@ -10195,3 +10195,29 @@ body.az-in-motion .adm-swipe-page * {
     z-index: 2 !important;
 }
 /* AZ_V1_7_1_STACK_FRAME_FIX_END */
+
+/* AZ_V1_7_3_MAGNETIC_NAV_START */
+.bottom-nav {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    justify-content: stretch !important;
+    align-items: stretch !important;
+    gap: 0 !important;
+}
+.bottom-nav .nav-item {
+    flex: 1 1 0% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    padding: 6px 4px !important;
+    border-radius: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    touch-action: manipulation !important;
+}
+.bottom-nav .nav-item:active {
+    transform: scale(0.94);
+    opacity: 0.85;
+}
+/* AZ_V1_7_3_MAGNETIC_NAV_END */
