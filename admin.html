@@ -13,7 +13,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=1.9">
+    <link rel="stylesheet" href="style.css?v=1.9.1">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -844,7 +844,8 @@
 
                                 <div class="adm-cosmetic-upload-row">
                                     <div id="cosmeticPreviewBox" class="adm-cosmetic-preview">
-                                        <img id="cosmeticPreviewImg" src="images/Logo.png" alt="Preview">
+                                        <img id="cosmeticSampleAv" src="images/avatars/av1.webp" class="adm-cosmetic-sample-av hidden" alt="" onerror="this.src='images/Logo.png'">
+                                        <img id="cosmeticPreviewImg" src="images/Logo.png" class="adm-cosmetic-main-img" alt="Preview">
                                     </div>
                                     <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:7px;">
                                         <label class="tj-upload-label" style="width:100%; justify-content:center; padding:9px 10px;">
@@ -852,6 +853,7 @@
                                             <input type="file" id="cosmeticFileInput" accept="image/*" class="hidden">
                                         </label>
                                         <input type="url" id="cosmeticUrlInput" class="cyber-input adm-input" placeholder="Or paste image URL (https://...)">
+                                        <label id="cosmeticCutoutWrap" class="adm-cutout-toggle hidden"><input type="checkbox" id="cosmeticAutoCutout" checked><span>✨ Auto-Remove Solid Black/White BG (Make Center Transparent)</span></label>
                                     </div>
                                 </div>
 
@@ -1088,6 +1090,6 @@
             </svg>
         </a>
     </nav>
-    <script type="module" src="app.js?v=1.9"></script>
+    <script type="module" src="app.js?v=1.9.1"></script>
 </body>
 </html>

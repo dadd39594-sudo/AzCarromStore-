@@ -2326,7 +2326,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.9';
+const AZ_APP_VERSION = '1.9.1';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -5696,21 +5696,26 @@ function renderLeaderboard(checkRankUp = false) {
             const tPts = Number(u.tourneyPoints) || 0;
             const tWins = Number(u.tournamentWins) || 0;
             const tPlayed = Number(u.tournamentsPlayed) || 0;
+            const topTrophyHtml = rank === 1
+                ? '<div class="podium-top-trophy rank-1">🏆</div>'
+                : rank === 2
+                    ? '<div class="podium-top-trophy rank-2">🥈</div>'
+                    : '<div class="podium-top-trophy rank-3">🥉</div>';
 
             const card = document.createElement('div');
             card.className = 'lb-podium-card lb-clickable podium-rank-' + rank + (isMe ? ' is-me' : '') + (move ? ' rank-moved-' + move.dir : '');
             card.setAttribute('role', 'button');
             card.setAttribute('tabindex', '0');
             card.innerHTML =
-                (rank === 1 ? '<div class="podium-crown">🥇</div>' : rank === 2 ? '<div class="podium-crown">🥈</div>' : rank === 3 ? '<div class="podium-crown">🥉</div>' : '') +
                 moveHtml +
+                topTrophyHtml +
                 '<div class="podium-av-wrap">' +
                     buildAvatarBoxHtml(avatarSrc, frameSrc, podSize) +
                     '<span class="podium-num">#' + rank + '</span>' +
                 '</div>' +
                 '<div class="podium-name">' + escapeHtml(u.name || 'Player') + '</div>' +
                 '<div class="podium-pts">🏆 ' + tPts + '</div>' +
-                '<div class="podium-sub-stat">' + tWins + 'W • ' + tPlayed + 'P</div>';
+                '<div class="podium-sub-stat">' + tWins + ' Cup' + (tWins === 1 ? '' : 's') + ' • ' + tPlayed + 'P</div>';
 
             card.addEventListener('click', () => openPlayerProfilePopup(u, rank));
             card.addEventListener('keydown', (e) => {
@@ -7627,40 +7632,230 @@ function renderAdminSocials() {
 }
 
 /* AZ_ADMIN_COSMETICS_V1_9_START */
-function compressCosmeticFileToDataUrl(file, isFrame = false) {
+function knockOutSolidFrameBackground(ctx, size) {
+    const imgData = ctx.getImageData(0, 0, size, size);
+    const d = imgData.data;
+    const total = size * size;
+    const idxAt = (x, y) => (y * size + x) * 4;
+
+    // 1. Check if outer border already has real transparency
+    let borderTransparent = 0;
+    let borderTotal = 0;
+    for (let x = 0; x < size; x += 2) {
+        if (d[idxAt(x, 1) + 3] < 200) borderTransparent++;
+        if (d[idxAt(x, size - 2) + 3] < 200) borderTransparent++;
+        borderTotal += 2;
+    }
+    const hasAlphaOuter = (borderTransparent / Math.max(1, borderTotal)) > 0.15;
+
+    // Helper: BFS flood-fill starting from seed coordinates
+    const floodClear = (seeds, matchFn, featherFn) => {
+        const visited = new Uint8Array(total);
+        const cleared = new Uint8Array(total);
+        const queue = new Int32Array(total);
+        let head = 0, tail = 0;
+
+        for (let s = 0; s < seeds.length; s++) {
+            const p = seeds[s];
+            if (p < 0 || p >= total || visited[p]) continue;
+            const o = p * 4;
+            if (d[o + 3] < 20 || matchFn(d[o], d[o + 1], d[o + 2])) {
+                visited[p] = 1;
+                queue[tail++] = p;
+            }
+        }
+
+        while (head < tail) {
+            const p = queue[head++];
+            const o = p * 4;
+            d[o + 3] = 0;
+            cleared[p] = 1;
+
+            const x = p % size;
+            const y = (p - x) / size;
+            const nbs = [
+                x > 0 ? p - 1 : -1,
+                x < size - 1 ? p + 1 : -1,
+                y > 0 ? p - size : -1,
+                y < size - 1 ? p + size : -1
+            ];
+            for (let k = 0; k < 4; k++) {
+                const np = nbs[k];
+                if (np === -1 || visited[np]) continue;
+                const no = np * 4;
+                if (d[no + 3] < 20 || matchFn(d[no], d[no + 1], d[no + 2])) {
+                    visited[np] = 1;
+                    queue[tail++] = np;
+                }
+            }
+        }
+
+        // Smooth 1px anti-alias feathering along cleared edges
+        if (featherFn) {
+            for (let p = 0; p < total; p++) {
+                if (cleared[p]) continue;
+                const o = p * 4;
+                if (d[o + 3] === 0) continue;
+                const x = p % size;
+                const y = (p - x) / size;
+                const touchesCleared =
+                    (x > 0 && cleared[p - 1]) ||
+                    (x < size - 1 && cleared[p + 1]) ||
+                    (y > 0 && cleared[p - size]) ||
+                    (y < size - 1 && cleared[p + size]);
+                if (touchesCleared && featherFn(d[o], d[o + 1], d[o + 2])) {
+                    d[o + 3] = Math.round(d[o + 3] * 0.32);
+                }
+            }
+        }
+    };
+
+    // 2. Clear solid outer background (black, white, or uniform corner color) if opaque
+    if (!hasAlphaOuter) {
+        const corners = [idxAt(2, 2), idxAt(size - 3, 2), idxAt(2, size - 3), idxAt(size - 3, size - 3)];
+        let bgR = 0, bgG = 0, bgB = 0;
+        corners.forEach(c => { bgR += d[c]; bgG += d[c + 1]; bgB += d[c + 2]; });
+        bgR = Math.round(bgR / 4);
+        bgG = Math.round(bgG / 4);
+        bgB = Math.round(bgB / 4);
+
+        const isDarkBg = Math.max(bgR, bgG, bgB) < 62;
+        const isLightBg = Math.min(bgR, bgG, bgB) > 200;
+
+        const outerSeeds = [];
+        for (let x = 0; x < size; x++) {
+            outerSeeds.push(x, (size - 1) * size + x);
+        }
+        for (let y = 1; y < size - 1; y++) {
+            outerSeeds.push(y * size, y * size + (size - 1));
+        }
+
+        const outerMatch = (r, g, b) => {
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            const sat = mx - mn;
+            if (isDarkBg) return mx < 56 && sat < 26;
+            if (isLightBg) return mn > 200 && sat < 28;
+            return (Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB)) < 75;
+        };
+        const outerFeather = (r, g, b) => {
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            if (isDarkBg) return mx < 92 && (mx - mn) < 32;
+            if (isLightBg) return mn > 175 && (mx - mn) < 34;
+            return (Math.abs(r - bgR) + Math.abs(g - bgG) + Math.abs(b - bgB)) < 120;
+        };
+        floodClear(outerSeeds, outerMatch, outerFeather);
+    }
+
+    // 3. Check & punch out solid opaque center hole (so avatar ALWAYS shows clearly inside the frame!)
+    const cx = Math.floor(size / 2);
+    const cy = Math.floor(size / 2);
+    let cSumA = 0, cSumR = 0, cSumG = 0, cSumB = 0, cCnt = 0;
+    for (let dy = -6; dy <= 6; dy += 2) {
+        for (let dx = -6; dx <= 6; dx += 2) {
+            const o = idxAt(cx + dx, cy + dy);
+            cSumR += d[o]; cSumG += d[o + 1]; cSumB += d[o + 2]; cSumA += d[o + 3];
+            cCnt++;
+        }
+    }
+    const avgA = cSumA / Math.max(1, cCnt);
+    if (avgA > 180) {
+        const cR = cSumR / cCnt, cG = cSumG / cCnt, cB = cSumB / cCnt;
+        const cMax = Math.max(cR, cG, cB), cMin = Math.min(cR, cG, cB);
+        const isDarkCenter = cMax < 88 && (cMax - cMin) < 30;
+        const isLightCenter = cMin > 195 && (cMax - cMin) < 30;
+
+        if (isDarkCenter || isLightCenter) {
+            const centerSeeds = [];
+            for (let dy = -5; dy <= 5; dy++) {
+                for (let dx = -5; dx <= 5; dx++) {
+                    centerSeeds.push((cy + dy) * size + (cx + dx));
+                }
+            }
+            const centerMatch = (r, g, b) => {
+                const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                const sat = mx - mn;
+                // Wide neutral threshold cleans dark/white centers AND faint gray watermarks cleanly
+                if (isDarkCenter) return mx < 96 && sat < 30;
+                return mn > 192 && sat < 30;
+            };
+            const centerFeather = (r, g, b) => {
+                const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+                if (isDarkCenter) return mx < 120 && (mx - mn) < 38;
+                return mn > 170 && (mx - mn) < 38;
+            };
+            floodClear(centerSeeds, centerMatch, centerFeather);
+        }
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+}
+
+function renderCosmeticImgToDataUrl(img, isFrame = false, autoCutout = true) {
+    const size = isFrame ? 220 : 150;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, size, size);
+
+    if (isFrame) {
+        const scale = Math.min(size / img.width, size / img.height);
+        const dw = Math.round(img.width * scale);
+        const dh = Math.round(img.height * scale);
+        ctx.drawImage(img, Math.round((size - dw) / 2), Math.round((size - dh) / 2), dw, dh);
+        if (autoCutout) {
+            try { knockOutSolidFrameBackground(ctx, size); } catch (e) {}
+        }
+        let out = canvas.toDataURL('image/webp', 0.86);
+        if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/png');
+        return out;
+    } else {
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        return canvas.toDataURL('image/jpeg', 0.80);
+    }
+}
+
+function compressCosmeticFileToDataUrl(file, isFrame = false, autoCutout = true) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = () => reject(new Error('Read failed'));
         reader.onload = (ev) => {
             const img = new Image();
             img.onerror = () => reject(new Error('Invalid image'));
-            img.onload = () => {
-                const size = isFrame ? 200 : 150;
-                const canvas = document.createElement('canvas');
-                canvas.width = size;
-                canvas.height = size;
-                const ctx = canvas.getContext('2d');
-                ctx.clearRect(0, 0, size, size);
-                if (isFrame) {
-                    const scale = Math.min(size / img.width, size / img.height);
-                    const dw = Math.round(img.width * scale);
-                    const dh = Math.round(img.height * scale);
-                    ctx.drawImage(img, Math.round((size - dw) / 2), Math.round((size - dh) / 2), dw, dh);
-                    let out = canvas.toDataURL('image/webp', 0.84);
-                    if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/png');
-                    resolve(out);
-                } else {
-                    const minSide = Math.min(img.width, img.height);
-                    const sx = (img.width - minSide) / 2;
-                    const sy = (img.height - minSide) / 2;
-                    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-                    resolve(canvas.toDataURL('image/jpeg', 0.80));
-                }
-            };
+            img.onload = () => resolve(renderCosmeticImgToDataUrl(img, isFrame, autoCutout));
             img.src = ev.target.result;
         };
         reader.readAsDataURL(file);
     });
+}
+
+function fixExistingCustomFrameBg(frameId) {
+    if (!isSuperAdmin()) return;
+    const target = dynamicCustomFrames.find(f => f && f.id === frameId);
+    if (!target || !target.src) return;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onerror = () => showCustomAlert('Could not process this image URL. Delete it and re-upload from your gallery.');
+    img.onload = async () => {
+        try {
+            const fixedSrc = renderCosmeticImgToDataUrl(img, true, true);
+            const nextFr = dynamicCustomFrames.map(f => (f && f.id === frameId) ? { ...f, src: fixedSrc } : f);
+            await setDoc(doc(db, "settings", "cosmetics"), {
+                avatars: dynamicCustomAvatars,
+                frames: nextFr,
+                updatedAt: Date.now()
+            });
+            if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+            showInAppNotifToast('✨ Frame Fixed!', 'Solid background removed — avatar will now show cleanly inside!', fixedSrc, 'admin.html');
+        } catch (err) {
+            showCustomAlert('Could not clean this external URL due to CORS. Please delete it and upload from your phone gallery.');
+        }
+    };
+    img.src = target.src;
 }
 
 function renderAdminCosmeticsList() {
@@ -7694,11 +7889,16 @@ function renderAdminCosmeticsList() {
             frGrid.innerHTML = dynamicCustomFrames.map(f =>
                 '<div class="adm-cosmetic-tile">' +
                     '<img src="' + escapeHtml(f.src) + '" alt="' + escapeHtml(f.label || 'Frame') + '">' +
+                    '<button type="button" class="adm-cosmetic-fix" data-cid="' + escapeHtml(f.id) + '" title="Auto-Remove Solid BG">🪄</button>' +
                     '<button type="button" class="adm-cosmetic-del" data-ctype="frame" data-cid="' + escapeHtml(f.id) + '" title="Delete">✕</button>' +
                 '</div>'
             ).join('');
         }
     }
+
+    document.querySelectorAll('.adm-cosmetic-fix').forEach(btn => {
+        btn.onclick = () => fixExistingCustomFrameBg(btn.dataset.cid || '');
+    });
 
     document.querySelectorAll('.adm-cosmetic-del').forEach(btn => {
         btn.onclick = async () => {
@@ -7738,33 +7938,61 @@ function setupAdminCosmeticsManager() {
     const labelInp = document.getElementById('cosmeticLabelInput');
     const fileInp = document.getElementById('cosmeticFileInput');
     const urlInp = document.getElementById('cosmeticUrlInput');
+    const cutoutWrap = document.getElementById('cosmeticCutoutWrap');
+    const cutoutChk = document.getElementById('cosmeticAutoCutout');
+    const sampleAv = document.getElementById('cosmeticSampleAv');
     const prevImg = document.getElementById('cosmeticPreviewImg');
     const saveBtn = document.getElementById('btnSaveCosmetic');
     const toastEl = document.getElementById('cosmeticSuccessToast');
 
     let pendingDataUrl = '';
+    let selectedRawFile = null;
 
-    fileInp?.addEventListener('change', async () => {
-        const f = fileInp.files && fileInp.files[0];
-        if (!f) return;
+    const syncModePreviewUi = () => {
+        const isFrame = (typeSel?.value === 'frame');
+        if (cutoutWrap) cutoutWrap.classList.toggle('hidden', !isFrame);
+        if (sampleAv) sampleAv.classList.toggle('hidden', !isFrame);
+    };
+
+    const reprocessSelectedFile = async () => {
+        if (!selectedRawFile) return;
         try {
             const isFrame = (typeSel?.value === 'frame');
-            pendingDataUrl = await compressCosmeticFileToDataUrl(f, isFrame);
+            const autoCut = Boolean(!cutoutChk || cutoutChk.checked);
+            pendingDataUrl = await compressCosmeticFileToDataUrl(selectedRawFile, isFrame, autoCut);
             if (prevImg) prevImg.src = pendingDataUrl;
             if (urlInp) urlInp.value = '';
         } catch (err) {
             showCustomAlert('Could not read that image. Please try another file.');
         }
+    };
+
+    typeSel?.addEventListener('change', () => {
+        syncModePreviewUi();
+        if (selectedRawFile) reprocessSelectedFile();
+    });
+    cutoutChk?.addEventListener('change', () => {
+        if (selectedRawFile) reprocessSelectedFile();
+    });
+
+    fileInp?.addEventListener('change', async () => {
+        const f = fileInp.files && fileInp.files[0];
+        if (!f) return;
+        selectedRawFile = f;
+        await reprocessSelectedFile();
     });
 
     urlInp?.addEventListener('input', () => {
         const u = urlInp.value.trim();
         if (u) {
+            selectedRawFile = null;
             pendingDataUrl = '';
             if (fileInp) fileInp.value = '';
             if (prevImg) prevImg.src = u;
         }
     });
+
+    syncModePreviewUi();
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -7802,7 +8030,9 @@ function setupAdminCosmeticsManager() {
                 updatedAt: Date.now()
             });
             pendingDataUrl = '';
+            selectedRawFile = null;
             form.reset();
+            syncModePreviewUi();
             if (prevImg) prevImg.src = 'images/Logo.png';
             if (toastEl) {
                 toastEl.classList.remove('hidden');

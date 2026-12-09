@@ -10518,3 +10518,96 @@ body {
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
 /* AZ_V1_9_ICON_NAV_AND_COSMETICS_END */
+
+/* AZ_V1_9_1_FRAME_PODIUM_FIX_START */
+/* 1. Perfectly Centered Champions Podium (Balanced for 1, 2, or 3 Players — Zero Sideways Shift!) */
+.lb-podium {
+    display: flex !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    gap: 10px !important;
+    padding-top: 8px !important;
+}
+.lb-podium-card {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: 148px !important;
+    padding: 12px 8px 12px !important;
+}
+.podium-rank-1 {
+    padding-top: 14px !important;
+    padding-bottom: 16px !important;
+}
+.podium-top-trophy {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    line-height: 1;
+    margin-bottom: 4px;
+    font-size: 1.35rem;
+    transform-origin: center;
+    animation: azMedalFloat 2.8s ease-in-out infinite;
+}
+.podium-top-trophy.rank-1 {
+    font-size: 1.65rem;
+    filter: drop-shadow(0 0 10px rgba(251, 191, 36, 0.75));
+}
+.podium-top-trophy.rank-2 {
+    filter: drop-shadow(0 0 6px rgba(203, 213, 225, 0.55));
+}
+.podium-top-trophy.rank-3 {
+    filter: drop-shadow(0 0 6px rgba(217, 119, 6, 0.55));
+}
+html.az-no-icon-anim .podium-top-trophy {
+    animation: none !important;
+}
+
+/* 2. Admin Cosmetics Preview (Sample Avatar Behind Frame) & 1-Tap Magic Fix Button */
+.adm-cosmetic-preview {
+    position: relative;
+}
+.adm-cosmetic-sample-av {
+    position: absolute;
+    width: 72% !important;
+    height: 72% !important;
+    border-radius: 10% !important;
+    object-fit: cover !important;
+    z-index: 1;
+}
+.adm-cosmetic-main-img {
+    position: relative;
+    z-index: 2;
+}
+.adm-cutout-toggle {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--accent-cyan);
+    cursor: pointer;
+    line-height: 1.3;
+}
+.adm-cutout-toggle input {
+    accent-color: var(--accent-cyan);
+    flex-shrink: 0;
+}
+.adm-cosmetic-fix {
+    position: absolute;
+    top: -5px;
+    left: -5px;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    color: #ffffff;
+    border: 1.5px solid var(--bg-surface);
+    font-size: 0.62rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+/* AZ_V1_9_1_FRAME_PODIUM_FIX_END */
