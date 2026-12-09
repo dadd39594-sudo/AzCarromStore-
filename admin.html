@@ -13,7 +13,7 @@
 
     <title>AZ Carrom Store | Settings &amp; Profile</title>
 <!-- ================= VERSIONED ASSET LINKS ================= -->
-    <link rel="stylesheet" href="style.css?v=1.8">
+    <link rel="stylesheet" href="style.css?v=1.9">
     <!-- ========================================================= -->
     <!-- AZ_SEO_V11_4_START -->
     <meta name="robots" content="noindex, nofollow">
@@ -821,6 +821,53 @@
 
                     <!-- ========== PAGE 4: MORE (SOCIALS + CHECKOUT/MAIL + BACKUP) ========== -->
                     <section id="adminPageMore" class="adm-swipe-page" data-page-index="4">
+                        <!-- Avatars & Frames Upload Manager Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">🎨 Avatars &amp; Frames</h3>
+                                <span id="admCosmeticsCount" class="adm-count-pill">0 Custom</span>
+                            </div>
+                            <form id="cosmeticsForm" class="adm-form">
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Type</label>
+                                        <select id="cosmeticTypeSelect" class="cyber-input adm-input">
+                                            <option value="avatar">Avatar (Profile Photo)</option>
+                                            <option value="frame">Frame (Transparent Border)</option>
+                                        </select>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Label (Optional)</label>
+                                        <input type="text" id="cosmeticLabelInput" class="cyber-input adm-input" placeholder="e.g. Royal King" maxlength="20">
+                                    </div>
+                                </div>
+
+                                <div class="adm-cosmetic-upload-row">
+                                    <div id="cosmeticPreviewBox" class="adm-cosmetic-preview">
+                                        <img id="cosmeticPreviewImg" src="images/Logo.png" alt="Preview">
+                                    </div>
+                                    <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:7px;">
+                                        <label class="tj-upload-label" style="width:100%; justify-content:center; padding:9px 10px;">
+                                            📁 Choose From Phone Gallery
+                                            <input type="file" id="cosmeticFileInput" accept="image/*" class="hidden">
+                                        </label>
+                                        <input type="url" id="cosmeticUrlInput" class="cyber-input adm-input" placeholder="Or paste image URL (https://...)">
+                                    </div>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="btnSaveCosmetic" class="cyber-btn adm-save-btn">+ Publish Avatar / Frame</button>
+                                    <p id="cosmeticSuccessToast" class="adm-toast-ok hidden">Published Live!</p>
+                                </div>
+                            </form>
+
+                            <div class="adm-divider" style="margin: 12px 0;"></div>
+                            <div class="adm-label" style="margin-bottom:6px;">Custom Avatars (<span id="admCustomAvCnt">0</span>)</div>
+                            <div id="adminCustomAvatarsGrid" class="adm-cosmetic-grid"></div>
+                            <div class="adm-label" style="margin:10px 0 6px;">Custom Frames (<span id="admCustomFrCnt">0</span>)</div>
+                            <div id="adminCustomFramesGrid" class="adm-cosmetic-grid"></div>
+                        </div>
+
                         <!-- Payment Gateway Card (Manual UPI + Auto Payment API) -->
                         <div class="adm-card">
                             <div class="adm-card-head">
@@ -1014,7 +1061,6 @@
                 <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
                 <polyline points="9 22 9 12 15 12 15 22"></polyline>
             </svg>
-            <span class="nav-text">Store</span>
         </a>
         <a href="giveaway.html" class="nav-item">
             <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1024,7 +1070,6 @@
                 <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path>
                 <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path>
             </svg>
-            <span class="nav-text">Drops</span>
         </a>
         <a href="earn.html" class="nav-item">
             <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1035,16 +1080,14 @@
                 <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
                 <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
             </svg>
-            <span class="nav-text">Tournament</span>
         </a>
         <a href="admin.html" class="nav-item active">
             <svg class="nav-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="12" cy="12" r="3"></circle>
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
             </svg>
-            <span class="nav-text">Settings</span>
         </a>
     </nav>
-    <script type="module" src="app.js?v=1.8"></script>
+    <script type="module" src="app.js?v=1.9"></script>
 </body>
 </html>

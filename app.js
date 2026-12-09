@@ -662,12 +662,38 @@ const AZ_CUSTOM_FRAMES = [
     }
 ];
 
+let dynamicCustomAvatars = [];
+let dynamicCustomFrames = [];
+
+function getAllCustomAvatars() {
+    const map = new Map();
+    AZ_CUSTOM_AVATARS.forEach(a => map.set(a.id, a));
+    dynamicCustomAvatars.forEach(a => { if (a && a.id && a.src) map.set(a.id, a); });
+    return Array.from(map.values());
+}
+
+function getAllCustomFrames() {
+    const map = new Map();
+    AZ_CUSTOM_FRAMES.forEach(f => map.set(f.id, f));
+    dynamicCustomFrames.forEach(f => { if (f && f.id && f.src) map.set(f.id, f); });
+    return Array.from(map.values());
+}
+
+function hydrateCachedCosmetics() {
+    const c = loadCache('az_cache_cosmetics');
+    if (c && typeof c === 'object') {
+        if (Array.isArray(c.avatars)) dynamicCustomAvatars = c.avatars;
+        if (Array.isArray(c.frames)) dynamicCustomFrames = c.frames;
+    }
+}
+hydrateCachedCosmetics();
+
 function resolveUserAvatar(userObj) {
     if (!userObj) return AZ_DEFAULT_AVATAR_URI;
     const aid = String(userObj.avatarId || '').trim();
     if (aid === 'default') return AZ_DEFAULT_AVATAR_URI;
     if (aid) {
-        const match = AZ_CUSTOM_AVATARS.find(a => a.id === aid);
+        const match = getAllCustomAvatars().find(a => a.id === aid);
         if (match) return match.src;
     }
     return userObj.photoURL || AZ_DEFAULT_AVATAR_URI;
@@ -677,7 +703,7 @@ function resolveUserFrameSrc(userObj) {
     if (!userObj) return '';
     const fid = String(userObj.frameId || '').trim();
     if (!fid || fid === 'default' || fid === 'none') return '';
-    const match = AZ_CUSTOM_FRAMES.find(f => f.id === fid);
+    const match = getAllCustomFrames().find(f => f.id === fid);
     return match ? match.src : '';
 }
 
@@ -998,7 +1024,7 @@ function openProfileEditorModal(initialTab = 'info') {
     let draftCarromUid = String(currentUserProfile.carromUid || '').trim();
     let draftAvatarId = String(currentUserProfile.avatarId || '');
     let draftFrameId = String(currentUserProfile.frameId || 'none');
-    if (!AZ_CUSTOM_FRAMES.some(f => f.id === draftFrameId)) draftFrameId = 'none';
+    if (!getAllCustomFrames().some(f => f.id === draftFrameId)) draftFrameId = 'none';
     const googlePhoto = (auth.currentUser && auth.currentUser.photoURL) || currentUserProfile.photoURL || AZ_DEFAULT_AVATAR_URI;
 
     let saveDebounceTimer = null;
@@ -1008,7 +1034,7 @@ function openProfileEditorModal(initialTab = 'info') {
     const getPreviewAvatarSrc = () => {
         if (draftAvatarId === 'default') return AZ_DEFAULT_AVATAR_URI;
         if (draftAvatarId) {
-            const found = AZ_CUSTOM_AVATARS.find(a => a.id === draftAvatarId);
+            const found = getAllCustomAvatars().find(a => a.id === draftAvatarId);
             if (found) return found.src;
         }
         return googlePhoto;
@@ -1016,7 +1042,7 @@ function openProfileEditorModal(initialTab = 'info') {
 
     const getPreviewFrameSrc = () => {
         if (!draftFrameId || draftFrameId === 'none' || draftFrameId === 'default') return '';
-        const found = AZ_CUSTOM_FRAMES.find(f => f.id === draftFrameId);
+        const found = getAllCustomFrames().find(f => f.id === draftFrameId);
         return found ? found.src : '';
     };
 
@@ -1132,7 +1158,7 @@ function openProfileEditorModal(initialTab = 'info') {
         container.innerHTML = buildCleanCarromCareerHtml(currentUserProfile.aiProfile || {}, currentUserProfile, true);
     };
 
-    const avatarGridHtml = AZ_CUSTOM_AVATARS.map(av =>
+    const avatarGridHtml = getAllCustomAvatars().map(av =>
         '<button type="button" class="pe-avatar-item' + (draftAvatarId === av.id ? ' selected' : '') + '" data-avatar-id="' + av.id + '">' +
             '<img src="' + av.src + '" alt="' + av.label + '" loading="lazy">' +
         '</button>'
@@ -1142,7 +1168,7 @@ function openProfileEditorModal(initialTab = 'info') {
         '<button type="button" class="pe-frame-tile' + (draftFrameId === 'none' ? ' selected' : '') + '" data-frame-id="none">' +
             '<span class="pe-no-frame-badge">None</span>' +
         '</button>' +
-        AZ_CUSTOM_FRAMES.map(fr =>
+        getAllCustomFrames().map(fr =>
             '<button type="button" class="pe-frame-tile' + (draftFrameId === fr.id ? ' selected' : '') + '" data-frame-id="' + fr.id + '">' +
                 '<img src="' + fr.src + '" alt="' + fr.label + '" loading="lazy">' +
             '</button>'
@@ -1208,7 +1234,7 @@ function openProfileEditorModal(initialTab = 'info') {
 
                 '<div id="pePanelAvatars" class="pe-tab-panel' + (activeTab === 'avatars' ? '' : ' hidden') + '">' +
                     '<div class="pe-sub-toolbar">' +
-                        '<span class="pe-label" style="margin:0;">Avatars (' + AZ_CUSTOM_AVATARS.length + ')</span>' +
+                        '<span class="pe-label" style="margin:0;">Avatars (' + getAllCustomAvatars().length + ')</span>' +
                         '<div class="pe-reset-pills">' +
                             '<button type="button" id="peUseGoogleBtn" class="pe-mini-pill' + (draftAvatarId === '' ? ' selected' : '') + '">Google</button>' +
                             '<button type="button" id="peUseDefaultBtn" class="pe-mini-pill' + (draftAvatarId === 'default' ? ' selected' : '') + '">Default</button>' +
@@ -1219,7 +1245,7 @@ function openProfileEditorModal(initialTab = 'info') {
 
                 '<div id="pePanelFrames" class="pe-tab-panel' + (activeTab === 'frames' ? '' : ' hidden') + '">' +
                     '<div class="pe-sub-toolbar">' +
-                        '<span class="pe-label" style="margin:0;">Frames (' + AZ_CUSTOM_FRAMES.length + ')</span>' +
+                        '<span class="pe-label" style="margin:0;">Frames (' + getAllCustomFrames().length + ')</span>' +
                         '<span class="pe-tap-hint">Tap to apply instantly</span>' +
                     '</div>' +
                     '<div class="pe-frame-grid-4 pe-grid-full">' + frameGridHtml + '</div>' +
@@ -2177,6 +2203,18 @@ function loadDataFromFirestore() {
         }
     }, (error) => console.error("Error fetching settings snapshot:", error));
 
+    // 1A. Listen to Live Custom Avatars & Frames (settings/cosmetics)
+    onSnapshot(doc(db, "settings", "cosmetics"), (docSnap) => {
+        if (docSnap.exists()) {
+            const d = docSnap.data() || {};
+            dynamicCustomAvatars = Array.isArray(d.avatars) ? d.avatars : [];
+            dynamicCustomFrames = Array.isArray(d.frames) ? d.frames : [];
+            saveCache('az_cache_cosmetics', { avatars: dynamicCustomAvatars, frames: dynamicCustomFrames });
+            updateAllUserUI();
+            if (typeof renderAdminCosmeticsList === 'function') renderAdminCosmeticsList();
+        }
+    }, (error) => console.warn("Cosmetics listener skipped:", error.code || error.message));
+
     // 1B. Listen to Public Stock Counts (Zero Key Exposure, Instant Live Stock)
     onSnapshot(doc(db, "settings", "stockCounts"), (docSnap) => {
         if (docSnap.exists()) {
@@ -2280,6 +2318,7 @@ function loadDataFromFirestore() {
         renderFloatingSocials();
         if (document.getElementById('adminSocialList')) {
             renderAdminSocials();
+    renderAdminCosmeticsList();
         }
     }, (error) => console.error("Error fetching socials snapshot:", error));
 }
@@ -2287,7 +2326,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.8';
+const AZ_APP_VERSION = '1.9';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -6729,6 +6768,7 @@ function initSettingsAndAdminPage() {
     setupSettingsForm();
     setupBackupAndRestore();
     setupSocialForm();
+    setupAdminCosmeticsManager();
 }
 
 function renderAdminData() {
@@ -7585,6 +7625,199 @@ function renderAdminSocials() {
         list.appendChild(div);
     });
 }
+
+/* AZ_ADMIN_COSMETICS_V1_9_START */
+function compressCosmeticFileToDataUrl(file, isFrame = false) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Read failed'));
+        reader.onload = (ev) => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('Invalid image'));
+            img.onload = () => {
+                const size = isFrame ? 200 : 150;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, size, size);
+                if (isFrame) {
+                    const scale = Math.min(size / img.width, size / img.height);
+                    const dw = Math.round(img.width * scale);
+                    const dh = Math.round(img.height * scale);
+                    ctx.drawImage(img, Math.round((size - dw) / 2), Math.round((size - dh) / 2), dw, dh);
+                    let out = canvas.toDataURL('image/webp', 0.84);
+                    if (!out.startsWith('data:image/webp')) out = canvas.toDataURL('image/png');
+                    resolve(out);
+                } else {
+                    const minSide = Math.min(img.width, img.height);
+                    const sx = (img.width - minSide) / 2;
+                    const sy = (img.height - minSide) / 2;
+                    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                    resolve(canvas.toDataURL('image/jpeg', 0.80));
+                }
+            };
+            img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function renderAdminCosmeticsList() {
+    const avGrid = document.getElementById('adminCustomAvatarsGrid');
+    const frGrid = document.getElementById('adminCustomFramesGrid');
+    const avCnt = document.getElementById('admCustomAvCnt');
+    const frCnt = document.getElementById('admCustomFrCnt');
+    const totalPill = document.getElementById('admCosmeticsCount');
+
+    if (avCnt) avCnt.textContent = String(dynamicCustomAvatars.length);
+    if (frCnt) frCnt.textContent = String(dynamicCustomFrames.length);
+    if (totalPill) totalPill.textContent = (dynamicCustomAvatars.length + dynamicCustomFrames.length) + ' Custom';
+
+    if (avGrid) {
+        if (dynamicCustomAvatars.length === 0) {
+            avGrid.innerHTML = '<div class="adm-empty-note" style="grid-column:1/-1;padding:10px;">No custom avatars yet</div>';
+        } else {
+            avGrid.innerHTML = dynamicCustomAvatars.map(a =>
+                '<div class="adm-cosmetic-tile">' +
+                    '<img src="' + escapeHtml(a.src) + '" alt="' + escapeHtml(a.label || 'Avatar') + '" style="border-radius:50%;object-fit:cover;">' +
+                    '<button type="button" class="adm-cosmetic-del" data-ctype="avatar" data-cid="' + escapeHtml(a.id) + '" title="Delete">✕</button>' +
+                '</div>'
+            ).join('');
+        }
+    }
+
+    if (frGrid) {
+        if (dynamicCustomFrames.length === 0) {
+            frGrid.innerHTML = '<div class="adm-empty-note" style="grid-column:1/-1;padding:10px;">No custom frames yet</div>';
+        } else {
+            frGrid.innerHTML = dynamicCustomFrames.map(f =>
+                '<div class="adm-cosmetic-tile">' +
+                    '<img src="' + escapeHtml(f.src) + '" alt="' + escapeHtml(f.label || 'Frame') + '">' +
+                    '<button type="button" class="adm-cosmetic-del" data-ctype="frame" data-cid="' + escapeHtml(f.id) + '" title="Delete">✕</button>' +
+                '</div>'
+            ).join('');
+        }
+    }
+
+    document.querySelectorAll('.adm-cosmetic-del').forEach(btn => {
+        btn.onclick = async () => {
+            if (!isSuperAdmin()) return;
+            const cType = btn.dataset.ctype;
+            const cId = btn.dataset.cid;
+            const ok = await showCustomConfirm({
+                icon: '🗑️',
+                title: 'Delete ' + (cType === 'frame' ? 'Frame' : 'Avatar'),
+                message: 'Remove this custom ' + cType + ' from all user profiles?',
+                confirmText: 'Delete',
+                cancelText: 'Cancel',
+                danger: true
+            });
+            if (!ok) return;
+            const nextAv = cType === 'avatar' ? dynamicCustomAvatars.filter(x => x.id !== cId) : dynamicCustomAvatars;
+            const nextFr = cType === 'frame' ? dynamicCustomFrames.filter(x => x.id !== cId) : dynamicCustomFrames;
+            try {
+                await setDoc(doc(db, "settings", "cosmetics"), {
+                    avatars: nextAv,
+                    frames: nextFr,
+                    updatedAt: Date.now()
+                });
+            } catch (err) {
+                showCustomAlert('Could not delete item.');
+            }
+        };
+    });
+}
+
+function setupAdminCosmeticsManager() {
+    renderAdminCosmeticsList();
+    const form = document.getElementById('cosmeticsForm');
+    if (!form) return;
+
+    const typeSel = document.getElementById('cosmeticTypeSelect');
+    const labelInp = document.getElementById('cosmeticLabelInput');
+    const fileInp = document.getElementById('cosmeticFileInput');
+    const urlInp = document.getElementById('cosmeticUrlInput');
+    const prevImg = document.getElementById('cosmeticPreviewImg');
+    const saveBtn = document.getElementById('btnSaveCosmetic');
+    const toastEl = document.getElementById('cosmeticSuccessToast');
+
+    let pendingDataUrl = '';
+
+    fileInp?.addEventListener('change', async () => {
+        const f = fileInp.files && fileInp.files[0];
+        if (!f) return;
+        try {
+            const isFrame = (typeSel?.value === 'frame');
+            pendingDataUrl = await compressCosmeticFileToDataUrl(f, isFrame);
+            if (prevImg) prevImg.src = pendingDataUrl;
+            if (urlInp) urlInp.value = '';
+        } catch (err) {
+            showCustomAlert('Could not read that image. Please try another file.');
+        }
+    });
+
+    urlInp?.addEventListener('input', () => {
+        const u = urlInp.value.trim();
+        if (u) {
+            pendingDataUrl = '';
+            if (fileInp) fileInp.value = '';
+            if (prevImg) prevImg.src = u;
+        }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!isSuperAdmin()) return;
+
+        const cType = typeSel?.value === 'frame' ? 'frame' : 'avatar';
+        const rawUrl = (urlInp?.value || '').trim();
+        const finalSrc = pendingDataUrl || rawUrl;
+
+        if (!finalSrc) {
+            showCustomAlert('Please select a photo from your gallery or paste an image URL first.');
+            return;
+        }
+        if ((dynamicCustomAvatars.length + dynamicCustomFrames.length) >= 55) {
+            showCustomAlert('Maximum 55 custom items reached. Delete an unused item first.');
+            return;
+        }
+
+        const customLabel = (labelInp?.value || '').trim() || (cType === 'frame' ? 'VIP Frame' : 'VIP Avatar');
+        const newItem = {
+            id: (cType === 'frame' ? 'cfr_' : 'cav_') + Date.now(),
+            label: customLabel,
+            src: finalSrc,
+            createdAt: Date.now()
+        };
+
+        const nextAv = cType === 'avatar' ? [newItem, ...dynamicCustomAvatars] : dynamicCustomAvatars;
+        const nextFr = cType === 'frame' ? [newItem, ...dynamicCustomFrames] : dynamicCustomFrames;
+
+        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '⏳ Publishing...'; }
+        try {
+            await setDoc(doc(db, "settings", "cosmetics"), {
+                avatars: nextAv,
+                frames: nextFr,
+                updatedAt: Date.now()
+            });
+            pendingDataUrl = '';
+            form.reset();
+            if (prevImg) prevImg.src = 'images/Logo.png';
+            if (toastEl) {
+                toastEl.classList.remove('hidden');
+                setTimeout(() => toastEl.classList.add('hidden'), 2600);
+            }
+            if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+        } catch (err) {
+            console.error('Error saving cosmetic:', err);
+            showCustomAlert('Could not publish image. Try a smaller image or URL.');
+        } finally {
+            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '+ Publish Avatar / Frame'; }
+        }
+    });
+}
+/* AZ_ADMIN_COSMETICS_V1_9_END */
 
 function setupSocialForm() {
     const form = document.getElementById('socialForm');
