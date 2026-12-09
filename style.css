@@ -10221,3 +10221,188 @@ body.az-in-motion .adm-swipe-page * {
     opacity: 0.85;
 }
 /* AZ_V1_7_3_MAGNETIC_NAV_END */
+
+/* AZ_V1_8_LIVING_ICONS_START */
+/* 1. Royal Dark-Blue Verified Badge (Crisp White Checkmark + Luxury Glow) */
+.verified-tick {
+    width: 19px !important;
+    height: 19px !important;
+    flex-shrink: 0;
+    filter: drop-shadow(0 0 6px rgba(37, 99, 235, 0.72));
+    transform-origin: center;
+    animation: azVerifiedPulse 3.2s ease-in-out infinite;
+}
+:is(body.light-mode, html.light-mode body) .verified-tick {
+    filter: drop-shadow(0 2px 5px rgba(29, 78, 216, 0.42));
+}
+@keyframes azVerifiedPulse {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 5px rgba(37, 99, 235, 0.65)); }
+    50%      { transform: scale(1.1); filter: drop-shadow(0 0 11px rgba(59, 130, 246, 0.95)); }
+}
+
+/* 2. Purpose-Built 60fps GPU Keyframes (transform & opacity only) */
+@keyframes azNavHomeFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50%      { transform: translateY(-2px) scale(1.04); }
+}
+@keyframes azGiftWiggle {
+    0%, 62%, 100% { transform: rotate(0deg) scale(1); }
+    68%           { transform: rotate(-11deg) scale(1.08); }
+    74%           { transform: rotate(10deg) scale(1.08); }
+    80%           { transform: rotate(-7deg) scale(1.04); }
+    86%           { transform: rotate(5deg) scale(1.02); }
+}
+@keyframes azTrophyTilt {
+    0%, 100% { transform: rotate(0deg) translateY(0); }
+    25%      { transform: rotate(-6deg) translateY(-1.5px); }
+    75%      { transform: rotate(6deg) translateY(-1.5px); }
+}
+@keyframes azGearSpinSlow {
+    0%   { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+@keyframes azBellSwing {
+    0%, 58%, 100% { transform: rotate(0deg); }
+    64%           { transform: rotate(15deg); }
+    70%           { transform: rotate(-13deg); }
+    76%           { transform: rotate(9deg); }
+    82%           { transform: rotate(-6deg); }
+}
+@keyframes azBellIdle {
+    0%, 100% { transform: rotate(0deg) scale(1); }
+    50%      { transform: rotate(4deg) scale(1.04); }
+}
+@keyframes azRecHeartbeat {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(1.14); opacity: 0.82; }
+}
+@keyframes azOrbitalFloat {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50%      { transform: translateY(-2.5px) rotate(6deg); }
+}
+@keyframes azArrowNudge {
+    0%, 100% { transform: translateX(0); }
+    50%      { transform: translateX(2.5px); }
+}
+@keyframes azLiveDotPulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50%      { transform: scale(1.32); opacity: 0.72; }
+}
+@keyframes azMedalFloat {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50%      { transform: translateY(-2.5px) scale(1.06); }
+}
+@keyframes azCardIconBob {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50%      { transform: translateY(-2px) rotate(-4deg); }
+}
+
+/* 3. Bottom Navigation Living Icons (Unique Personality Per Tab) */
+.bottom-nav .nav-item .nav-svg {
+    transform-origin: center;
+    will-change: transform;
+}
+.bottom-nav .nav-item[href="index.html"] .nav-svg {
+    animation: azNavHomeFloat 3.2s ease-in-out infinite;
+}
+.bottom-nav .nav-item[href="giveaway.html"] .nav-svg {
+    animation: azGiftWiggle 3.8s ease-in-out infinite;
+}
+.bottom-nav .nav-item[href="earn.html"] .nav-svg {
+    animation: azTrophyTilt 3.6s ease-in-out infinite;
+}
+.bottom-nav .nav-item[href="admin.html"] .nav-svg {
+    animation: azGearSpinSlow 11s linear infinite;
+}
+.bottom-nav .nav-item.active .nav-svg {
+    filter: drop-shadow(0 0 8px var(--accent-shadow));
+}
+
+/* 4. Header, Bell, Recorder & Share Floating Icons */
+.avatar-logo {
+    animation: azNavHomeFloat 4.2s ease-in-out infinite;
+}
+.notif-bell-btn .bell-icon {
+    display: inline-block;
+    transform-origin: 50% 15%;
+    animation: azBellIdle 4.5s ease-in-out infinite;
+}
+.notif-bell-btn:has(.notif-badge:not(.hidden)) .bell-icon {
+    animation: azBellSwing 2.6s ease-in-out infinite;
+}
+.rec-floating-fab svg {
+    animation: azRecHeartbeat 1.9s ease-in-out infinite;
+}
+.social-fab-toggle .fab-icon-open {
+    animation: azOrbitalFloat 3.4s ease-in-out infinite;
+}
+
+/* 5. Store, Drops, Tournament, Leaderboard & Settings Icons */
+.live-dot {
+    animation: azLiveDotPulse 2s ease-in-out infinite;
+}
+.hpc-arrow svg,
+.alnt-go,
+.fsp-buy-now-btn svg {
+    animation: azArrowNudge 1.8s ease-in-out infinite;
+}
+.wab-ic,
+.search-icon-inside svg,
+.home-history-pill svg {
+    animation: azNavHomeFloat 3.5s ease-in-out infinite;
+}
+.podium-crown,
+.az-rankup-crown,
+.lb-wins-chip,
+.pe-lvl-star,
+.az-scout-wins-pill {
+    display: inline-block;
+    animation: azMedalFloat 2.8s ease-in-out infinite;
+}
+.oae-icon,
+.sound-live-icon,
+.anp-icon,
+.az-dialog-icon,
+.pe-club-crest {
+    animation: azCardIconBob 3.6s ease-in-out infinite;
+}
+.aa-icon {
+    display: inline-block;
+    animation: azGiftWiggle 3.2s ease-in-out infinite;
+}
+
+/* 6. Instant Pause During Swipe & Respect User Toggle / Reduced Motion */
+body.az-in-motion .top-header *,
+body.az-in-motion .bottom-nav *,
+body.az-in-motion .rec-floating-fab *,
+body.az-in-motion .social-floating * {
+    animation-play-state: paused !important;
+}
+
+html.az-no-icon-anim .bottom-nav .nav-svg,
+html.az-no-icon-anim .avatar-logo,
+html.az-no-icon-anim .notif-bell-btn .bell-icon,
+html.az-no-icon-anim .rec-floating-fab svg,
+html.az-no-icon-anim .social-fab-toggle .fab-icon-open,
+html.az-no-icon-anim .live-dot,
+html.az-no-icon-anim .hpc-arrow svg,
+html.az-no-icon-anim .alnt-go,
+html.az-no-icon-anim .fsp-buy-now-btn svg,
+html.az-no-icon-anim .wab-ic,
+html.az-no-icon-anim .search-icon-inside svg,
+html.az-no-icon-anim .home-history-pill svg,
+html.az-no-icon-anim .podium-crown,
+html.az-no-icon-anim .az-rankup-crown,
+html.az-no-icon-anim .lb-wins-chip,
+html.az-no-icon-anim .pe-lvl-star,
+html.az-no-icon-anim .az-scout-wins-pill,
+html.az-no-icon-anim .oae-icon,
+html.az-no-icon-anim .sound-live-icon,
+html.az-no-icon-anim .anp-icon,
+html.az-no-icon-anim .az-dialog-icon,
+html.az-no-icon-anim .pe-club-crest,
+html.az-no-icon-anim .aa-icon,
+html.az-no-icon-anim .verified-tick {
+    animation: none !important;
+}
+/* AZ_V1_8_LIVING_ICONS_END */

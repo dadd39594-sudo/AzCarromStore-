@@ -335,6 +335,9 @@ function initThemeAndReferralCapture() {
         document.documentElement.classList.remove('light-mode');
     }
     applyColorTheme(localStorage.getItem('az_color_theme') || 'blue', false);
+    if (localStorage.getItem('az_icon_anim') === '0') {
+        document.documentElement.classList.add('az-no-icon-anim');
+    }
 
     // 2. Capture ?ref=USERNAME from URL parameters
     const params = new URLSearchParams(window.location.search);
@@ -2284,7 +2287,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.7.3';
+const AZ_APP_VERSION = '1.8';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -3008,7 +3011,7 @@ function syncHeaderAndNavForRoute(route) {
         let tick = headerLeft.querySelector('.verified-tick');
         if (!tick && meta.tick) {
             const wrap = document.createElement('div');
-            wrap.innerHTML = '<svg class="verified-tick" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2C6.48 2 2 6.48 2 12C2 17.52 6.48 22 12 22C17.52 22 22 17.52 22 12C22 6.48 17.52 2 12 2ZM10 17L5 12L6.41 10.59L10 14.17L17.59 6.58L19 8L10 17Z" fill="#00f3ff"/></svg>';
+            wrap.innerHTML = '<svg class="verified-tick" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Verified"><path d="M12.0 1.4L14.29 3.45L17.3 2.82L18.26 5.74L21.18 6.7L20.55 9.71L22.6 12.0L20.55 14.29L21.18 17.3L18.26 18.26L17.3 21.18L14.29 20.55L12.0 22.6L9.71 20.55L6.7 21.18L5.74 18.26L2.82 17.3L3.45 14.29L1.4 12.0L3.45 9.71L2.82 6.7L5.74 5.74L6.7 2.82L9.71 3.45Z" fill="#1d4ed8"/><path d="M8.3 12.2L10.8 14.7L15.9 9.5" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
             tick = wrap.firstElementChild;
             if (tick) headerLeft.appendChild(tick);
         }
@@ -3408,6 +3411,16 @@ function setupAppPreferencesToggles() {
                 if (typeof syncSoundSettingsUI === 'function') syncSoundSettingsUI();
                 if (typeof window.azPlaySound === 'function') window.azPlaySound('tap');
             });
+        });
+    }
+    const iconAnimSwitch = document.getElementById('toggleIconAnimSwitch');
+    if (iconAnimSwitch) {
+        iconAnimSwitch.checked = (localStorage.getItem('az_icon_anim') !== '0');
+        iconAnimSwitch.addEventListener('change', () => {
+            const enabled = iconAnimSwitch.checked;
+            localStorage.setItem('az_icon_anim', enabled ? '1' : '0');
+            document.documentElement.classList.toggle('az-no-icon-anim', !enabled);
+            if (enabled && typeof window.azPlaySound === 'function') window.azPlaySound('tap');
         });
     }
     if (typeof syncSoundSettingsUI === 'function') syncSoundSettingsUI();
