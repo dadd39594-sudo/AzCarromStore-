@@ -2196,7 +2196,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.7';
+const AZ_APP_VERSION = '1.7.1';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });

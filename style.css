@@ -7850,7 +7850,7 @@ body.az-spa-shell {
     display: inline-flex;
     align-items: center;
 }
-.ec-av-stack img {
+.ec-av-stack > img {
     width: 21px;
     height: 21px;
     border-radius: 50%;
@@ -7859,7 +7859,7 @@ body.az-spa-shell {
     margin-left: -6px;
     background: var(--bg-main);
 }
-.ec-av-stack img:first-child {
+.ec-av-stack > img:first-child {
     margin-left: 0;
 }
 .ec-roster-count {
@@ -10162,3 +10162,36 @@ body.az-in-motion .adm-swipe-page * {
     border-color: rgba(180, 83, 9, 0.4);
 }
 /* AZ_V1_7_LIVE_PROFILE_CUPS_END */
+
+/* AZ_V1_7_1_STACK_FRAME_FIX_START */
+.ec-av-stack {
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 5px !important;
+}
+.ec-av-stack .az-av-mini {
+    width: 28px !important;
+    height: 28px !important;
+    margin: 0 !important;
+    flex-shrink: 0 !important;
+}
+.az-av-box .az-av-photo {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+.az-av-box .az-av-frame-img {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    object-fit: contain !important;
+    object-position: center !important;
+    pointer-events: none !important;
+    z-index: 2 !important;
+}
+/* AZ_V1_7_1_STACK_FRAME_FIX_END */
