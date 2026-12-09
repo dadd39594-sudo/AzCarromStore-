@@ -1652,9 +1652,85 @@ window.addEventListener('popstate', () => {
 // =========================================================================
 // 7. REAL-TIME PUSH NOTIFICATIONS, HEADER BELL & "NEW" BADGE HELPERS
 // =========================================================================
-function isItemNew(createdAt) {
+let __azSeenIdsCache = null;
+let __azLatestFeedItems = [];
+let __azRouteSeenTimer = null;
+
+function getSeenItemIdsSet() {
+    if (__azSeenIdsCache) return __azSeenIdsCache;
+    try {
+        const raw = JSON.parse(localStorage.getItem('az_seen_item_ids') || '[]');
+        __azSeenIdsCache = new Set(Array.isArray(raw) ? raw.map(String) : []);
+    } catch (e) {
+        __azSeenIdsCache = new Set();
+    }
+    return __azSeenIdsCache;
+}
+
+function hasSeenItemId(itemKey) {
+    if (!itemKey) return false;
+    return getSeenItemIdsSet().has(String(itemKey));
+}
+
+function markItemsSeen(keys, refreshPageBadges = false) {
+    const list = Array.isArray(keys) ? keys : [keys];
+    const set = getSeenItemIdsSet();
+    let changed = false;
+    list.forEach(k => {
+        const s = String(k || '').trim();
+        if (s && !set.has(s)) {
+            set.add(s);
+            changed = true;
+        }
+    });
+    if (!changed) return false;
+    try {
+        localStorage.setItem('az_seen_item_ids', JSON.stringify(Array.from(set).slice(-300)));
+    } catch (e) {}
+    if (typeof evaluateNotificationsAndFeed === 'function') {
+        evaluateNotificationsAndFeed();
+    }
+    if (refreshPageBadges) {
+        if (typeof renderProductsHome === 'function' && document.getElementById('productList')) renderProductsHome();
+        if (typeof renderGiveawaysUser === 'function' && document.getElementById('giveawayList')) renderGiveawaysUser();
+    }
+    return true;
+}
+
+function getRouteItemKeys(route) {
+    const keys = [];
+    if (route === 'index.html') {
+        (Array.isArray(products) ? products : []).forEach(p => { if (p && p.id) keys.push('prod_' + p.id); });
+        if (typeof limitedOffers !== 'undefined' && Array.isArray(limitedOffers)) {
+            limitedOffers.forEach(o => { if (o && o.id) keys.push('offer_' + o.id); });
+        }
+    } else if (route === 'giveaway.html') {
+        (Array.isArray(giveaways) ? giveaways : []).forEach(g => { if (g && g.id) keys.push('give_' + g.id); });
+    } else if (route === 'earn.html') {
+        if (typeof tournaments !== 'undefined' && Array.isArray(tournaments)) {
+            tournaments.forEach(t => { if (t && t.id) keys.push('tourney_' + t.id); });
+        }
+    }
+    return keys;
+}
+
+function scheduleMarkRouteItemsSeen(route, delayMs = 1500) {
+    const targetRoute = route || __azCurrentSpaRoute;
+    const keys = getRouteItemKeys(targetRoute);
+    if (keys.length === 0) return;
+    if (__azRouteSeenTimer) clearTimeout(__azRouteSeenTimer);
+    __azRouteSeenTimer = setTimeout(() => {
+        __azRouteSeenTimer = null;
+        if (__azCurrentSpaRoute !== targetRoute) return;
+        markItemsSeen(getRouteItemKeys(targetRoute), false);
+    }, delayMs);
+}
+
+function isItemNew(createdAt, itemKey = '') {
     if (!createdAt || typeof createdAt !== 'number') return false;
-    return (Date.now() - createdAt) < FORTY_EIGHT_HOURS_MS;
+    if ((Date.now() - createdAt) >= FORTY_EIGHT_HOURS_MS) return false;
+    if (itemKey && hasSeenItemId(itemKey)) return false;
+    return true;
 }
 
 function formatRelativeTime(timestamp) {
@@ -1677,16 +1753,21 @@ function setupNotificationBell() {
 
     bellBtn.addEventListener('click', (e) => {
         e.stopPropagation();
+        const willOpen = dropdown.classList.contains('hidden');
         dropdown.classList.toggle('hidden');
 
         if ('Notification' in window && Notification.permission === 'default') {
             Notification.requestPermission().catch(() => {});
         }
 
-        localStorage.setItem('az_last_seen_time', String(Date.now()));
+        const maxItemTs = __azLatestFeedItems.reduce((mx, it) => Math.max(mx, Number(it.createdAt) || 0), 0);
+        localStorage.setItem('az_last_seen_time', String(Math.max(Date.now(), maxItemTs)));
         if (badge) {
             badge.textContent = '0';
             badge.classList.add('hidden');
+        }
+        if (willOpen && __azLatestFeedItems.length > 0) {
+            markItemsSeen(__azLatestFeedItems.map(it => it.id), true);
         }
     });
 
@@ -1924,7 +2005,11 @@ function evaluateNotificationsAndFeed() {
         }))
     ].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-    const unseenItems = combinedItems.filter(item => item.createdAt > lastSeenTime);
+    __azLatestFeedItems = combinedItems;
+
+    const unseenItems = combinedItems.filter(item =>
+        isItemNew(item.createdAt, item.id) && item.createdAt > lastSeenTime
+    );
 
     if (badge) {
         if (unseenItems.length > 0) {
@@ -1943,7 +2028,7 @@ function evaluateNotificationsAndFeed() {
         unseenItems.forEach(item => {
             if (!notifiedItemIds.has(item.id)) {
                 notifiedItemIds.add(item.id);
-                if (item.type === 'Tournament') return; // Handled directly by live Tournament listener
+                if (item.type === 'Tournament') return;
                 const heading = item.type === 'Product'
                     ? '🛒 New Product Added!'
                     : item.type === 'Offer'
@@ -1964,7 +2049,7 @@ function evaluateNotificationsAndFeed() {
                 const a = document.createElement('a');
                 a.href = item.href;
                 a.className = 'notif-item';
-                const badgeHtml = isItemNew(item.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
+                const badgeHtml = isItemNew(item.createdAt, item.id) ? `<span class="new-badge">NEW 🔥</span>` : '';
                 a.innerHTML = `
                     <img src="${escapeHtml(item.img)}" class="notif-item-img" alt="${escapeHtml(item.title)}" onerror="this.src='https://placehold.co/60x60/0f1526/00f3ff?text=AZ'">
                     <div class="notif-item-info">
@@ -1972,6 +2057,9 @@ function evaluateNotificationsAndFeed() {
                         <div class="notif-item-meta">${escapeHtml(item.type)} • ${formatRelativeTime(item.createdAt)}</div>
                     </div>
                 `;
+                a.addEventListener('click', () => {
+                    markItemsSeen(item.id, true);
+                });
                 notifList.appendChild(a);
             });
         }
@@ -2196,7 +2284,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '1.7.1';
+const AZ_APP_VERSION = '1.7.2';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -2695,6 +2783,12 @@ function onSpaRouteSettled(route) {
         syncPaymentGatewayInputs();
         syncKeyStockDropdowns();
     }
+    if (route === 'giveaway.html' && document.getElementById('giveawayList')) {
+        renderGiveawaysUser();
+    } else if (route === 'index.html' && document.getElementById('productList')) {
+        renderProductsHome();
+    }
+    scheduleMarkRouteItemsSeen(route, 1400);
     updatePurchaseHistoryBadges();
 }
 
@@ -5683,7 +5777,7 @@ function matchesStoreFilter(prod, filter) {
 }
 
 function getCardBadge(prod) {
-    if (isItemNew(prod.createdAt)) return { label: 'NEW', cls: 'new' };
+    if (isItemNew(prod.createdAt, 'prod_' + prod.id)) return { label: 'NEW', cls: 'new' };
     const name = String(prod.name || '').toLowerCase();
     if (/vip|pro|premium/.test(name)) return { label: 'VIP', cls: 'vip' };
     if (/auto|key/.test(name)) return { label: 'AUTO', cls: 'auto' };
@@ -5698,6 +5792,7 @@ function getSafeNameColor(colorVal) {
 function renderProductsHome() {
     if (typeof syncWebApkDownloadBanner === 'function') syncWebApkDownloadBanner();
     if (typeof renderLimitedOffersHome === 'function') renderLimitedOffersHome();
+    if (__azCurrentSpaRoute === 'index.html') scheduleMarkRouteItemsSeen('index.html', 1400);
     const list = document.getElementById('productList');
     if (!list) return;
     list.classList.add('home-grid');
@@ -5869,6 +5964,7 @@ function openProductModal(prod) {
     if (!modal) return;
 
     stopUpiQrTimer();
+    if (prod && prod.id) markItemsSeen(['prod_' + prod.id, 'offer_' + prod.id], true);
     const modalImgEl = document.getElementById('modalImg');
     if (modalImgEl) {
         modalImgEl.src = prod.img || 'images/Logo.png';
@@ -6418,7 +6514,8 @@ function renderGiveawaysUser() {
     }
 
     giveaways.forEach(give => {
-        const newBadgeMarkup = isItemNew(give.createdAt) ? `<span class="new-badge">NEW 🔥</span>` : '';
+        const giveKey = 'give_' + give.id;
+        const newBadgeMarkup = isItemNew(give.createdAt, giveKey) ? `<span class="new-badge">NEW 🔥</span>` : '';
         const safeCol = getSafeNameColor(give.titleColor);
         const safeImg = escapeHtml(give.img || '');
         const safeLink = escapeHtml(give.link || '#');
@@ -6432,8 +6529,16 @@ function renderGiveawaysUser() {
                 <a href="${safeLink}" target="_blank" rel="noopener noreferrer" class="cyber-btn tg-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Claim Drop</a>
             </div>
         `;
+        div.querySelector('.tg-btn')?.addEventListener('click', () => {
+            markItemsSeen(giveKey, false);
+            div.querySelector('.new-badge')?.remove();
+        });
         list.appendChild(div);
     });
+
+    if (__azCurrentSpaRoute === 'giveaway.html') {
+        scheduleMarkRouteItemsSeen('giveaway.html', 1400);
+    }
 }
 
 // =========================================================================
@@ -8743,6 +8848,7 @@ function openRosterModal(t) {
 
 function renderTournamentHub() {
     warmUpAiServerSilent();
+    if (__azCurrentSpaRoute === 'earn.html') scheduleMarkRouteItemsSeen('earn.html', 1400);
     syncCarromUidPill();
     renderArenaAnnouncement();
     const listEl = document.getElementById('tourneyCardsList');
