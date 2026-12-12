@@ -11132,3 +11132,12 @@ html.az-no-icon-anim .pv-hero-trophy {
     animation: none !important;
 }
 /* AZ_PLAY_V2_1_PRIZES_VAULT_AND_ROUND_LOGO_END */
+
+/* AZ_PODIUM_TROPHY_BG_FIX */
+.podium-top-trophy,
+.podium-top-trophy.rank-1,
+.podium-top-trophy.rank-2,
+.podium-top-trophy.rank-3 {
+    background: transparent !important;
+    box-shadow: none !important;
+}
