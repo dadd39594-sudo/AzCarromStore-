@@ -1,6 +1,6 @@
 {
-  "v": "2.0.2",
+  "v": "2.0.3",
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.azcarromstore.app",
-  "notes": "AZ Carrom Arena v2.0.2: Instant Arena boot, 48/64 Auto-BYE Brackets, VIP Pass & Android 15 UI fix!",
-  "updatedAt": 1797120000000
+  "notes": "AZ Carrom Arena v2.0.3: Fixed Google Sign-In, Live Firestore sync & Bottom Navigation indicator!",
+  "updatedAt": 1797130000000
 }

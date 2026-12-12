@@ -10,8 +10,8 @@ const ADMOB_APP_ID = (process.env.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942
 const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.0.2').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2002').replace(/[^0-9]/g, '')) || 2002;
+const versionName = (process.env.APP_VERSION_NAME || '2.0.3').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2003').replace(/[^0-9]/g, '')) || 2003;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -409,7 +409,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 b = insets.getSystemWindowInsetBottom();
             }
             v.setPadding(l, t, r, b);
-            return insets;
+            if (Build.VERSION.SDK_INT >= 30) return android.view.WindowInsets.CONSUMED;
+            return insets.consumeSystemWindowInsets();
         });
         root.requestApplyInsets();
 
@@ -938,7 +939,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             try {
                 Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
                 GoogleSignInAccount account = task.getResult(ApiException.class);
-                deliverGoogleResultToJs(account != null ? account.getIdToken() : null, account == null ? "No ID token" : null);
+                if (account != null && account.getIdToken() != null) { deliverGoogleResultToJs(account.getIdToken(), null); } else { deliverGoogleResultToJs(null, "No ID token returned"); }
             } catch (ApiException e) {
                 deliverGoogleResultToJs(null, "Sign-In failed (code " + e.getStatusCode() + ")");
             }

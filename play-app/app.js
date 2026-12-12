@@ -825,7 +825,7 @@ function openUniversalLoginModal() {
             await signInWithGoogleSmart(azCreateGoogleProvider());
             closeModal();
         } catch (err) {
-            console.error('Google Sign-In error:', err);
+            console.error('Google Sign-In error:', err); showCustomAlert('Google Sign-In Error: ' + (err && err.message ? err.message : 'Failed'));
         }
     });
     overlay.classList.remove('hidden');
@@ -2326,7 +2326,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.0.2';
+const AZ_APP_VERSION = '2.0.3';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -3304,9 +3304,9 @@ function __azRunMainAppBoot() {
     }
 }
 if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', __azRunMainAppBoot);
+    document.addEventListener('DOMContentLoaded', () => setTimeout(__azRunMainAppBoot, 0));
 } else {
-    __azRunMainAppBoot();
+    setTimeout(__azRunMainAppBoot, 0);
 }
 
 // =========================================================================

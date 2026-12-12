@@ -11,10 +11,10 @@ on:
     inputs:
       version_name:
         description: 'Version Name'
-        default: '2.0.2'
+        default: '2.0.3'
       version_code:
         description: 'Version Code'
-        default: '2002'
+        default: '2003'
 
 permissions:
   contents: write
@@ -42,8 +42,8 @@ jobs:
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
       - name: Generate AZ Carrom Arena Android Project
         env:
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.0.2' }}
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2002' }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.0.3' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2003' }}
         run: node scripts/build-play-aab.mjs
       - name: Build Release AAB and APK
         working-directory: android-play-build
@@ -56,8 +56,8 @@ jobs:
       - name: Publish Direct Download to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.version_name || '2.0.2' }}
-          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.0.2' }} (Play Ready)
+          tag_name: v${{ github.event.inputs.version_name || '2.0.3' }}
+          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.0.3' }} (Play Ready)
           body: |
             Direct downloads (NO ZIP):
             - **AZ-Carrom-Arena.apk** — Direct Android install (updates your existing app)

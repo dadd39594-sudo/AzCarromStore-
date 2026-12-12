@@ -10767,3 +10767,20 @@ html.az-no-icon-anim .podium-top-trophy {
 }
 /* AZ_PLAY_STORE_V2_0_END */
 
+
+
+/* AZ_PLAY_NAV_BAR_FIX_V2_0_3_START */
+.bottom-nav {
+    height: 58px !important;
+    padding-bottom: 0 !important;
+}
+body {
+    padding-bottom: 80px !important;
+}
+.az-spa-view {
+    padding-bottom: 84px !important;
+}
+.bottom-nav .nav-item::after {
+    bottom: 5px !important;
+}
+/* AZ_PLAY_NAV_BAR_FIX_V2_0_3_END */
