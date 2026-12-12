@@ -2326,7 +2326,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.0.4';
+const AZ_APP_VERSION = '2.1.0';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -13337,4 +13337,253 @@ if (document.readyState === 'loading') {
     initPlayStoreExtensions();
 }
 /* AZ_PLAY_STORE_ENGINE_V2_0_END */
+
+/* AZ_PLAY_PRIZES_VAULT_V2_1_START */
+let __azActivePrizesTourneyId = '';
+
+function getTournamentSkillProfile(maxPlayers, formatStr) {
+    const n = Number(maxPlayers) || 8;
+    const cap = (typeof getBracketCapacityForPlayers === 'function') ? getBracketCapacityForPlayers(n) : (n <= 4 ? 4 : n <= 8 ? 8 : n <= 16 ? 16 : n <= 32 ? 32 : 64);
+    const totalRounds = Math.round(Math.log2(cap));
+    const hasBye = (n === 48);
+    if (n >= 48) {
+        return {
+            tier: 'PRO LEGEND',
+            tierCls: 'legend',
+            pct: n >= 64 ? 98 : 92,
+            rounds: totalRounds,
+            summary: n + ' Players • ' + totalRounds + ' Knockout Rounds' + (hasBye ? ' (Top 16 AI Auto-BYE)' : '') + ' • ' + (formatStr || 'Best of 5') + ' • Elite Precision Required'
+        };
+    }
+    if (n >= 32) {
+        return {
+            tier: 'MASTER TIER',
+            tierCls: 'legend',
+            pct: 82,
+            rounds: totalRounds,
+            summary: '32 Players • 5 Knockout Rounds • ' + (formatStr || 'Best of 5') + ' • High Consistency Needed'
+        };
+    }
+    if (n >= 16) {
+        return {
+            tier: 'PRO TIER',
+            tierCls: '',
+            pct: 68,
+            rounds: totalRounds,
+            summary: '16 Players • 4 Knockout Rounds • ' + (formatStr || 'Best of 5') + ' • Sharp Striker Control'
+        };
+    }
+    return {
+        tier: 'CHALLENGER',
+        tierCls: '',
+        pct: n >= 8 ? 52 : 38,
+        rounds: totalRounds,
+        summary: n + ' Players • ' + totalRounds + ' Fast Knockout Rounds • ' + (formatStr || 'Best of 5') + ' • Great for Rising Players'
+    };
+}
+
+function getPrizeSkillHint(idx, totalRounds) {
+    if (idx === 0) return { badge: 'Win ' + totalRounds + ' Rounds', line: '👑 Defeat every rival undefeated to claim the Champion Crown!' };
+    if (idx === 1) return { badge: 'Finalist • Top 2', line: '⚡ Reach the Grand Final match (' + Math.max(1, totalRounds - 1) + ' consecutive wins).' };
+    if (idx === 2) return { badge: 'Semi-Final • Top 3', line: '🔥 Battle through to the Semi-Finals to lock this reward.' };
+    if (idx === 3) return { badge: 'Semi-Final • Top 4', line: '⚔️ Finish inside the Top 4 bracket standings.' };
+    return { badge: 'Top ' + (idx + 1) + ' Finisher', line: '🎯 Prove your skill & climb into the Top ' + (idx + 1) + ' ranks.' };
+}
+
+function getPrizeIconEmoji(idx) {
+    if (idx === 0) return '🏆';
+    if (idx === 1) return '🥈';
+    if (idx === 2) return '🥉';
+    if (idx === 3) return '💎';
+    return '🎖️';
+}
+
+function renderTournamentPrizesVault() {
+    const sel = document.getElementById('prizesTourneySelect');
+    const stage = document.getElementById('prizesVaultStage');
+    if (!sel || !stage) return;
+
+    sel.innerHTML = '';
+    if (!Array.isArray(tournaments) || tournaments.length === 0) {
+        sel.innerHTML = '<option value="">No Tournaments</option>';
+        stage.innerHTML =
+            '<div class="glass-panel" style="padding:32px 18px; text-align:center; border-radius:20px;">' +
+                '<div style="font-size:2.3rem; margin-bottom:6px;">🎁</div>' +
+                '<div style="font-weight:800; color:var(--title-accent);">Prize Vault Opening Soon</div>' +
+                '<p style="font-size:0.78rem; color:var(--text-muted); margin-top:4px;">Upcoming tournament prizes will float right here!</p>' +
+            '</div>';
+        return;
+    }
+
+    tournaments.forEach((t) => {
+        const opt = document.createElement('option');
+        opt.value = t.id;
+        opt.textContent = (t.title || 'Tournament') + ' (' + (Number(t.maxPlayers) || 8) + 'P)';
+        sel.appendChild(opt);
+    });
+
+    if (!__azActivePrizesTourneyId || !tournaments.some(t => t.id === __azActivePrizesTourneyId)) {
+        const preferred = tournaments.find(t => t.id === __azActiveBracketTourneyId) || tournaments.find(t => t.status === 'live') || tournaments[0];
+        __azActivePrizesTourneyId = preferred.id;
+    }
+    sel.value = __azActivePrizesTourneyId;
+
+    const tourney = tournaments.find(t => t.id === __azActivePrizesTourneyId) || tournaments[0];
+    if (!tourney) return;
+
+    const prizes = getNormalizedPrizes(tourney);
+    const maxP = Number(tourney.maxPlayers) || 8;
+    const players = Array.isArray(tourney.players) ? tourney.players : [];
+    const skill = getTournamentSkillProfile(maxP, tourney.format);
+
+    const myUid = auth.currentUser ? auth.currentUser.uid : '';
+    const isJoined = Boolean(myUid && players.some(p => p.uid === myUid));
+    const isFull = players.length >= maxP;
+    const isEnded = tourney.status === 'completed';
+
+    const prizeCardsHtml = prizes.length > 0
+        ? prizes.map((p, idx) => {
+            const tierCls = idx === 0 ? 'tier-1' : idx === 1 ? 'tier-2' : idx === 2 ? 'tier-3' : 'tier-extra';
+            const req = getPrizeSkillHint(idx, skill.rounds);
+            const delaySec = (idx * 0.35).toFixed(2);
+            return (
+                '<div class="pv-prize-card ' + tierCls + '" style="animation-delay:' + delaySec + 's;">' +
+                    '<div class="pv-medal-orb">' + getPrizeIconEmoji(idx) + '</div>' +
+                    '<div class="pv-prize-info">' +
+                        '<div class="pv-rank-row">' +
+                            '<span class="pv-rank-label">' + escapeHtml(p.rank || getOrdinalLabel(idx + 1)) + '</span>' +
+                            '<span class="pv-req-chip">' + escapeHtml(req.badge) + '</span>' +
+                        '</div>' +
+                        '<div class="pv-reward-text">' + escapeHtml(p.reward || 'TBA') + '</div>' +
+                        '<div class="pv-skill-req-line">' + escapeHtml(req.line) + '</div>' +
+                    '</div>' +
+                '</div>'
+            );
+        }).join('')
+        : '<div class="adm-empty-note">Prizes will be announced soon!</div>';
+
+    const pathNames = [];
+    for (let r = 0; r < skill.rounds; r++) {
+        const rn = getRoundName(r, skill.rounds).replace(/^[^\w]+/, '').trim();
+        pathNames.push(rn.replace('Round of ', 'R').replace('Quarter-Finals', 'QF').replace('Semi-Finals', 'SF'));
+    }
+    const pathHtml = pathNames.map((nm, i) =>
+        '<span class="pv-step-pill' + (i === pathNames.length - 1 ? ' final' : '') + '">' + escapeHtml(nm) + '</span>' +
+        (i < pathNames.length - 1 ? '<span class="pv-step-arrow">→</span>' : '')
+    ).join('');
+
+    const joinBtnText = isEnded ? '👑 View Champion' : isJoined ? '✅ Joined • Bracket' : isFull ? '🔥 Live Bracket' : '⚡ Join Free Now';
+
+    stage.innerHTML =
+        '<div class="pv-hero-card">' +
+            '<div class="pv-hero-trophy">🏆</div>' +
+            '<div class="pv-hero-kicker">OFFICIAL PRIZE VAULT</div>' +
+            '<div class="pv-hero-title">' + escapeHtml(tourney.title || 'Arena Tournament') + '</div>' +
+            '<div class="pv-hero-pills">' +
+                '<span class="pv-mini-pill gold">🎁 ' + prizes.length + (prizes.length === 1 ? ' Prize' : ' Prizes') + '</span>' +
+                '<span class="pv-mini-pill">👥 ' + players.length + '/' + maxP + ' Players</span>' +
+                '<span class="pv-mini-pill">⚔️ ' + escapeHtml(tourney.format || 'Best of 5') + '</span>' +
+            '</div>' +
+            '<div class="pv-skill-meter-box">' +
+                '<div class="pv-skill-top">' +
+                    '<span class="pv-skill-lbl">🎯 Skill &amp; Competition Level</span>' +
+                    '<span class="pv-skill-tier ' + skill.tierCls + '">' + escapeHtml(skill.tier) + '</span>' +
+                '</div>' +
+                '<div class="pv-skill-bar-track"><div class="pv-skill-bar-fill" style="width:' + skill.pct + '%;"></div></div>' +
+                '<div class="pv-skill-sub">' + escapeHtml(skill.summary) + '</div>' +
+            '</div>' +
+        '</div>' +
+        '<div class="pv-prizes-stack">' + prizeCardsHtml + '</div>' +
+        '<div class="pv-path-card">' +
+            '<div class="pv-path-head">🗺️ Road to Champion (' + skill.rounds + ' Rounds)</div>' +
+            '<div class="pv-path-steps">' + pathHtml + '</div>' +
+        '</div>' +
+        '<div class="pv-cta-row">' +
+            '<button type="button" id="pvPrimaryActionBtn" class="cyber-btn ecc-action-btn ' + (isJoined || isFull ? 'claim-ready' : 'watch-ad') + '" style="width:100%!important; padding:11px!important;">' + joinBtnText + '</button>' +
+            '<button type="button" id="pvOpenBracketBtn" class="cyber-btn ec-btn-bracket" style="width:100%!important; padding:11px!important;">⚔️ Bracket</button>' +
+        '</div>';
+
+    document.getElementById('pvOpenBracketBtn')?.addEventListener('click', () => {
+        __azActiveBracketTourneyId = tourney.id;
+        if (typeof window.switchTourneyTab === 'function') window.switchTourneyTab('bracket');
+    });
+    document.getElementById('pvPrimaryActionBtn')?.addEventListener('click', () => {
+        if (!isEnded && !isJoined && !isFull) {
+            openJoinTournamentModal(tourney);
+        } else {
+            __azActiveBracketTourneyId = tourney.id;
+            if (typeof window.switchTourneyTab === 'function') window.switchTourneyTab('bracket');
+        }
+    });
+}
+
+function openPrizesVaultForTourney(tourneyId) {
+    if (tourneyId) __azActivePrizesTourneyId = tourneyId;
+    if (typeof window.switchTourneyTab === 'function') window.switchTourneyTab('prizes');
+}
+
+function initPrizesVaultWiring() {
+    const sel = document.getElementById('prizesTourneySelect');
+    if (sel && !sel.dataset.pvBound) {
+        sel.dataset.pvBound = '1';
+        sel.addEventListener('change', (e) => {
+            __azActivePrizesTourneyId = e.target.value;
+            renderTournamentPrizesVault();
+        });
+    }
+
+    const tabBtns = document.querySelectorAll('.tourney-mode-tabs .earn-mode-btn');
+    if (tabBtns.length > 0 && !document.body.dataset.pvTabsPatched) {
+        document.body.dataset.pvTabsPatched = '1';
+        const getPanels = () => ({
+            list: document.getElementById('tourneyListPanel'),
+            prizes: document.getElementById('tourneyPrizesPanel'),
+            bracket: document.getElementById('tourneyBracketPanel'),
+            rules: document.getElementById('tourneyRulesPanel')
+        });
+        window.switchTourneyTab = (key) => {
+            const btns = document.querySelectorAll('.tourney-mode-tabs .earn-mode-btn');
+            btns.forEach(b => b.classList.toggle('active', b.dataset.tTab === key));
+            Object.entries(getPanels()).forEach(([k, el]) => {
+                if (el) el.classList.toggle('hidden', k !== key);
+            });
+            if (key === 'rules' && tourneyRulesDoc.version > 0) {
+                localStorage.setItem('az_seen_rules_ver', String(tourneyRulesDoc.version));
+                document.getElementById('tRulesDot')?.classList.add('hidden');
+            }
+            if (key === 'bracket') renderTournamentBracket();
+            if (key === 'prizes') renderTournamentPrizesVault();
+        };
+        tabBtns.forEach(btn => {
+            btn.onclick = () => window.switchTourneyTab(btn.dataset.tTab || 'list');
+        });
+    }
+
+    if (!document.body.dataset.pvCardClickBound) {
+        document.body.dataset.pvCardClickBound = '1';
+        document.addEventListener('click', (e) => {
+            const prizeBox = e.target.closest('.ec-prize-main');
+            if (!prizeBox) return;
+            const card = prizeBox.closest('.tourney-card');
+            if (!card) return;
+            const allCards = Array.from(document.querySelectorAll('#tourneyCardsList .tourney-card'));
+            const idx = allCards.indexOf(card);
+            const t = (idx >= 0 && tournaments[idx]) ? tournaments[idx] : tournaments[0];
+            if (t) openPrizesVaultForTourney(t.id);
+        });
+    }
+}
+
+setInterval(() => {
+    if (document.getElementById('tTabPrizes')) initPrizesVaultWiring();
+    const pPanel = document.getElementById('tourneyPrizesPanel');
+    if (pPanel && !pPanel.classList.contains('hidden')) {
+        const sig = tournaments.map(t => t.id + ':' + (t.players || []).length + ':' + getNormalizedPrizes(t).length).join('|');
+        if (pPanel.dataset.lastSig !== sig) {
+            pPanel.dataset.lastSig = sig;
+            renderTournamentPrizesVault();
+        }
+    }
+}, 500);
+/* AZ_PLAY_PRIZES_VAULT_V2_1_END */
 

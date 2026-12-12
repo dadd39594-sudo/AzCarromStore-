@@ -98,6 +98,9 @@
                 <span>🏆 Matches</span>
                 <span id="tCountBadge" class="earn-tab-count hidden">0</span>
             </button>
+                        <button type="button" id="tTabPrizes" class="earn-mode-btn" data-t-tab="prizes">
+                <span>🎁 Prizes</span>
+            </button>
             <button type="button" id="tTabBracket" class="earn-mode-btn" data-t-tab="bracket">
                 <span>⚔️ Bracket</span>
             </button>
@@ -114,6 +117,16 @@
                     <div class="skeleton ecc-skel-t" style="width:55%;"></div>
                     <div class="skeleton ecc-skel-b" style="height:56px;"></div>
                 </div>
+            </div>
+        </div>
+
+                <!-- PANEL 1B: FLOATING ICONIC PRIZE POOL VAULT -->
+        <div id="tourneyPrizesPanel" class="hidden">
+            <div class="tb-selector-bar">
+                <select id="prizesTourneySelect" class="cyber-input adm-input"></select>
+            </div>
+            <div id="prizesVaultStage" class="pv-vault-stage">
+                <div class="adm-empty-note">Select a tournament to view its Prize Pool Vault.</div>
             </div>
         </div>
 

@@ -10,8 +10,8 @@ const ADMOB_APP_ID = (process.env.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942
 const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.0.4').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2004').replace(/[^0-9]/g, '')) || 2004;
+const versionName = (process.env.APP_VERSION_NAME || '2.1.0').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2100').replace(/[^0-9]/g, '')) || 2100;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -87,6 +87,7 @@ android {
         targetSdk 35
         versionCode ${versionCode}
         versionName '${versionName}'
+        resourceConfigurations += ['en']
     }
 
     signingConfigs {
@@ -100,7 +101,9 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }
@@ -175,7 +178,7 @@ fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0"
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
@@ -1165,5 +1168,48 @@ permJava = permJava.replaceAll('com.azcarromstore.app', APP_ID);
 
 fs.writeFileSync(`${JAVA_DIR}/ScreenRecordService.java`, svcJava, 'utf8');
 fs.writeFileSync(`${JAVA_DIR}/RecPermissionActivity.java`, permJava, 'utf8');
+
+
+// AZ_V2_1_ADAPTIVE_ICONS_AND_PROGUARD_START
+fs.mkdirSync(`${OUT}/app/src/main/res/mipmap-anydpi-v26`, { recursive: true });
+for (const d of ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi']) {
+  fs.mkdirSync(`${OUT}/app/src/main/res/mipmap-${d}`, { recursive: true });
+  const cPath = `play-app/icons/ic_${d}.png`;
+  const srcIcon = fs.existsSync(cPath) ? cPath : icon192;
+  fs.copyFileSync(srcIcon, `${OUT}/app/src/main/res/mipmap-${d}/ic_launcher.png`);
+  fs.copyFileSync(srcIcon, `${OUT}/app/src/main/res/mipmap-${d}/ic_launcher_round.png`);
+}
+if (fs.existsSync('play-app/icons/splash_logo.png')) {
+  fs.copyFileSync('play-app/icons/splash_logo.png', `${OUT}/app/src/main/res/drawable/splash_logo.png`);
+}
+const fgSrc = fs.existsSync('play-app/icons/ic_launcher_foreground.png') ? 'play-app/icons/ic_launcher_foreground.png' : icon512;
+fs.copyFileSync(fgSrc, `${OUT}/app/src/main/res/drawable/ic_launcher_foreground.png`);
+
+const ADAPTIVE_XML = `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/bg_dark" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+</adaptive-icon>
+`;
+fs.writeFileSync(`${OUT}/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`, ADAPTIVE_XML, 'utf8');
+fs.writeFileSync(`${OUT}/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml`, ADAPTIVE_XML, 'utf8');
+
+fs.writeFileSync(`${OUT}/app/proguard-rules.pro`, `# Keep WebView JS Bridges & App Entry Classes
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep public class ${APP_ID}.MainActivity { *; }
+-keep public class ${APP_ID}.MainActivity$* { *; }
+-keep public class ${APP_ID}.ScreenRecordService { *; }
+-keep public class ${APP_ID}.ScreenRecordService$* { *; }
+-keep public class ${APP_ID}.RecPermissionActivity { *; }
+-keep class com.google.android.gms.** { *; }
+-keep class com.android.billingclient.** { *; }
+-dontwarn com.google.android.gms.**
+-dontwarn com.android.billingclient.**
+-dontwarn androidx.**
+`, 'utf8');
+// AZ_V2_1_ADAPTIVE_ICONS_AND_PROGUARD_END
 
 console.log(`Generated Play Store project (${APP_ID}) at ./${OUT} for v${versionName} (${versionCode})`);

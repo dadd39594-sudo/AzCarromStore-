@@ -5,16 +5,17 @@ on:
     paths:
       - 'play-app/**'
       - 'scripts/build-play-aab.mjs'
+      - 'scripts/make-play-icons.py'
       - 'play-version.json'
       - '.github/workflows/build-play-arena.yml'
   workflow_dispatch:
     inputs:
       version_name:
         description: 'Version Name'
-        default: '2.0.4'
+        default: '2.1.0'
       version_code:
         description: 'Version Code'
-        default: '2004'
+        default: '2100'
 
 permissions:
   contents: write
@@ -38,14 +39,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Generate Crisp Circular & Adaptive Play Icons
+        run: |
+          python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
+          python3 scripts/make-play-icons.py
       - name: Accept Android SDK Licenses
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
       - name: Generate AZ Carrom Arena Android Project
         env:
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.0.4' }}
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2004' }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.1.0' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2100' }}
+          PLAY_ADMOB_APP_ID: ${{ secrets.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713' }}
+          PLAY_ADMOB_REWARDED_ID: ${{ secrets.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917' }}
         run: node scripts/build-play-aab.mjs
-      - name: Build Release AAB and APK
+      - name: Build Slim Release AAB and APK
         working-directory: android-play-build
         run: gradle bundleRelease assembleRelease --no-daemon
       - name: Prepare Direct Release Files
@@ -53,14 +60,15 @@ jobs:
           mkdir -p release-out
           cp android-play-build/app/build/outputs/apk/release/app-release.apk release-out/AZ-Carrom-Arena.apk
           cp android-play-build/app/build/outputs/bundle/release/app-release.aab release-out/AZ-Carrom-Arena.aab
+          ls -lh release-out/
       - name: Publish Direct Download to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.version_name || '2.0.4' }}
-          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.0.4' }} (Play Ready)
+          tag_name: v${{ github.event.inputs.version_name || '2.1.0' }}
+          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.1.0' }} (Play Ready)
           body: |
-            Direct downloads (NO ZIP):
-            - **AZ-Carrom-Arena.apk** — Direct Android install (updates your existing app)
+            Direct downloads (Slim R8 Build • Circular Adaptive Icon • Floating Prizes Vault):
+            - **AZ-Carrom-Arena.apk** — Direct Android install
             - **AZ-Carrom-Arena.aab** — Google Play Console upload bundle
           files: |
             release-out/AZ-Carrom-Arena.apk
