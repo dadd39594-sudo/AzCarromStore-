@@ -1,0 +1,8 @@
+{
+  "name": "AZ Carrom Arena",
+  "short_name": "AZ Arena",
+  "start_url": "/earn.html",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020"
+}

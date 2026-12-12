@@ -1,0 +1,1131 @@
+import fs from 'fs';
+import path from 'path';
+
+const APP_ID = 'com.azcarromarena.play';
+const APP_NAME = 'AZ Carrom Arena';
+const WEB_CLIENT_ID = '329574371848-rtjk8o9geqe3d9uupa8c99cbi7htlr7p.apps.googleusercontent.com';
+
+// Google Official Test IDs by default (Swap with your live AdMob IDs via env vars before production release!)
+const ADMOB_APP_ID = (process.env.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713').trim();
+const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917').trim();
+const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
+
+const versionName = (process.env.APP_VERSION_NAME || '2.0.0').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '200').replace(/[^0-9]/g, '')) || 200;
+
+const OUT = 'android-play-build';
+const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromarena/play`;
+const dirs = [
+  JAVA_DIR,
+  `${OUT}/app/src/main/res/values`,
+  `${OUT}/app/src/main/res/drawable`,
+  `${OUT}/app/src/main/res/mipmap-xxhdpi`,
+  `${OUT}/app/src/main/res/mipmap-xxxhdpi`,
+  `${OUT}/app/src/main/assets`
+];
+for (const d of dirs) fs.mkdirSync(d, { recursive: true });
+
+if (fs.existsSync('android-keys/release.keystore')) {
+  fs.copyFileSync('android-keys/release.keystore', `${OUT}/app/release.keystore`);
+}
+
+const icon512 = fs.existsSync('play-app/icon-512.png') ? 'play-app/icon-512.png'
+  : fs.existsSync('play-app/play-icon.png') ? 'play-app/play-icon.png' : 'favicon-512.png';
+const icon192 = fs.existsSync('play-app/icon-192.png') ? 'play-app/icon-192.png' : icon512;
+
+fs.copyFileSync(icon512, `${OUT}/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png`);
+fs.copyFileSync(icon192, `${OUT}/app/src/main/res/mipmap-xxhdpi/ic_launcher.png`);
+fs.copyFileSync(icon512, `${OUT}/app/src/main/res/drawable/splash_logo.png`);
+
+// Copy ONLY clean Play Store assets from play-app/
+const playFiles = ['earn.html', 'admin.html', 'privacy.html', 'terms.html', 'delete-account.html', 'style.css', 'app.js', 'manifest.json', 'robots.txt'];
+for (const f of playFiles) {
+  const src = path.join('play-app', f);
+  if (fs.existsSync(src)) fs.copyFileSync(src, path.join(`${OUT}/app/src/main/assets`, f));
+}
+if (fs.existsSync('play-app/images')) {
+  fs.cpSync('play-app/images', `${OUT}/app/src/main/assets/images`, { recursive: true });
+}
+
+fs.writeFileSync(`${OUT}/settings.gradle`, `pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "AZCarromArena"
+include ':app'
+`, 'utf8');
+
+fs.writeFileSync(`${OUT}/build.gradle`, `plugins {
+    id 'com.android.application' version '8.5.2' apply false
+}
+`, 'utf8');
+
+fs.writeFileSync(`${OUT}/gradle.properties`, `org.gradle.jvmargs=-Xmx2048m
+android.useAndroidX=true
+android.enableJetifier=false
+`, 'utf8');
+
+fs.writeFileSync(`${OUT}/app/build.gradle`, `plugins {
+    id 'com.android.application'
+}
+android {
+    namespace '${APP_ID}'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId '${APP_ID}'
+        minSdk 23
+        targetSdk 35
+        versionCode ${versionCode}
+        versionName '${versionName}'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('release.keystore')
+            storePassword 'azcarromstorekey'
+            keyAlias 'azcarrom'
+            keyPassword 'azcarromstorekey'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'com.google.android.gms:play-services-auth:21.2.0'
+    implementation 'com.google.android.gms:play-services-ads:23.3.0'
+    implementation 'com.android.billingclient:billing:7.1.1'
+}
+`, 'utf8');
+
+fs.writeFileSync(`${OUT}/app/src/main/res/values/strings.xml`, `<resources>
+    <string name="app_name">${APP_NAME}</string>
+</resources>
+`, 'utf8');
+
+fs.writeFileSync(`${OUT}/app/src/main/res/values/colors.xml`, `<resources>
+    <color name="bg_dark">#0b1020</color>
+</resources>
+`, 'utf8');
+
+fs.writeFileSync(`${OUT}/app/src/main/res/drawable/splash_screen.xml`, `<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/bg_dark" />
+    <item android:width="168dp" android:height="168dp" android:gravity="center">
+        <bitmap android:src="@drawable/splash_logo" android:gravity="fill" />
+    </item>
+</layer-list>
+`, 'utf8');
+
+fs.writeFileSync(`${OUT}/app/src/main/res/values/styles.xml`, `<resources>
+    <style name="AppTheme" parent="@android:style/Theme.NoTitleBar">
+        <item name="android:windowBackground">@drawable/splash_screen</item>
+        <item name="android:statusBarColor">@color/bg_dark</item>
+        <item name="android:navigationBarColor">@color/bg_dark</item>
+    </style>
+</resources>
+`, 'utf8');
+
+// Clean Play-Store-Compliant AndroidManifest.xml (NO REQUEST_INSTALL_PACKAGES, NO cleartext, AdMob App ID included)
+fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <queries>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="market" /></intent>
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:hardwareAccelerated="true"
+        android:usesCleartextTraffic="false"
+        android:theme="@style/AppTheme">
+
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${ADMOB_APP_ID}" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".RecPermissionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
+            android:finishOnTaskLaunch="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name=".ScreenRecordService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="floating_recorder_controls" />
+        </service>
+    </application>
+</manifest>
+`, 'utf8');
+
+// Write Play-Store MainActivity.java (Dismissible Play Store Update Dialog + AdMob Rewarded + Play Billing v7)
+fs.writeFileSync(`${JAVA_DIR}/MainActivity.java`, `package ${APP_ID};
+
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.Dialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.animation.ValueAnimator;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.media.projection.MediaProjectionManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Message;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
+import android.provider.DocumentsContract;
+import android.provider.Settings;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.animation.DecelerateInterpolator;
+import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+import androidx.webkit.WebViewAssetLoader;
+import com.android.billingclient.api.AcknowledgePurchaseParams;
+import com.android.billingclient.api.BillingClient;
+import com.android.billingclient.api.BillingClientStateListener;
+import com.android.billingclient.api.BillingFlowParams;
+import com.android.billingclient.api.BillingResult;
+import com.android.billingclient.api.PendingPurchasesParams;
+import com.android.billingclient.api.ProductDetails;
+import com.android.billingclient.api.Purchase;
+import com.android.billingclient.api.PurchasesUpdatedListener;
+import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryPurchasesParams;
+import com.google.android.gms.ads.AdError;
+import com.google.android.gms.ads.AdRequest;
+import com.google.android.gms.ads.FullScreenContentCallback;
+import com.google.android.gms.ads.LoadAdError;
+import com.google.android.gms.ads.MobileAds;
+import com.google.android.gms.ads.rewarded.RewardedAd;
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
+import com.google.android.gms.auth.api.signin.GoogleSignIn;
+import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
+import com.google.android.gms.auth.api.signin.GoogleSignInClient;
+import com.google.android.gms.auth.api.signin.GoogleSignInOptions;
+import com.google.android.gms.common.api.ApiException;
+import com.google.android.gms.tasks.Task;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
+import java.lang.ref.WeakReference;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import org.json.JSONObject;
+
+public class MainActivity extends Activity implements PurchasesUpdatedListener {
+    private static final String CHANNEL_ID = "az_arena_play_alerts";
+    private static final String VIRTUAL_HOST = "azcarromstore.onrender.com";
+    private static final String UPDATE_META_URL = "https://azcarromstore.onrender.com/play-version.json";
+    private static final String PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=${APP_ID}";
+    private static final String WEB_CLIENT_ID = "${WEB_CLIENT_ID}";
+    private static final String ADMOB_REWARDED_ID = "${ADMOB_REWARDED_ID}";
+    private static final String VIP_SUB_ID = "${VIP_SUB_ID}";
+
+    private static final int RC_GOOGLE_SIGN_IN = 9001;
+    private static final int RC_SCREEN_CAPTURE = 9003;
+    private static final int RC_AUDIO_PERM = 9004;
+    private static final int RC_SD_TREE = 9005;
+
+    private static WeakReference<MainActivity> activeActivityRef;
+    private String pendMatchCode = "ARENA";
+    private String pendTourneyId = "";
+    private int pendRIdx = 0;
+    private int pendMIdx = 0;
+    private boolean pendTestMode = false;
+    private String cachedRecPrefsJson = null;
+
+    private WebView webView;
+    private FrameLayout splashContainer;
+    private ImageView splashOverlay;
+    private SplashRingView splashRing;
+    private boolean splashDismissed = false;
+    private ValueCallback<Uri[]> fileUploadCallback;
+    private GoogleSignInClient googleSignInClient;
+
+    private Dialog updateNoticeDialog;
+    private boolean isCheckingUpdate = false;
+    private RewardedAd loadedRewardedAd;
+    private boolean isLoadingAd = false;
+    private BillingClient billingClient;
+    private boolean isBillingConnected = false;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        activeActivityRef = new WeakReference<>(this);
+
+        Window win = getWindow();
+        win.setStatusBarColor(Color.parseColor("#0b1020"));
+        win.setNavigationBarColor(Color.parseColor("#0b1020"));
+
+        createNotificationChannel();
+        requestNativeNotifPermission();
+        initAdMobAndBilling();
+
+        GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
+            .requestIdToken(WEB_CLIENT_ID)
+            .requestEmail()
+            .build();
+        googleSignInClient = GoogleSignIn.getClient(this, gso);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#0b1020"));
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#0b1020"));
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setVerticalScrollBarEnabled(false);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setLongClickable(true);
+        webView.setHapticFeedbackEnabled(true);
+        webView.setAlpha(0f);
+        root.addView(webView, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        splashContainer = new FrameLayout(this);
+        splashContainer.setBackgroundColor(Color.parseColor("#0b1020"));
+        int ringPx = dp(204);
+        splashRing = new SplashRingView(this);
+        splashContainer.addView(splashRing, new FrameLayout.LayoutParams(ringPx, ringPx, Gravity.CENTER));
+        splashOverlay = new ImageView(this);
+        splashOverlay.setImageResource(R.drawable.splash_logo);
+        splashOverlay.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int sizePx = dp(148);
+        splashContainer.addView(splashOverlay, new FrameLayout.LayoutParams(sizePx, sizePx, Gravity.CENTER));
+        root.addView(splashContainer, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+        splashRing.animateTo(72f, 950L, null);
+        splashContainer.postDelayed(this::finishSplashGracefully, 4200L);
+        setContentView(root);
+
+        WebSettings ws = webView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setDatabaseEnabled(true);
+        ws.setAllowFileAccess(true);
+        ws.setAllowContentAccess(true);
+        ws.setJavaScriptCanOpenWindowsAutomatically(true);
+        ws.setSupportMultipleWindows(true);
+        ws.setMediaPlaybackRequiresUserGesture(false);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+
+        String cleanUa = ws.getUserAgentString().replace("; wv", "").replace("Version/4.0 ", "");
+        ws.setUserAgentString(cleanUa);
+
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+
+        final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
+            .setDomain(VIRTUAL_HOST)
+            .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this))
+            .build();
+
+        webView.addJavascriptInterface(new AndroidBridge(), "AZAndroidBridge");
+        webView.addJavascriptInterface(new PlayAdsBridge(), "AZPlayAds");
+        webView.addJavascriptInterface(new PlayBillingBridge(), "AZPlayBilling");
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (url != null && VIRTUAL_HOST.equalsIgnoreCase(url.getHost())) {
+                    String path = url.getPath();
+                    if (path != null && path.startsWith("/api/")) {
+                        return super.shouldInterceptRequest(view, request);
+                    }
+                    if (path == null || path.isEmpty() || "/".equals(path) || "/index.html".equals(path) || "/giveaway.html".equals(path)) {
+                        url = url.buildUpon().path("/earn.html").build();
+                    }
+                    WebResourceResponse res = assetLoader.shouldInterceptRequest(url);
+                    if (res != null) return res;
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return handleExternalUri(request.getUrl());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                finishSplashGracefully();
+            }
+        });
+
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onProgressChanged(WebView view, int newProgress) {
+                super.onProgressChanged(view, newProgress);
+                if (!splashDismissed && splashRing != null && newProgress > 15) {
+                    float target = Math.min(94f, newProgress * 0.94f);
+                    if (target > splashRing.getTargetProgress()) splashRing.animateTo(target, 260L, null);
+                }
+            }
+
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                final Dialog popupDialog = new Dialog(MainActivity.this, android.R.style.Theme_DeviceDefault_NoActionBar);
+                final WebView popupWeb = new WebView(MainActivity.this);
+                WebSettings pws = popupWeb.getSettings();
+                pws.setJavaScriptEnabled(true);
+                pws.setDomStorageEnabled(true);
+                pws.setUserAgentString(cleanUa);
+                CookieManager.getInstance().setAcceptThirdPartyCookies(popupWeb, true);
+                popupWeb.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                        Uri u = req != null ? req.getUrl() : null;
+                        if (u != null && (VIRTUAL_HOST.equalsIgnoreCase(u.getHost()) || handleExternalUri(u))) {
+                            try { popupDialog.dismiss(); } catch (Exception ignored) {}
+                            return true;
+                        }
+                        return false;
+                    }
+                });
+                popupDialog.setContentView(popupWeb);
+                popupDialog.show();
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(popupWeb);
+                resultMsg.sendToTarget();
+                return true;
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+                if (fileUploadCallback != null) {
+                    try { fileUploadCallback.onReceiveValue(null); } catch (Exception ignored) {}
+                }
+                fileUploadCallback = filePathCallback;
+                try {
+                    startActivityForResult(fileChooserParams.createIntent(), 202);
+                    return true;
+                } catch (Exception e) {
+                    fileUploadCallback = null;
+                    return false;
+                }
+            }
+        });
+
+        String startRoute = getRouteFromIntent(getIntent());
+        webView.loadUrl("https://" + VIRTUAL_HOST + "/" + startRoute);
+        checkForPlayStoreUpdate();
+    }
+
+    // ================= ADMOB REWARDED ADS & GOOGLE PLAY BILLING v7 =================
+    private void initAdMobAndBilling() {
+        try {
+            MobileAds.initialize(this, status -> runOnUiThread(this::preloadRewardedAd));
+        } catch (Throwable ignored) {}
+
+        try {
+            billingClient = BillingClient.newBuilder(this)
+                .setListener(this)
+                .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+                .build();
+            connectBillingClient(null);
+        } catch (Throwable ignored) {}
+    }
+
+    private void preloadRewardedAd() {
+        if (isLoadingAd || loadedRewardedAd != null) return;
+        isLoadingAd = true;
+        AdRequest req = new AdRequest.Builder().build();
+        RewardedAd.load(this, ADMOB_REWARDED_ID, req, new RewardedAdLoadCallback() {
+            @Override
+            public void onAdLoaded(RewardedAd ad) {
+                loadedRewardedAd = ad;
+                isLoadingAd = false;
+            }
+            @Override
+            public void onAdFailedToLoad(LoadAdError err) {
+                loadedRewardedAd = null;
+                isLoadingAd = false;
+            }
+        });
+    }
+
+    private void deliverAdResultToJs(boolean earned, String msg) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            webView.evaluateJavascript(
+                "if(window.__azOnPlayAdRewarded)window.__azOnPlayAdRewarded(" + earned + "," + JSONObject.quote(msg != null ? msg : "") + ");",
+                null
+            );
+        });
+    }
+
+    private void connectBillingClient(Runnable onReady) {
+        if (billingClient == null) return;
+        if (isBillingConnected && billingClient.isReady()) {
+            if (onReady != null) onReady.run();
+            return;
+        }
+        billingClient.startConnection(new BillingClientStateListener() {
+            @Override
+            public void onBillingSetupFinished(BillingResult res) {
+                isBillingConnected = (res.getResponseCode() == BillingClient.BillingResponseCode.OK);
+                if (isBillingConnected) {
+                    queryExistingSubscriptions();
+                    if (onReady != null) runOnUiThread(onReady);
+                }
+            }
+            @Override
+            public void onBillingServiceDisconnected() {
+                isBillingConnected = false;
+            }
+        });
+    }
+
+    private void queryExistingSubscriptions() {
+        if (billingClient == null || !billingClient.isReady()) return;
+        QueryPurchasesParams params = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.SUBS)
+            .build();
+        billingClient.queryPurchasesAsync(params, (res, purchases) -> {
+            if (res.getResponseCode() != BillingClient.BillingResponseCode.OK || purchases == null) return;
+            for (Purchase p : purchases) {
+                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED && p.getProducts().contains(VIP_SUB_ID)) {
+                    acknowledgeAndNotifyPurchase(p);
+                }
+            }
+        });
+    }
+
+    private void launchVipSubscriptionFlow() {
+        connectBillingClient(() -> {
+            if (billingClient == null || !billingClient.isReady()) {
+                deliverBillingResultToJs(false, VIP_SUB_ID, "", "Google Play Billing unavailable on this device.");
+                return;
+            }
+            QueryProductDetailsParams.Product prod = QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(VIP_SUB_ID)
+                .setProductType(BillingClient.ProductType.SUBS)
+                .build();
+            QueryProductDetailsParams qParams = QueryProductDetailsParams.newBuilder()
+                .setProductList(Collections.singletonList(prod))
+                .build();
+            billingClient.queryProductDetailsAsync(qParams, (br, list) -> {
+                if (br.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null || list.isEmpty()) {
+                    deliverBillingResultToJs(false, VIP_SUB_ID, "", "VIP Pass subscription (" + VIP_SUB_ID + ") is not live on Play Console yet.");
+                    return;
+                }
+                ProductDetails details = list.get(0);
+                List<ProductDetails.SubscriptionOfferDetails> offers = details.getSubscriptionOfferDetails();
+                if (offers == null || offers.isEmpty()) {
+                    deliverBillingResultToJs(false, VIP_SUB_ID, "", "No active subscription offer found.");
+                    return;
+                }
+                BillingFlowParams.ProductDetailsParams pdp = BillingFlowParams.ProductDetailsParams.newBuilder()
+                    .setProductDetails(details)
+                    .setOfferToken(offers.get(0).getOfferToken())
+                    .build();
+                BillingFlowParams flowParams = BillingFlowParams.newBuilder()
+                    .setProductDetailsParamsList(Collections.singletonList(pdp))
+                    .build();
+                runOnUiThread(() -> billingClient.launchBillingFlow(MainActivity.this, flowParams));
+            });
+        });
+    }
+
+    @Override
+    public void onPurchasesUpdated(BillingResult res, List<Purchase> purchases) {
+        if (res.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
+            for (Purchase p : purchases) {
+                if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+                    acknowledgeAndNotifyPurchase(p);
+                }
+            }
+        } else if (res.getResponseCode() != BillingClient.BillingResponseCode.USER_CANCELED) {
+            deliverBillingResultToJs(false, VIP_SUB_ID, "", "Purchase failed: " + res.getDebugMessage());
+        }
+    }
+
+    private void acknowledgeAndNotifyPurchase(Purchase p) {
+        if (!p.isAcknowledged() && billingClient != null) {
+            AcknowledgePurchaseParams ack = AcknowledgePurchaseParams.newBuilder()
+                .setPurchaseToken(p.getPurchaseToken())
+                .build();
+            billingClient.acknowledgePurchase(ack, br -> {});
+        }
+        deliverBillingResultToJs(true, VIP_SUB_ID, p.getPurchaseToken(), "");
+    }
+
+    private void deliverBillingResultToJs(boolean ok, String productId, String token, String err) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            webView.evaluateJavascript(
+                "if(window.__azOnPlayBillingResult)window.__azOnPlayBillingResult(" + ok + "," + JSONObject.quote(productId) + "," + JSONObject.quote(token) + "," + JSONObject.quote(err) + ");",
+                null
+            );
+        });
+    }
+
+    // ================= DISMISSIBLE PLAY STORE UPDATE POPUP (NEVER FORCED, ZERO APK DOWNLOAD) =================
+    private String getInstalledVersionName() {
+        try {
+            PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (pi != null && pi.versionName != null) return pi.versionName.trim();
+        } catch (Exception ignored) {}
+        return "0";
+    }
+
+    private boolean isRemoteVersionNewer(String remoteVer, String localVer) {
+        if (remoteVer == null || remoteVer.trim().isEmpty()) return false;
+        String[] rParts = remoteVer.replaceAll("[^0-9.]", "").split("[.]");
+        String[] lParts = (localVer != null ? localVer : "0").replaceAll("[^0-9.]", "").split("[.]");
+        int max = Math.max(rParts.length, lParts.length);
+        for (int i = 0; i < max; i++) {
+            int r = (i < rParts.length && !rParts[i].isEmpty()) ? Integer.parseInt(rParts[i]) : 0;
+            int l = (i < lParts.length && !lParts[i].isEmpty()) ? Integer.parseInt(lParts[i]) : 0;
+            if (r > l) return true;
+            if (r < l) return false;
+        }
+        return false;
+    }
+
+    private void checkForPlayStoreUpdate() {
+        if (isCheckingUpdate) return;
+        if (updateNoticeDialog != null && updateNoticeDialog.isShowing()) return;
+        isCheckingUpdate = true;
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(UPDATE_META_URL + "?_t=" + System.currentTimeMillis());
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setUseCaches(false);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(10000);
+                if (conn.getResponseCode() == 200) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    br.close();
+                    JSONObject obj = new JSONObject(sb.toString());
+                    String remoteVer = obj.optString("v", "").trim();
+                    String storeUrl = obj.optString("playStoreUrl", PLAY_STORE_URL).trim();
+                    String notes = obj.optString("notes", "A newer version of AZ Carrom Arena is available on Google Play.").trim();
+                    String localVer = getInstalledVersionName();
+                    String dismissedVer = getSharedPreferences("az_play_upd", MODE_PRIVATE).getString("dismissed_v", "");
+                    if (isRemoteVersionNewer(remoteVer, localVer) && !remoteVer.equals(dismissedVer)) {
+                        runOnUiThread(() -> showDismissiblePlayUpdateDialog(localVer, remoteVer, storeUrl, notes));
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+                isCheckingUpdate = false;
+            }
+        }).start();
+    }
+
+    private void showDismissiblePlayUpdateDialog(String localVer, String remoteVer, String storeUrl, String notes) {
+        if (isFinishing() || isDestroyed()) return;
+        if (updateNoticeDialog != null && updateNoticeDialog.isShowing()) return;
+
+        updateNoticeDialog = new Dialog(this);
+        updateNoticeDialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        updateNoticeDialog.setCancelable(true);
+        updateNoticeDialog.setCanceledOnTouchOutside(true);
+
+        FrameLayout wrapper = new FrameLayout(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(20), dp(22), dp(20), dp(18));
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setColor(Color.parseColor("#0f172a"));
+        cardBg.setCornerRadius(dp(22));
+        cardBg.setStroke(dp(1), Color.parseColor("#38bdf8"));
+        card.setBackground(cardBg);
+
+        TextView closeX = new TextView(this);
+        closeX.setText("✕");
+        closeX.setTextColor(Color.WHITE);
+        closeX.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        closeX.setTypeface(Typeface.DEFAULT_BOLD);
+        closeX.setGravity(Gravity.CENTER);
+        GradientDrawable xBg = new GradientDrawable();
+        xBg.setColor(Color.parseColor("#334155"));
+        xBg.setShape(GradientDrawable.OVAL);
+        closeX.setBackground(xBg);
+        closeX.setOnClickListener(v -> {
+            getSharedPreferences("az_play_upd", MODE_PRIVATE).edit().putString("dismissed_v", remoteVer).apply();
+            updateNoticeDialog.dismiss();
+        });
+
+        TextView title = new TextView(this);
+        title.setText("Update Available");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+
+        TextView verText = new TextView(this);
+        verText.setText("v" + localVer + " → v" + remoteVer);
+        verText.setTextColor(Color.parseColor("#38bdf8"));
+        verText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        verText.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        vLp.topMargin = dp(4);
+        card.addView(verText, vLp);
+
+        TextView notesView = new TextView(this);
+        notesView.setText(notes);
+        notesView.setTextColor(Color.parseColor("#cbd5e1"));
+        notesView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        notesView.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams nLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nLp.topMargin = dp(12);
+        card.addView(notesView, nLp);
+
+        Button playBtn = new Button(this);
+        playBtn.setText("Update on Play Store");
+        playBtn.setAllCaps(false);
+        playBtn.setTextColor(Color.WHITE);
+        playBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        GradientDrawable bBg = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{Color.parseColor("#0284c7"), Color.parseColor("#0ea5e9")});
+        bBg.setCornerRadius(dp(14));
+        playBtn.setBackground(bBg);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+        bLp.topMargin = dp(18);
+        card.addView(playBtn, bLp);
+
+        Button laterBtn = new Button(this);
+        laterBtn.setText("Later");
+        laterBtn.setAllCaps(false);
+        laterBtn.setTextColor(Color.parseColor("#94a3b8"));
+        laterBtn.setBackgroundColor(Color.TRANSPARENT);
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40));
+        lLp.topMargin = dp(6);
+        card.addView(laterBtn, lLp);
+
+        playBtn.setOnClickListener(v -> {
+            updateNoticeDialog.dismiss();
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e) {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(storeUrl.isEmpty() ? PLAY_STORE_URL : storeUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
+        });
+        laterBtn.setOnClickListener(v -> {
+            getSharedPreferences("az_play_upd", MODE_PRIVATE).edit().putString("dismissed_v", remoteVer).apply();
+            updateNoticeDialog.dismiss();
+        });
+
+        wrapper.addView(card, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        FrameLayout.LayoutParams xLp = new FrameLayout.LayoutParams(dp(30), dp(30), Gravity.TOP | Gravity.END);
+        xLp.topMargin = dp(12);
+        xLp.rightMargin = dp(12);
+        wrapper.addView(closeX, xLp);
+
+        updateNoticeDialog.setContentView(wrapper);
+        Window dWin = updateNoticeDialog.getWindow();
+        if (dWin != null) {
+            dWin.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            dWin.setLayout(Math.round(getResources().getDisplayMetrics().widthPixels * 0.88f), ViewGroup.LayoutParams.WRAP_CONTENT);
+            WindowManager.LayoutParams lp = dWin.getAttributes();
+            lp.dimAmount = 0.78f;
+            dWin.setAttributes(lp);
+            dWin.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        updateNoticeDialog.show();
+    }
+
+    // ================= SPLASH, ROUTING, RECORDER & NATIVE BRIDGES =================
+    private void finishSplashGracefully() {
+        if (splashDismissed) return;
+        splashDismissed = true;
+        Runnable reveal = () -> {
+            if (webView != null) webView.animate().alpha(1f).setDuration(220).start();
+            if (splashContainer != null && splashContainer.getVisibility() == View.VISIBLE) {
+                splashContainer.animate().alpha(0f).setDuration(240).withEndAction(() -> splashContainer.setVisibility(View.GONE)).start();
+            }
+        };
+        if (splashRing != null) splashRing.animateTo(100f, 300L, reveal);
+        else reveal.run();
+    }
+
+    private static class SplashRingView extends View {
+        private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint arcPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF bounds = new RectF();
+        private float progress = 0f, targetProgress = 0f;
+        private ValueAnimator animator;
+        SplashRingView(Context ctx) {
+            super(ctx);
+            float d = ctx.getResources().getDisplayMetrics().density;
+            trackPaint.setStyle(Paint.Style.STROKE); trackPaint.setStrokeWidth(d * 4.5f); trackPaint.setColor(Color.parseColor("#2438BDF8"));
+            arcPaint.setStyle(Paint.Style.STROKE); arcPaint.setStrokeWidth(d * 4.5f); arcPaint.setStrokeCap(Paint.Cap.ROUND); arcPaint.setColor(Color.parseColor("#00F3FF"));
+        }
+        float getTargetProgress() { return targetProgress; }
+        void animateTo(float target, long durationMs, Runnable onDone) {
+            targetProgress = Math.max(0f, Math.min(100f, target));
+            if (animator != null) animator.cancel();
+            animator = ValueAnimator.ofFloat(progress, targetProgress);
+            animator.setDuration(durationMs);
+            animator.setInterpolator(new DecelerateInterpolator());
+            animator.addUpdateListener(a -> { progress = (Float) a.getAnimatedValue(); invalidate(); });
+            animator.start();
+            if (onDone != null) postDelayed(onDone, durationMs + 30L);
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            float pad = arcPaint.getStrokeWidth() * 2f;
+            bounds.set(pad, pad, getWidth() - pad, getHeight() - pad);
+            canvas.drawOval(bounds, trackPaint);
+            float sweep = (progress / 100f) * 360f;
+            if (sweep > 1f) canvas.drawArc(bounds, -90f, sweep, false, arcPaint);
+        }
+    }
+
+    private int dp(int val) { return Math.round(val * getResources().getDisplayMetrics().density); }
+
+    private String getRouteFromIntent(Intent intent) {
+        if (intent != null && intent.hasExtra("open_route")) {
+            String r = intent.getStringExtra("open_route");
+            if ("admin.html".equalsIgnoreCase(r)) return "admin.html";
+        }
+        return "earn.html";
+    }
+
+    private boolean handleExternalUri(Uri uri) {
+        if (uri == null) return false;
+        String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.US) : "";
+        String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.US) : "";
+        if (VIRTUAL_HOST.equals(host)) return false;
+        if (host.contains("accounts.google.com") || host.contains("firebaseapp.com") || host.contains("googleapis.com")) return false;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (Exception e) {
+            return !"http".equals(scheme) && !"https".equals(scheme);
+        }
+    }
+
+    private void deliverGoogleResultToJs(String idToken, String errMsg) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            String tokArg = idToken != null ? JSONObject.quote(idToken) : "null";
+            String errArg = errMsg != null ? JSONObject.quote(errMsg) : "null";
+            webView.evaluateJavascript("window.__azOnNativeGoogleToken(" + tokArg + "," + errArg + ");", null);
+        });
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == RC_GOOGLE_SIGN_IN) {
+            try {
+                Task<GoogleSignInAccount> task = GoogleSignIn.getSignedInAccountFromIntent(data);
+                GoogleSignInAccount account = task.getResult(ApiException.class);
+                deliverGoogleResultToJs(account != null ? account.getIdToken() : null, account == null ? "No ID token" : null);
+            } catch (ApiException e) {
+                deliverGoogleResultToJs(null, "Sign-In failed (code " + e.getStatusCode() + ")");
+            }
+            return;
+        }
+        if (requestCode == RC_SD_TREE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            Uri treeUri = data.getData();
+            try { getContentResolver().takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION); } catch (Throwable ignored) {}
+            String label = "SD Card";
+            getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).edit().putString("sd_tree_uri", treeUri.toString()).putString("sd_tree_label", label).apply();
+            if (webView != null) webView.evaluateJavascript("if(window.__azOnSdFolderPicked)window.__azOnSdFolderPicked(" + JSONObject.quote(label) + ");", null);
+            return;
+        }
+        if (requestCode == RC_SCREEN_CAPTURE && resultCode == RESULT_OK && data != null) {
+            Intent svc = new Intent(this, ScreenRecordService.class);
+            svc.setAction(ScreenRecordService.ACTION_BEGIN_RECORD);
+            svc.putExtra("resultCode", resultCode); svc.putExtra("resultData", data);
+            svc.putExtra("matchCode", pendMatchCode); svc.putExtra("tourneyId", pendTourneyId);
+            svc.putExtra("rIdx", pendRIdx); svc.putExtra("mIdx", pendMIdx);
+            svc.putExtra("isTestMode", pendTestMode); svc.putExtra("settingsJson", loadRecPrefsJson());
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc); else startService(svc);
+            return;
+        }
+        if (requestCode == 202 && fileUploadCallback != null) {
+            fileUploadCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data));
+            fileUploadCallback = null;
+        }
+    }
+
+    private String loadRecPrefsJson() {
+        if (cachedRecPrefsJson != null && !cachedRecPrefsJson.isEmpty()) return cachedRecPrefsJson;
+        String saved = getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).getString("cfg", "");
+        if (saved != null && !saved.trim().isEmpty()) { cachedRecPrefsJson = saved; return saved; }
+        return "{\"resolution\":\"1080p\",\"fps\":60,\"bitrate\":\"auto\",\"audio\":\"internal\",\"hideInRec\":false,\"storage\":\"internal\",\"countdown\":3,\"autoLaunch\":true}";
+    }
+
+    private boolean detectRemovableSdCard() {
+        try {
+            File[] dirs = getExternalFilesDirs(Environment.DIRECTORY_MOVIES);
+            if (dirs != null && dirs.length > 1 && dirs[1] != null) return Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(dirs[1]));
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    private void beginScreenCaptureRequest() {
+        Intent svc = new Intent(this, ScreenRecordService.class);
+        svc.setAction(ScreenRecordService.ACTION_LAUNCH_STANDBY);
+        svc.putExtra("matchCode", pendMatchCode); svc.putExtra("tourneyId", pendTourneyId);
+        svc.putExtra("rIdx", pendRIdx); svc.putExtra("mIdx", pendMIdx);
+        svc.putExtra("isTestMode", pendTestMode); svc.putExtra("skipServiceGameLaunch", true);
+        svc.putExtra("settingsJson", loadRecPrefsJson());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc); else startService(svc);
+    }
+
+    public static void notifyJsCheatAlert(String json) {}
+    public static void syncCachedRecPrefsFromService(String json) {
+        MainActivity act = activeActivityRef != null ? activeActivityRef.get() : null;
+        if (act == null || json == null) return;
+        act.cachedRecPrefsJson = json;
+        act.runOnUiThread(() -> { if (act.webView != null) act.webView.evaluateJavascript("if(window.__azOnNativeRecPrefsChanged)window.__azOnNativeRecPrefsChanged(" + JSONObject.quote(json) + ");", null); });
+    }
+    public static void notifyJsThemeChange(String mode) {
+        MainActivity act = activeActivityRef != null ? activeActivityRef.get() : null;
+        if (act == null || act.webView == null) return;
+        act.runOnUiThread(() -> { if (act.webView != null) act.webView.evaluateJavascript("if(window.__azOnNativeThemeChange)window.__azOnNativeThemeChange(" + JSONObject.quote(mode) + ");", null); });
+    }
+    public static void notifyJsFairPlayReport(String json) {
+        MainActivity act = activeActivityRef != null ? activeActivityRef.get() : null;
+        if (act == null || act.webView == null) return;
+        act.runOnUiThread(() -> { if (act.webView != null) act.webView.evaluateJavascript("if(window.__azOnFairPlayReport)window.__azOnFairPlayReport(" + JSONObject.quote(json) + ");", null); });
+    }
+    public static void notifyJsRecorderState(boolean running, String msg) {
+        MainActivity act = activeActivityRef != null ? activeActivityRef.get() : null;
+        if (act == null || act.webView == null) return;
+        act.runOnUiThread(() -> { if (act.webView != null) act.webView.evaluateJavascript("if(window.__azOnRecorderState)window.__azOnRecorderState(" + running + "," + JSONObject.quote(msg != null ? msg : "") + ");", null); });
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null) {
+            webView.evaluateJavascript("(function(){try{return window.__azHandleHardwareBack?window.__azHandleHardwareBack():false;}catch(e){return false;}})()", val -> {
+                if (!"true".equals(val)) runOnUiThread(() -> MainActivity.super.onBackPressed());
+            });
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "AZ Carrom Arena Alerts", NotificationManager.IMPORTANCE_HIGH);
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm != null) nm.createNotificationChannel(ch);
+        }
+    }
+    private void requestNativeNotifPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 101);
+        }
+    }
+
+    public class PlayAdsBridge {
+        @JavascriptInterface
+        public boolean isRewardedAdReady() { return loadedRewardedAd != null; }
+
+        @JavascriptInterface
+        public void showRewardedAd() {
+            runOnUiThread(() -> {
+                if (loadedRewardedAd == null) {
+                    preloadRewardedAd();
+                    deliverAdResultToJs(false, "Ad is still loading. Please tap Watch Ad again in 2 seconds.");
+                    return;
+                }
+                final RewardedAd ad = loadedRewardedAd;
+                loadedRewardedAd = null;
+                final boolean[] earned = new boolean[]{ false };
+                ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                    @Override public void onAdDismissedFullScreenContent() {
+                        preloadRewardedAd();
+                        deliverAdResultToJs(earned[0], earned[0] ? "Ad completed!" : "Watch the full ad to unlock entry.");
+                    }
+                    @Override public void onAdFailedToShowFullScreenContent(AdError adError) {
+                        preloadRewardedAd();
+                        deliverAdResultToJs(false, "Could not show ad. Please retry.");
+                    }
+                });
+                ad.show(MainActivity.this, rewardItem -> earned[0] = true);
+            });
+        }
+    }
+
+    public class PlayBillingBridge {
+        @JavascriptInterface
+        public boolean isBillingReady() { return isBillingConnected; }
+
+        @JavascriptInterface
+        public void subscribeVipWeekly() { runOnUiThread(() -> launchVipSubscriptionFlow()); }
+
+        @JavascriptInterface
+        public void queryActiveVip() { runOnUiThread(() -> queryExistingSubscriptions()); }
+    }
+
+    public class AndroidBridge {
+        @JavascriptInterface public String getServerTimeMs() { return String.valueOf(System.currentTimeMillis()); }
+        @JavascriptInterface public boolean hasOverlayPermission() { return Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(MainActivity.this); }
+        @JavascriptInterface public void requestOverlayPermission() { runOnUiThread(() -> { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }); }
+        @JavascriptInterface public boolean hasSdCard() { return detectRemovableSdCard(); }
+        @JavascriptInterface public String getSdCardFolderLabel() { return getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).getString("sd_tree_label", ""); }
+        @JavascriptInterface public void pickSdCardFolder() { runOnUiThread(() -> { try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), RC_SD_TREE); } catch (Throwable ignored) {} }); }
+        @JavascriptInterface public void saveProfileAvatarForBall(String src) { if (src != null && !src.trim().isEmpty()) getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).edit().putString("ball_avatar_src", src.trim()).apply(); }
+        @JavascriptInterface public String getCacheSizeLabel() { return "0.0 MB"; }
+        @JavascriptInterface public String clearAppCacheNow() { runOnUiThread(() -> { try { if (webView != null) webView.clearCache(true); } catch (Throwable ignored) {} }); return "0.0 MB"; }
+        @JavascriptInterface public boolean isRecordingActive() { return ScreenRecordService.isRunning; }
+        @JavascriptInterface public String getRecorderSettingsJson() { return loadRecPrefsJson(); }
+        @JavascriptInterface public void saveRecorderSettingsJson(String json) { if (json != null) { cachedRecPrefsJson = json; getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).edit().putString("cfg", json).apply(); } }
+        @JavascriptInterface public void openFloatingBallStandby(String mc, String tid, int r, int m) { runOnUiThread(() -> { pendMatchCode = mc; pendTourneyId = tid; pendRIdx = r; pendMIdx = m; pendTestMode = (tid == null || tid.isEmpty()); beginScreenCaptureRequest(); }); }
+        @JavascriptInterface public void startFairPlayMatch(String mc, String tid, int r, int m) { openFloatingBallStandby(mc, tid, r, m); }
+        @JavascriptInterface public void startQuickTestRecording() { openFloatingBallStandby("TEST", "", 0, 0); }
+        @JavascriptInterface public String consumePendingCheatAlerts() { return ""; }
+        @JavascriptInterface public void stopRecordingNow() { startService(new Intent(MainActivity.this, ScreenRecordService.class).setAction(ScreenRecordService.ACTION_STOP)); }
+        @JavascriptInterface public void checkForUpdates() { runOnUiThread(() -> checkForPlayStoreUpdate()); }
+        @JavascriptInterface public void startGoogleSignIn() {
+            runOnUiThread(() -> {
+                if (googleSignInClient == null) { deliverGoogleResultToJs(null, "Google Sign-In unavailable"); return; }
+                googleSignInClient.signOut().addOnCompleteListener(t -> startActivityForResult(googleSignInClient.getSignInIntent(), RC_GOOGLE_SIGN_IN));
+            });
+        }
+        @JavascriptInterface public boolean hasPermission() { return Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED; }
+        @JavascriptInterface public void requestPermission() { runOnUiThread(() -> requestNativeNotifPermission()); }
+        @JavascriptInterface public void notify(String title, String body, String route) {
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
+            Intent tap = new Intent(MainActivity.this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            tap.putExtra("open_route", route != null ? route : "earn.html");
+            PendingIntent pi = PendingIntent.getActivity(MainActivity.this, (int)(System.currentTimeMillis() & 0x7fffffff), tap, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+            Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ? new Notification.Builder(MainActivity.this, CHANNEL_ID) : new Notification.Builder(MainActivity.this);
+            b.setSmallIcon(R.mipmap.ic_launcher).setContentTitle(title != null ? title : "${APP_NAME}").setContentText(body != null ? body : "").setAutoCancel(true).setContentIntent(pi);
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify((int)(System.currentTimeMillis() & 0x7fffffff), b.build());
+        }
+    }
+}
+`, 'utf8');
+
+// Extract & sanitize ScreenRecordService.java & RecPermissionActivity.java directly from scripts/build-android.mjs
+const origBuild = fs.readFileSync('scripts/build-android.mjs', 'utf8');
+const mSvc = origBuild.match(/const SCREEN_RECORD_SERVICE_SRC = ("(?:[^"\\]|\\.)*");/);
+const mPerm = origBuild.match(/const REC_PERMISSION_ACTIVITY_SRC = ("(?:[^"\\]|\\.)*");/);
+if (!mSvc || !mPerm) throw new Error('Could not extract recorder sources from scripts/build-android.mjs');
+
+let svcJava = JSON.parse(mSvc[1]);
+let permJava = JSON.parse(mPerm[1]);
+
+// Rename package & clean all Play Store red-flag APIs (NO getInstalledApplications, NO hack package list, NO Miniclip package query)
+svcJava = svcJava.replaceAll('com.azcarromstore.app', APP_ID);
+svcJava = svcJava.replaceAll('AZ Carrom Store', APP_NAME);
+svcJava = svcJava.replaceAll('Carrom Pool', 'Game');
+svcJava = svcJava.replace(
+  /private CheatFinding detectInstalledCheatApp\(\)[\s\S]*?return null;\n    \}/,
+  'private CheatFinding detectInstalledCheatApp() {\n        return null;\n    }'
+);
+svcJava = svcJava.replace(
+  /Intent launch = getPackageManager\(\)\.getLaunchIntentForPackage\("com\.miniclip\.carrom"\);[\s\S]*?catch \(Exception ignored\) \{\}/,
+  '// Clean home launch (no third-party package query)'
+);
+permJava = permJava.replaceAll('com.azcarromstore.app', APP_ID);
+
+fs.writeFileSync(`${JAVA_DIR}/ScreenRecordService.java`, svcJava, 'utf8');
+fs.writeFileSync(`${JAVA_DIR}/RecPermissionActivity.java`, permJava, 'utf8');
+
+console.log(`Generated Play Store project (${APP_ID}) at ./${OUT} for v${versionName} (${versionCode})`);

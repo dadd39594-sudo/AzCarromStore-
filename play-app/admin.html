@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <script>(function(){if(localStorage.getItem('az_theme_mode')==='light')document.documentElement.classList.add('light-mode');var a=localStorage.getItem('az_color_theme');if(a)document.documentElement.setAttribute('data-accent',a);})();</script>
+    <meta charset="UTF-8">
+    <!-- AZ_NOCACHE_V13_6_START -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <!-- AZ_NOCACHE_V13_6_END -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+
+    <title>AZ Carrom Arena | Settings</title>
+<!-- ================= VERSIONED ASSET LINKS ================= -->
+    <link rel="stylesheet" href="style.css?v=2.0.0">
+    <!-- ========================================================= -->
+    <!-- AZ_SEO_V11_4_START -->
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="canonical" href="https://azcarromstore.onrender.com/admin.html">
+    <!-- AZ_SEO_V11_4_END -->
+    <!-- AZ_FAVICON_V11_5_START -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <!-- AZ_FAVICON_V11_5_END -->
+    <!-- AZ_PWA_APP_V13_3_START -->
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0b1020">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="AZ Carrom">
+    <!-- AZ_PWA_APP_V13_3_END -->
+</head>
+<body>
+    <!-- ================= TOP HEADER (FROSTED GLASS) ================= -->
+    <header class="top-header glass-panel">
+        <div class="header-left">
+            <img src="images/Logo.png" alt="AZ Carrom Logo" class="avatar-logo" onerror="this.src='https://placehold.co/80x80/0f1526/00f3ff?text=AZ'">
+            <h1 class="store-title">Settings &amp; Profile</h1>
+        </div>
+
+        <!-- Right-Side Notification Bell & Dropdown -->
+        <div class="header-right">
+            <button id="notifBellBtn" class="notif-bell-btn" aria-label="Notifications">
+                <span class="bell-icon">🔔</span>
+                <span id="notifBadge" class="notif-badge hidden">0</span>
+            </button>
+            <div id="notifDropdown" class="notif-dropdown glass-panel hidden">
+                <div class="notif-dropdown-header">
+                    <span>Recent Drops &amp; Updates</span>
+                    <span class="notif-sub">Live Feed</span>
+                </div>
+                <div id="notifList" class="notif-list">
+                    <p class="notif-empty">No recent updates yet.</p>
+                </div>
+            </div>
+                    <button type="button" id="headerProfileBtn" class="header-profile-btn" aria-label="Profile" title="Profile">
+                <span id="headerAvatarBox" class="az-av-box az-av-header">
+                    <img id="headerProfileImg" src="images/Logo.png" alt="Profile" class="az-av-photo" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='images/Logo.png';">
+                    <img id="headerProfileFrame" src="" alt="" class="az-av-frame-img hidden">
+                </span>
+                <span id="headerProfileDot" class="header-profile-dot hidden"></span>
+            </button>
+        </div>
+    </header>
+    <!-- AZ_HDR_INSTANT_V12_6_START -->
+    <script>(function(){try{var c=JSON.parse(localStorage.getItem('az_hdr_cache')||'null');if(!c)return;var i=document.getElementById('headerProfileImg'),f=document.getElementById('headerProfileFrame'),b=document.getElementById('headerAvatarBox'),d=document.getElementById('headerProfileDot');if(i&&c.src)i.src=c.src;if(f&&b&&c.frameSrc){f.src=c.frameSrc;f.classList.remove('hidden');b.classList.add('has-frame');}if(d&&c.loggedIn)d.classList.remove('hidden');}catch(e){}})();</script>
+    <!-- AZ_HDR_INSTANT_V12_6_END -->
+
+    <main class="main-content">
+        
+        <!-- ================= 1. GUEST SIGN-IN CARD (VISIBLE WHEN LOGGED OUT) ================= -->
+        <div id="adminLogin" class="admin-auth glass-panel">
+            <h2>Sign In</h2>
+            <p style="color: var(--text-muted); font-size: 0.82rem; margin-bottom: 18px;">
+                Sync profile, points &amp; orders.
+            </p>
+            <form id="adminForm">
+                <button type="button" id="googleSignInBtn" class="cyber-btn" style="background: #ffffff; color: #0f172a; font-weight: 700; margin-top: 4px;">
+                    <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
+                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                    </svg>
+                    Continue with Google
+                </button>
+                <p id="loginError" class="error-msg hidden" style="margin-top: 12px;"></p>
+            </form>
+        </div>
+
+        <!-- ================= 2. SLIM USER PROFILE STRIP (VISIBLE WHEN LOGGED IN) ================= -->
+        <div id="userProfileCard" class="settings-profile-strip hidden">
+            <div id="settingsProfileTap" class="sps-left" role="button" tabindex="0">
+                <div id="settingsAvatarBox" class="az-av-box az-av-settings">
+                    <img id="profileAvatar" src="images/Logo.png" alt="Avatar" class="az-av-photo" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='images/Logo.png';">
+                    <img id="profileFrameImg" src="" alt="" class="az-av-frame-img hidden">
+                </div>
+                <div class="sps-meta">
+                    <div id="profileName" class="sps-name">Player</div>
+                    <div id="profileUsername" class="sps-username">@player</div>
+                </div>
+            </div>
+            <div class="sps-actions">
+                <button type="button" id="btnOpenProfileEditor" class="sps-icon-btn sps-edit-btn" aria-label="Edit Profile" title="Edit Profile">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                    </svg>
+                </button>
+                <button type="button" id="userLogoutBtn" class="sps-icon-btn sps-logout-btn" aria-label="Sign Out" title="Sign Out">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= 2B. PURCHASE HISTORY ENTRY CARD ================= -->
+        <div id="settingsHistoryEntryCard" class="owner-admin-entry settings-history-entry hidden">
+            <div class="oae-left">
+                <div class="oae-icon">🧾</div>
+                <div>
+                    <div class="oae-title">Purchase History</div>
+                    <div id="settingsHistorySub" class="oae-sub">Orders &amp; keys</div>
+                </div>
+            </div>
+            <button type="button" id="btnOpenSettingsHistory" class="cyber-btn oae-open-btn">View</button>
+        </div>
+
+                <!-- PLAY STORE VIP PASS CARD (₹29/WEEK GOOGLE PLAY BILLING) -->
+        <div id="settingsVipPassCard" class="owner-admin-entry vip-pass-entry">
+            <div class="oae-left">
+                <div class="oae-icon vip-crown-ic">👑</div>
+                <div>
+                    <div class="oae-title">Arena VIP Pass <span id="vipActiveBadge" class="vip-status-tag hidden">ACTIVE</span></div>
+                    <div id="settingsVipSub" class="oae-sub">₹29/Week • Zero Ads + VIP Badge</div>
+                </div>
+            </div>
+            <button type="button" id="btnBuyVipWeekly" class="cyber-btn oae-open-btn vip-buy-btn">₹29/wk</button>
+        </div>
+
+        <!-- ================= 2C. SCREEN RECORDER SETTINGS ENTRY CARD ================= -->
+        <div id="settingsRecorderEntryCard" class="owner-admin-entry settings-recorder-entry">
+            <div class="oae-left">
+                <div class="oae-icon">🎬</div>
+                <div>
+                    <div class="oae-title">Screen Recorder</div>
+                    <div id="settingsRecorderSub" class="oae-sub">1080p • 60 FPS • Game Audio</div>
+                </div>
+            </div>
+            <button type="button" id="btnOpenRecorderSettings" class="cyber-btn oae-open-btn">Setup</button>
+        </div>
+
+        <!-- ================= 2D. OWNER-ONLY ADMIN PANEL ENTRY CARD (SAME DESIGN) ================= -->
+        <div id="ownerAdminEntryCard" class="owner-admin-entry hidden">
+            <div class="oae-left">
+                <div class="oae-icon">🛡️</div>
+                <div>
+                    <div class="oae-title">Admin Panel</div>
+                    <div class="oae-sub">Owner</div>
+                </div>
+            </div>
+            <button type="button" id="btnToggleAdminConsole" class="cyber-btn oae-open-btn">Open</button>
+        </div>
+
+        <!-- ================= 3. APP SETTINGS & DRAWERS ================= -->
+        <div class="add-box glass-panel settings-compact-box">
+            <h3 class="settings-box-heading">Settings</h3>
+            <div class="settings-toggle-list">
+                <!-- Dark / Light Mode Toggle -->
+                <div class="setting-row-item">
+                    <div class="setting-text-col">
+                        <div class="setting-item-title">Light Mode</div>
+                        <div class="setting-item-sub">Dark / Light</div>
+                    </div>
+                    <label class="switch" aria-label="Toggle Light Mode">
+                        <input type="checkbox" id="toggleThemeSwitch">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <!-- Collapsible Color Theme Palette Drawer (Closed by Default) -->
+                <div class="palette-drawer-wrap">
+                    <button type="button" id="btnTogglePaletteDrawer" class="palette-drawer-trigger" aria-expanded="false">
+                        <div class="palette-trigger-left">
+                            <span id="activePaletteDot" class="palette-live-dot"></span>
+                            <div class="setting-text-col" style="text-align: left;">
+                                <div class="setting-item-title">Color Theme</div>
+                                <div id="activePaletteLabel" class="setting-item-sub">Blue Navy</div>
+                            </div>
+                        </div>
+                        <svg class="palette-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
+
+                    <div id="colorPaletteDrawer" class="palette-drawer-body">
+                        <div class="drawer-inner"><div class="drawer-pad">
+                            <div class="palette-slider-track" role="radiogroup" aria-label="Color Themes">
+                            <button type="button" class="theme-swatch-btn active" data-accent="blue" data-label="Blue Navy">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                <span class="swatch-name">Navy</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="red" data-label="Crimson Red">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                <span class="swatch-name">Red</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="yellow" data-label="Cyber Gold">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #fbbf24, #d97706);"></span>
+                                <span class="swatch-name">Yellow</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="green" data-label="Emerald Neon">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #10b981, #059669);"></span>
+                                <span class="swatch-name">Green</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="purple" data-label="Royal Purple">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #c084fc, #7c3aed);"></span>
+                                <span class="swatch-name">Purple</span>
+                            </button>
+                            <button type="button" class="theme-swatch-btn" data-accent="orange" data-label="Sunset Fire">
+                                <span class="swatch-circle" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                <span class="swatch-name">Orange</span>
+                            </button>
+                        </div>
+                        </div></div>
+                    </div>
+                </div>
+
+                <!-- Sound Effects Toggle + Connected Volume & Tone Drawer -->
+                <div class="palette-drawer-wrap sound-drawer-wrap">
+                    <div class="sound-drawer-header">
+                        <button type="button" id="btnToggleSoundDrawer" class="palette-drawer-trigger sound-trigger-btn" aria-expanded="false">
+                            <div class="palette-trigger-left">
+                                <span class="sound-live-icon">🔊</span>
+                                <div class="setting-text-col" style="text-align: left;">
+                                    <div class="setting-item-title">Sound</div>
+                                    <div id="activeSoundLabel" class="setting-item-sub">Pop • 70%</div>
+                                </div>
+                            </div>
+                            <svg class="palette-chevron" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+                        <label class="switch" aria-label="Toggle Sound" style="margin-right: 14px;">
+                            <input type="checkbox" id="toggleSoundSwitch" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div id="soundSettingsDrawer" class="palette-drawer-body sound-drawer-body">
+                        <div class="drawer-inner"><div class="drawer-pad">
+                            <div class="sound-vol-row">
+                            <span class="sound-vol-ic">🔈</span>
+                            <input type="range" id="soundVolumeSlider" class="sound-vol-slider" min="10" max="100" step="5" value="70" aria-label="Volume">
+                            <span id="soundVolPct" class="sound-vol-pct">70%</span>
+                        </div>
+                        <div id="soundPresetTrack" class="palette-slider-track sound-preset-track" role="radiogroup" aria-label="Tap Sounds">
+                            <button type="button" class="sound-preset-chip active" data-preset="pop">Pop</button>
+                            <button type="button" class="sound-preset-chip" data-preset="tick">Tick</button>
+                            <button type="button" class="sound-preset-chip" data-preset="glass">Glass</button>
+                            <button type="button" class="sound-preset-chip" data-preset="click">Click</button>
+                            <button type="button" class="sound-preset-chip" data-preset="soft">Soft</button>
+                        </div>
+                        </div></div>
+                    </div>
+                </div>
+
+                <!-- Browser Push Alerts Toggle -->
+                <div class="setting-row-item">
+                    <div class="setting-text-col">
+                        <div class="setting-item-title">Push Alerts</div>
+                        <div class="setting-item-sub">Live updates</div>
+                    </div>
+                    <label class="switch" aria-label="Toggle Browser Push Alerts">
+                        <input type="checkbox" id="togglePushSwitch">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+
+                <!-- Living Icon Animations Toggle -->
+                <div class="setting-row-item">
+                    <div class="setting-text-col">
+                        <div class="setting-item-title">Icon Animations</div>
+                        <div class="setting-item-sub">Living icons &amp; badges</div>
+                    </div>
+                    <label class="switch" aria-label="Toggle Icon Animations">
+                        <input type="checkbox" id="toggleIconAnimSwitch" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+                <!-- PLAY STORE MANDATORY ACCOUNT DELETION & COMMUNITY DISCLAIMER -->
+        <div id="playDeleteAccountCard" class="owner-admin-entry play-danger-entry hidden">
+            <div class="oae-left">
+                <div class="oae-icon" style="color:#f87171;">🗑️</div>
+                <div>
+                    <div class="oae-title">Delete Account</div>
+                    <div class="oae-sub">Permanently erase profile data</div>
+                </div>
+            </div>
+            <button type="button" id="btnDeleteMyAccount" class="cyber-btn oae-open-btn play-del-btn">Delete</button>
+        </div>
+
+        <div class="play-disclaimer-box">
+            <strong>AZ Carrom Arena</strong> is an independent community tournament &amp; bracket companion app. Not affiliated with or endorsed by any third-party game publisher.
+            <div class="play-legal-links">
+                <a href="privacy.html">Privacy Policy</a> •
+                <a href="terms.html">Terms</a> •
+                <a href="delete-account.html">Account Deletion</a>
+            </div>
+        </div>
+
+        <!-- AZ_AUTH_INSTANT_V13_4_START -->
+        <script>(function(){try{var c=JSON.parse(localStorage.getItem('az_hdr_cache')||'null');if(!c||!c.loggedIn)return;var l=document.getElementById('adminLogin'),p=document.getElementById('userProfileCard'),o=document.getElementById('ownerAdminEntryCard'),a=document.getElementById('profileAvatar'),f=document.getElementById('profileFrameImg'),b=document.getElementById('settingsAvatarBox'),n=document.getElementById('profileName'),u=document.getElementById('profileUsername');if(l)l.classList.add('hidden');if(p)p.classList.remove('hidden');if(o&&c.isAdmin)o.classList.remove('hidden');if(a&&c.src)a.src=c.src;if(f&&b&&c.frameSrc){f.src=c.frameSrc;f.classList.remove('hidden');b.classList.add('has-frame');}if(n&&c.name)n.textContent=c.name;if(u&&c.username)u.textContent=c.username;}catch(e){}})();</script>
+        <!-- AZ_AUTH_INSTANT_V13_4_END -->
+
+        <!-- ================= 4. FULL-SCREEN SWIPEABLE ADMIN PANEL (OWNER ONLY: v12.7) ================= -->
+        <div id="adminDashboard" class="modal fullscreen-admin-view hidden">
+            <div class="adm-shell">
+                <!-- Top Bar (Back Arrow + Title + Owner Status, NO Logout) -->
+                <div class="fsp-topbar adm-topbar">
+                    <button type="button" id="btnCloseAdminConsole" class="fsp-back-btn" aria-label="Back">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                    </button>
+                    <span class="fsp-topbar-label">Admin Panel</span>
+                    <span class="fsp-status-pill"><span class="live-dot"></span>Owner</span>
+                </div>
+
+                <!-- 5-Page Swipe Indicator Tabs -->
+                <div class="adm-pager-tabs adm-pager-tabs-5" role="tablist" aria-label="Admin Pages">
+                    <button type="button" id="tabProducts" class="adm-tab-btn active" data-page="0">Store</button>
+                    <button type="button" id="tabOffers" class="adm-tab-btn" data-page="1">Offers</button>
+                    <button type="button" id="tabGiveaways" class="adm-tab-btn" data-page="2">Drops</button>
+                    <button type="button" id="tabRewards" class="adm-tab-btn" data-page="3">Tourney</button>
+                    <button type="button" id="tabMore" class="adm-tab-btn" data-page="4">More</button>
+                </div>
+
+                <!-- Swipeable Horizontal 4-Page Track -->
+                <div id="adminSwipeTrack" class="adm-swipe-track">
+
+                    <!-- ========== PAGE 1: STORE / PRODUCTS ========== -->
+                    <section id="adminPageProducts" class="adm-swipe-page" data-page-index="0">
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="productFormTitle" class="adm-card-title">Add Product</h3>
+                                <span class="adm-mini-badge">Store</span>
+                            </div>
+                            <form id="productForm" class="adm-form">
+                                <input type="hidden" id="prodEditId" value="">
+                                <input type="hidden" id="prodNameColor" value="">
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Name</label>
+                                    <input type="text" id="prodName" class="cyber-input adm-input" placeholder="e.g. Aim AI Engine" required>
+                                </div>
+
+                                <!-- Swipeable Product Name Color Palette -->
+                                <div class="adm-field">
+                                    <div class="adm-label-row">
+                                        <label class="adm-label" style="margin-bottom:0;">Name Color</label>
+                                        <span id="prodColorLabel" class="adm-color-tag">Default</span>
+                                    </div>
+                                    <div id="prodColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Product Name Color">
+                                        <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
+                                            <span class="pcs-name">Auto</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                            <span class="pcs-name">Blue</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
+                                            <span class="pcs-name">Purple</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
+                                            <span class="pcs-name">Yellow</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
+                                            <span class="pcs-name">Green</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                            <span class="pcs-name">Red</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                            <span class="pcs-name">Orange</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#f472b6" data-label="Pink">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f472b6, #db2777);"></span>
+                                            <span class="pcs-name">Pink</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
+                                            <span class="pcs-name">Gold</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Image URL</label>
+                                        <input type="url" id="prodImageUrl" class="cyber-input adm-input" placeholder="https://...">
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Update URL</label>
+                                        <input type="url" id="productUpdateLink" class="cyber-input adm-input" placeholder="Optional">
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Info</label>
+                                    <textarea id="prodDesc" class="cyber-input adm-input" rows="2" placeholder="Short details..." required></textarea>
+                                </div>
+
+                                <div class="adm-tiers-box">
+                                    <div class="adm-label-row" style="margin-bottom: 10px;">
+                                        <span class="adm-label" style="margin-bottom:0;">Plans</span>
+                                        <button type="button" id="addTierBtn" class="adm-mini-add-btn">+ Plan</button>
+                                    </div>
+                                    <div id="adminTiersContainer"></div>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="prodSubmitBtn" class="cyber-btn adm-save-btn">Save Product</button>
+                                    <button type="button" id="prodCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="adm-list-head">
+                            <span>Products</span>
+                            <span id="admProdCount" class="adm-count-pill">0</span>
+                        </div>
+                        <div id="adminProductList" class="adm-items-list"></div>
+                    </section>
+
+                    <!-- ========== PAGE 2: LIMITED TIME STRIKER & TRAIL OFFERS ========== -->
+                    <section id="adminPageOffers" class="adm-swipe-page" data-page-index="1">
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="offerFormTitle" class="adm-card-title">Add Limited Offer</h3>
+                                <span class="adm-mini-badge">Timer</span>
+                            </div>
+                            <form id="offerForm" class="adm-form">
+                                <input type="hidden" id="offerEditId" value="">
+                                <input type="hidden" id="offerNameColor" value="">
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Offer Tag / Type</label>
+                                        <input type="text" id="offerTag" class="cyber-input adm-input" placeholder="e.g. Carrom Pass, Striker" maxlength="24">
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Offer Name *</label>
+                                        <input type="text" id="offerName" class="cyber-input adm-input" placeholder="e.g. Royal Carrom Pass" required>
+                                    </div>
+                                </div>
+
+                                <div class="offer-tag-presets" id="offerTagPresets" aria-label="Quick Offer Tags">
+                                    <button type="button" class="offer-tag-chip" data-tag="Carrom Pass">Carrom Pass</button>
+                                    <button type="button" class="offer-tag-chip" data-tag="Striker">Striker</button>
+                                    <button type="button" class="offer-tag-chip" data-tag="Event">Event</button>
+                                    <button type="button" class="offer-tag-chip" data-tag="Puck">Puck</button>
+                                    <button type="button" class="offer-tag-chip" data-tag="Royal Pass">Royal Pass</button>
+                                </div>
+
+                                <div class="adm-field">
+                                    <div class="adm-label-row">
+                                        <label class="adm-label" style="margin-bottom:0;">Name &amp; Theme Color</label>
+                                        <span id="offerColorLabel" class="adm-color-tag">Default</span>
+                                    </div>
+                                    <div id="offerColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Offer Theme Color">
+                                        <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
+                                            <span class="pcs-name">Auto</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                            <span class="pcs-name">Blue</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
+                                            <span class="pcs-name">Purple</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
+                                            <span class="pcs-name">Yellow</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
+                                            <span class="pcs-name">Green</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                            <span class="pcs-name">Red</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                            <span class="pcs-name">Orange</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
+                                            <span class="pcs-name">Gold</span>
+                                        </button>
+                                        <label id="offerCustomSwatch" class="prod-color-swatch offer-custom-color-swatch" title="Pick Custom Color">
+                                            <span id="offerCustomDot" class="pcs-dot offer-rainbow-dot"></span>
+                                            <span class="pcs-name">Custom</span>
+                                            <input type="color" id="offerCustomColorInput" value="#00f3ff" class="offer-color-native-input" aria-label="Custom Offer Color">
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Banner / Photo URL *</label>
+                                    <input type="url" id="offerImageUrl" class="cyber-input adm-input" placeholder="https://..." required>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Offer Price *</label>
+                                        <input type="text" id="offerPrice" class="cyber-input adm-input" placeholder="e.g. ₹149" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Original Price (Optional)</label>
+                                        <input type="text" id="offerOriginalPrice" class="cyber-input adm-input" placeholder="e.g. ₹299">
+                                    </div>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Timer Days</label>
+                                        <input type="number" id="offerDays" class="cyber-input adm-input" min="0" max="90" value="3" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Extra Hours</label>
+                                        <input type="number" id="offerHours" class="cyber-input adm-input" min="0" max="23" value="0" required>
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Details (Glowing Neon Box)</label>
+                                    <textarea id="offerDesc" class="cyber-input adm-input" rows="3" placeholder="Carrom Pass rewards, striker stats, event highlights..." required></textarea>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="offerSubmitBtn" class="cyber-btn adm-save-btn">🔥 Publish Limited Offer</button>
+                                    <button type="button" id="offerCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                    <p id="offerSaveToast" class="adm-toast-ok hidden">Offer Published &amp; Timer Started!</p>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="adm-list-head">
+                            <span>Limited Offers (Live &amp; Expired)</span>
+                            <span id="admOfferCount" class="adm-count-pill">0</span>
+                        </div>
+                        <div id="adminOfferList" class="adm-items-list"></div>
+                    </section>
+
+                    <!-- ========== PAGE 2: DROPS / GIVEAWAYS ========== -->
+                    <section id="adminPageGiveaways" class="adm-swipe-page" data-page-index="2">
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="giveawayFormTitle" class="adm-card-title">Add Drop</h3>
+                                <span class="adm-mini-badge">Drops</span>
+                            </div>
+                            <form id="giveawayForm" class="adm-form">
+                                <input type="hidden" id="giveEditId" value="">
+                                <input type="hidden" id="giveTitleColor" value="">
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Title</label>
+                                    <input type="text" id="giveTitle" class="cyber-input adm-input" placeholder="Drop title" required>
+                                </div>
+
+                                <div class="adm-field">
+                                    <div class="adm-label-row">
+                                        <label class="adm-label" style="margin-bottom:0;">Title Color</label>
+                                        <span id="giveColorLabel" class="adm-color-tag">Default</span>
+                                    </div>
+                                    <div id="giveColorSlider" class="prod-color-slider" role="radiogroup" aria-label="Title Color">
+                                        <button type="button" class="prod-color-swatch active" data-color="" data-label="Default">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f8fafc, #94a3b8);"></span>
+                                            <span class="pcs-name">Auto</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#00f3ff" data-label="Blue">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #00f3ff, #0284c7);"></span>
+                                            <span class="pcs-name">Blue</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#c084fc" data-label="Purple">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #d8b4fe, #9333ea);"></span>
+                                            <span class="pcs-name">Purple</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#facc15" data-label="Yellow">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fde047, #eab308);"></span>
+                                            <span class="pcs-name">Yellow</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#34d399" data-label="Green">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #34d399, #059669);"></span>
+                                            <span class="pcs-name">Green</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#ff3b6b" data-label="Red">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #ff3b6b, #e11d48);"></span>
+                                            <span class="pcs-name">Red</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fb923c" data-label="Orange">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fb923c, #ea580c);"></span>
+                                            <span class="pcs-name">Orange</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#f472b6" data-label="Pink">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #f472b6, #db2777);"></span>
+                                            <span class="pcs-name">Pink</span>
+                                        </button>
+                                        <button type="button" class="prod-color-swatch" data-color="#fbbf24" data-label="Gold">
+                                            <span class="pcs-dot" style="background: linear-gradient(135deg, #fbbf24, #b45309);"></span>
+                                            <span class="pcs-name">Gold</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Link</label>
+                                        <input type="url" id="giveLink" class="cyber-input adm-input" placeholder="https://..." required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Banner URL</label>
+                                        <input type="url" id="giveImageUrl" class="cyber-input adm-input" placeholder="https://...">
+                                    </div>
+                                </div>
+
+                                <div class="adm-field">
+                                    <label class="adm-label">Info</label>
+                                    <textarea id="giveDesc" class="cyber-input adm-input" rows="3" placeholder="Details..." required></textarea>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="giveSubmitBtn" class="cyber-btn adm-save-btn">Publish Drop</button>
+                                    <button type="button" id="giveCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="adm-list-head">
+                            <span>Active Drops</span>
+                            <span id="admGiveCount" class="adm-count-pill">0</span>
+                        </div>
+                        <div id="adminGiveawayList" class="adm-items-list"></div>
+                    </section>
+
+                                                            <!-- ========== PAGE 3: TOURNAMENT MANAGER, REQUESTS, MATCHES & RULES (v14.3.2) ========== -->
+                    <section id="adminPageRewards" class="adm-swipe-page" data-page-index="3">
+                        <div id="admTourneySubTabs" class="adm-sub-tabs adm-sub-tabs-4" role="tablist">
+                            <button type="button" id="admTSubTourneys" class="adm-sub-tab-btn active" data-tsub="tourneys">🏆 Cups</button>
+                            <button type="button" id="admTSubRequests" class="adm-sub-tab-btn" data-tsub="requests">
+                                <span>📥 Reqs</span>
+                                <span id="admReqPendingDot" class="adm-sub-dot hidden">0</span>
+                            </button>
+                            <button type="button" id="admTSubMatches" class="adm-sub-tab-btn" data-tsub="matches">
+                                <span>⚔️ Match</span>
+                                <span id="admMatchPendingDot" class="adm-sub-dot hidden">0</span>
+                            </button>
+                            <button type="button" id="admTSubRules" class="adm-sub-tab-btn" data-tsub="rules">📜 Rules</button>
+                        </div>
+
+                        <!-- SUB-PANEL 1: CREATE & MANAGE TOURNAMENTS WITH MULTI-PRIZE BUILDER -->
+                        <div id="admTourneyPanelList" class="adm-sub-panel">
+                            <div class="adm-card">
+                                <div class="adm-card-head">
+                                    <h3 id="tFormHeading" class="adm-card-title">Create Tournament</h3>
+                                    <span class="adm-mini-badge">Arena</span>
+                                </div>
+                                <form id="tourneyForm" class="adm-form">
+                                    <input type="hidden" id="tEditId" value="">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Tournament Title</label>
+                                        <input type="text" id="tFormTitleInput" class="cyber-input adm-input" placeholder="e.g. Immortal League" required>
+                                    </div>
+                                    <div class="adm-row-2">
+                                        <div class="adm-field">
+                                            <label class="adm-label">Entry Fee (0 / Free / ₹30)</label>
+                                            <input type="text" id="tEntryFee" class="cyber-input adm-input" value="Free" placeholder="Free or ₹30">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Max Players</label>
+                                            <select id="tMaxPlayers" class="cyber-input adm-input">
+                                                <option value="4">4 Players (2 Rounds)</option>
+                                                <option value="8" selected>8 Players (3 Rounds)</option>
+                                                <option value="16">16 Players (4 Rounds)</option>
+                                                <option value="32">32 Players (5 Rounds)</option>
+                                                <option value="48">48 Players (6 Rounds • 16 Auto-BYE)</option>
+                                                <option value="64">64 Players (6 Rounds)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="adm-row-2">
+                                        <div class="adm-field">
+                                            <label class="adm-label">Match Format</label>
+                                            <input type="text" id="tFormat" class="cyber-input adm-input" value="Best of 5" placeholder="Best of 5">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Schedule / Time</label>
+                                            <input type="text" id="tSchedule" class="cyber-input adm-input" placeholder="Tonight 8:00 PM">
+                                        </div>
+                                    </div>
+
+                                    <!-- MULTI-TIER PRIZE BUILDER (1st, 2nd, 3rd, 4th, 5th...) -->
+                                    <div class="adm-tiers-box">
+                                        <div class="adm-label-row" style="margin-bottom:8px;">
+                                            <span class="adm-label" style="margin-bottom:0;">🏆 Prizes (1st, 2nd, 3rd...)</span>
+                                            <button type="button" id="addTourneyPrizeBtn" class="adm-mini-add-btn">+ Prize</button>
+                                        </div>
+                                        <div id="adminTourneyPrizesContainer"></div>
+                                    </div>
+
+                                    <div class="adm-divider"></div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">🖼️ Banner / Thumbnail URL (Top Card Image)</label>
+                                        <input type="url" id="tBannerUrl" class="cyber-input adm-input" placeholder="https://... (Optional Tournament Banner)">
+                                    </div>
+                                    <div class="adm-row-2">
+                                        <div class="adm-field">
+                                            <label class="adm-label">Sponsor Name</label>
+                                            <input type="text" id="tSponsorName" class="cyber-input adm-input" placeholder="AZ Carrom Store">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Sponsor Link URL</label>
+                                            <input type="url" id="tSponsorLink" class="cyber-input adm-input" placeholder="https://youtube.com/...">
+                                        </div>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Details</label>
+                                        <textarea id="tDesc" class="cyber-input adm-input" rows="2" placeholder="Fair-Play recording required. No aim hack..."></textarea>
+                                    </div>
+                                    <div class="adm-form-actions">
+                                        <button type="submit" id="tSubmitBtn" class="cyber-btn adm-save-btn">🏆 Publish Tournament</button>
+                                        <button type="button" id="tCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                        <p id="tSaveToast" class="adm-toast-ok hidden">Saved &amp; Players Notified!</p>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <div class="adm-list-head">
+                                <span>Tournaments</span>
+                                <span id="admTourneyCount" class="adm-count-pill">0</span>
+                            </div>
+                            <div id="adminTourneyList" class="adm-items-list"></div>
+                        </div>
+
+                        <!-- SUB-PANEL 2: JOIN REQUESTS (APPROVE -> AUTO-SEATS IN BRACKET!) -->
+                        <div id="admTourneyPanelRequests" class="adm-sub-panel hidden">
+                            <div class="adm-list-head">
+                                <span>Pending Join Requests</span>
+                                <span id="admReqCountPill" class="adm-count-pill">0</span>
+                            </div>
+                            <div id="adminJoinRequestsList" class="adm-items-list">
+                                <div class="adm-empty-note">No pending join requests yet.</div>
+                            </div>
+                        </div>
+
+                        <!-- SUB-PANEL 3: LIVE MATCHES, FAIR-PLAY REPORTS & AUTO ADVANCE -->
+                        <div id="admTourneyPanelMatches" class="adm-sub-panel hidden">
+                            <div class="adm-card">
+                                <div class="adm-card-head">
+                                    <h3 class="adm-card-title">Bracket &amp; Fair-Play Control</h3>
+                                    <span class="adm-mini-badge">Auto Tree</span>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="adm-label">Select Tournament</label>
+                                    <select id="admMatchTourneySelect" class="cyber-input adm-input"></select>
+                                </div>
+                            </div>
+                            <div id="adminMatchesList" class="adm-items-list">
+                                <div class="adm-empty-note">Approve players or start a bracket to manage matches.</div>
+                            </div>
+                            <div class="adm-card" style="margin-top:6px;">
+                                <div class="adm-card-head" style="margin-bottom:8px;">
+                                    <h3 class="adm-card-title">🛡️ Anti-Cheat Alerts</h3>
+                                    <span id="admCheatAlertCount" class="adm-count-pill">0</span>
+                                </div>
+                                <div id="adminCheatAlertsList" class="adm-items-list">
+                                    <div class="adm-empty-note">No third-party cheat alerts</div>
+                                </div>
+                            </div>
+                            <div class="adm-card" style="margin-top:6px;">
+                                <div class="adm-card-head" style="margin-bottom:8px;">
+                                    <h3 class="adm-card-title">🏆 Season Leaderboard</h3>
+                                    <span class="adm-mini-badge">Reset</span>
+                                </div>
+                                <button type="button" id="btnResetTourneyLb" class="cyber-btn adm-cancel-btn">🧹 Reset All Tournament Points</button>
+                            </div>
+                        </div>
+
+                        <!-- SUB-PANEL 4: LIVE RULES & LIVE ANNOUNCEMENT BROADCAST -->
+                        <div id="admTourneyPanelRules" class="adm-sub-panel hidden">
+                            <!-- Live Announcement Card -->
+                            <div class="adm-card">
+                                <div class="adm-card-head">
+                                    <h3 class="adm-card-title">📢 Live Arena Alert</h3>
+                                    <span class="adm-mini-badge">Banner + Push</span>
+                                </div>
+                                <form id="arenaAnnounceForm" class="adm-form">
+                                    <div class="adm-field">
+                                        <input type="text" id="arenaAnnounceInput" class="cyber-input adm-input" placeholder="e.g. Round 1 starts at 8:15 PM! Be ready!" maxlength="140">
+                                    </div>
+                                    <div class="adm-row-2">
+                                        <button type="submit" class="cyber-btn adm-save-btn">📢 Broadcast</button>
+                                        <button type="button" id="arenaAnnounceClearBtn" class="cyber-btn adm-cancel-btn">Clear Banner</button>
+                                    </div>
+                                </form>
+                            </div>
+
+                            <div class="adm-card">
+                                <div class="adm-card-head">
+                                    <h3 id="trFormHeading" class="adm-card-title">Add / Update Rule</h3>
+                                    <span class="adm-mini-badge">Auto Notify</span>
+                                </div>
+                                <form id="tourneyRuleForm" class="adm-form">
+                                    <input type="hidden" id="trEditId" value="">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Rule Heading</label>
+                                        <input type="text" id="trTitle" class="cyber-input adm-input" placeholder="e.g. No Aim Hack or Auto-Play" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Rule Description</label>
+                                        <textarea id="trDesc" class="cyber-input adm-input" rows="3" placeholder="Explain the rule clearly. All players get notified instantly!" required></textarea>
+                                    </div>
+                                    <div class="adm-form-actions">
+                                        <button type="submit" id="trSubmitBtn" class="cyber-btn adm-save-btn">🔔 Save Rule &amp; Notify All</button>
+                                        <button type="button" id="trCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                        <p id="trSaveToast" class="adm-toast-ok hidden">Rule Published &amp; Notified!</p>
+                                    </div>
+                                </form>
+                            </div>
+                            <div class="adm-list-head">
+                                <span>Active Rules</span>
+                                <span id="admRulesCount" class="adm-count-pill">0</span>
+                            </div>
+                            <div id="adminRulesList" class="adm-items-list"></div>
+                        </div>
+                    </section>
+
+                    <!-- ========== PAGE 4: MORE (SOCIALS + CHECKOUT/MAIL + BACKUP) ========== -->
+                    <section id="adminPageMore" class="adm-swipe-page" data-page-index="4">
+                        <!-- Avatars & Frames Upload Manager Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">🎨 Avatars &amp; Frames</h3>
+                                <span id="admCosmeticsCount" class="adm-count-pill">0 Custom</span>
+                            </div>
+                            <form id="cosmeticsForm" class="adm-form">
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Type</label>
+                                        <select id="cosmeticTypeSelect" class="cyber-input adm-input">
+                                            <option value="avatar">Avatar (Profile Photo)</option>
+                                            <option value="frame">Frame (Transparent Border)</option>
+                                        </select>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Label (Optional)</label>
+                                        <input type="text" id="cosmeticLabelInput" class="cyber-input adm-input" placeholder="e.g. Royal King" maxlength="20">
+                                    </div>
+                                </div>
+
+                                <div class="adm-cosmetic-upload-row">
+                                    <div id="cosmeticPreviewBox" class="adm-cosmetic-preview">
+                                        <img id="cosmeticSampleAv" src="images/avatars/av1.webp" class="adm-cosmetic-sample-av hidden" alt="" onerror="this.src='images/Logo.png'">
+                                        <img id="cosmeticPreviewImg" src="images/Logo.png" class="adm-cosmetic-main-img" alt="Preview">
+                                    </div>
+                                    <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:7px;">
+                                        <label class="tj-upload-label" style="width:100%; justify-content:center; padding:9px 10px;">
+                                            📁 Choose From Phone Gallery
+                                            <input type="file" id="cosmeticFileInput" accept="image/*" class="hidden">
+                                        </label>
+                                        <input type="url" id="cosmeticUrlInput" class="cyber-input adm-input" placeholder="Or paste image URL (https://...)">
+                                        <label id="cosmeticCutoutWrap" class="adm-cutout-toggle hidden"><input type="checkbox" id="cosmeticAutoCutout" checked><span>✨ Auto-Remove Solid Black/White BG (Make Center Transparent)</span></label>
+                                    </div>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="btnSaveCosmetic" class="cyber-btn adm-save-btn">+ Publish Avatar / Frame</button>
+                                    <p id="cosmeticSuccessToast" class="adm-toast-ok hidden">Published Live!</p>
+                                </div>
+                            </form>
+
+                            <div class="adm-divider" style="margin: 12px 0;"></div>
+                            <div class="adm-label" style="margin-bottom:6px;">Custom Avatars (<span id="admCustomAvCnt">0</span>)</div>
+                            <div id="adminCustomAvatarsGrid" class="adm-cosmetic-grid"></div>
+                            <div class="adm-label" style="margin:10px 0 6px;">Custom Frames (<span id="admCustomFrCnt">0</span>)</div>
+                            <div id="adminCustomFramesGrid" class="adm-cosmetic-grid"></div>
+                        </div>
+
+                        <!-- Payment Gateway Card (Manual UPI + Auto Payment API) -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">Payment Gateway</h3>
+                                <span class="adm-mini-badge">UPI &amp; API</span>
+                            </div>
+                            <form id="paymentGatewayForm" class="adm-form">
+                                <!-- Manual UPI Section -->
+                                <div class="social-bar-admin-box">
+                                    <div class="social-bar-header-row">
+                                        <span class="adm-label" style="margin-bottom:0;">Manual UPI (QR + UTR)</span>
+                                        <label class="switch" aria-label="Toggle Manual UPI">
+                                            <input type="checkbox" id="setUpiEnabled">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="adm-row-2" style="margin-bottom:8px;">
+                                        <div class="adm-field">
+                                            <label class="adm-label">UPI ID</label>
+                                            <input type="text" id="setUpiId" class="cyber-input adm-input" placeholder="name@upi">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Payee Name</label>
+                                            <input type="text" id="setUpiName" class="cyber-input adm-input" placeholder="AZ Carrom Store">
+                                        </div>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Custom QR Image URL (Optional)</label>
+                                        <input type="url" id="setUpiQrUrl" class="cyber-input adm-input" placeholder="Leave blank for Auto QR">
+                                    </div>
+                                </div>
+
+                                <!-- Auto Payment API Section -->
+                                <div class="social-bar-admin-box">
+                                    <div class="social-bar-header-row">
+                                        <span class="adm-label" style="margin-bottom:0;">Auto Payment API</span>
+                                        <label class="switch" aria-label="Toggle Auto Payment API">
+                                            <input type="checkbox" id="setAutoPayEnabled">
+                                            <span class="slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="adm-field" style="margin-bottom:8px;">
+                                        <label class="adm-label">Gateway / Create Order API URL</label>
+                                        <input type="url" id="setAutoPayApiUrl" class="cyber-input adm-input" placeholder="https://api.gateway.com/create-order">
+                                    </div>
+                                    <div class="adm-row-2" style="margin-bottom:8px;">
+                                        <div class="adm-field">
+                                            <label class="adm-label">API Key / Token</label>
+                                            <input type="text" id="setAutoPayApiKey" class="cyber-input adm-input" placeholder="Live API Key">
+                                        </div>
+                                        <div class="adm-field">
+                                            <label class="adm-label">Merchant ID / Secret</label>
+                                            <input type="text" id="setAutoPaySecret" class="cyber-input adm-input" placeholder="Optional">
+                                        </div>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Verify / Status API URL (Optional)</label>
+                                        <input type="url" id="setAutoPayVerifyUrl" class="cyber-input adm-input" placeholder="https://api.gateway.com/check-status">
+                                    </div>
+                                </div>
+
+                                <div class="adm-form-actions">
+                                    <button type="submit" class="cyber-btn adm-save-btn">Save Payment Gateway</button>
+                                    <p id="paymentGatewaySuccess" class="adm-toast-ok hidden">Payment Gateway Saved!</p>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Key Stock Manager Card (Auto-Play Keys by Product & Plan) -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">🔑 Key Stock</h3>
+                                <span id="admKeyStockTotal" class="adm-count-pill">0 Free</span>
+                            </div>
+                            <form id="keyStockForm" class="adm-form">
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Product</label>
+                                        <select id="keyProdSelect" class="cyber-input adm-input" required></select>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Plan / Days</label>
+                                        <select id="keyPlanSelect" class="cyber-input adm-input" required></select>
+                                    </div>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="adm-label">Keys (1 Key Per Line)</label>
+                                    <textarea id="keyBulkInput" class="cyber-input adm-input" rows="4" placeholder="KEY-XXXX-1111&#10;KEY-XXXX-2222&#10;KEY-XXXX-3333" required></textarea>
+                                </div>
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="btnAddKeysStock" class="cyber-btn adm-save-btn">+ Add Keys to Stock</button>
+                                    <p id="keyStockSuccess" class="adm-toast-ok hidden">Keys added!</p>
+                                </div>
+                            </form>
+
+                            <div class="adm-divider" style="margin: 12px 0;"></div>
+                            <div id="adminKeyStockSummary" class="key-stock-summary"></div>
+                            <div id="adminKeyStockList" class="adm-items-list" style="margin-top: 10px; max-height: 220px; overflow-y: auto;"></div>
+                        </div>
+
+                        <!-- Incoming UPI / Auto Orders Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">Recent Orders</h3>
+                                <span id="admOrdersCount" class="adm-count-pill">0</span>
+                            </div>
+                            <div id="adminOrdersList" class="adm-items-list">
+                                <div class="adm-empty-note">No orders yet</div>
+                            </div>
+                        </div>
+
+                        <!-- Social Links Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 id="socialFormTitle" class="adm-card-title">Social Links</h3>
+                                <span class="adm-mini-badge">Links</span>
+                            </div>
+                            <form id="socialForm" class="adm-form">
+                                <input type="hidden" id="socEditId" value="">
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">Icon URL</label>
+                                        <input type="url" id="socImageUrl" class="cyber-input adm-input" placeholder="Icon PNG/SVG">
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Link URL</label>
+                                        <input type="url" id="socUrl" class="cyber-input adm-input" placeholder="https://..." required>
+                                    </div>
+                                </div>
+                                <div class="adm-form-actions">
+                                    <button type="submit" id="socSubmitBtn" class="cyber-btn adm-save-btn">Save Link</button>
+                                    <button type="button" id="socCancelBtn" class="cyber-btn adm-cancel-btn hidden">Cancel</button>
+                                </div>
+                            </form>
+                            <div id="adminSocialList" class="adm-items-list" style="margin-top: 12px;"></div>
+                        </div>
+
+                        <!-- Checkout & Webhook Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">Checkout &amp; Mail</h3>
+                                <span class="adm-mini-badge">Config</span>
+                            </div>
+                            <form id="settingsForm" class="adm-form">
+                                <div class="adm-row-2">
+                                    <div class="adm-field">
+                                        <label class="adm-label">WhatsApp</label>
+                                        <input type="number" id="setWhatsapp" class="cyber-input adm-input" placeholder="919876543210" required>
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Telegram</label>
+                                        <input type="text" id="setTelegram" class="cyber-input adm-input" placeholder="@username" required>
+                                    </div>
+                                </div>
+                                <div class="adm-field">
+                                    <label class="adm-label">Mail Webhook</label>
+                                    <input type="url" id="setEmailWebhook" class="cyber-input adm-input" placeholder="https://script.google.com/...">
+                                </div>
+                                <div class="adm-form-actions">
+                                    <button type="submit" class="cyber-btn adm-save-btn">Save Config</button>
+                                    <p id="settingsSuccess" class="adm-toast-ok hidden">Saved!</p>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- Backup & Restore Card -->
+                        <div class="adm-card">
+                            <div class="adm-card-head">
+                                <h3 class="adm-card-title">Backup</h3>
+                                <span class="adm-mini-badge">JSON</span>
+                            </div>
+                            <div class="adm-form">
+                                <button type="button" id="btnExportBackup" class="cyber-btn adm-outline-btn">📥 Export JSON</button>
+                                <div class="adm-divider"></div>
+                                <input type="file" id="backupFileInput" accept=".json" class="cyber-input adm-input" style="cursor: pointer;">
+                                <button type="button" id="btnImportBackup" class="cyber-btn adm-save-btn">📤 Restore JSON</button>
+                                <p id="backupStatusMsg" class="adm-toast-ok hidden"></p>
+                            </div>
+                        </div>
+                    </section>
+
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ================= STYLISH 4-TAB SVG BOTTOM NAVIGATION ================= -->
+        <nav class="bottom-nav glass-panel">
+        <a href="earn.html" class="nav-item" aria-label="Arena">
+            <svg class="nav-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                <path d="M4 22h16"></path>
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+            </svg>
+        </a>
+        <a href="admin.html" class="nav-item active" aria-label="Settings">
+            <svg class="nav-svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+        </a>
+    </nav>
+    <script type="module" src="app.js?v=2.0.0"></script>
+</body>
+</html>
