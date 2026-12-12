@@ -952,7 +952,18 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         if (cachedRecPrefsJson != null && !cachedRecPrefsJson.isEmpty()) return cachedRecPrefsJson;
         String saved = getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).getString("cfg", "");
         if (saved != null && !saved.trim().isEmpty()) { cachedRecPrefsJson = saved; return saved; }
-        return "{\"resolution\":\"1080p\",\"fps\":60,\"bitrate\":\"auto\",\"audio\":\"internal\",\"hideInRec\":false,\"storage\":\"internal\",\"countdown\":3,\"autoLaunch\":true}";
+        try {
+            JSONObject d = new JSONObject();
+            d.put("resolution", "1080p");
+            d.put("fps", 60);
+            d.put("bitrate", "auto");
+            d.put("audio", "internal");
+            d.put("hideInRec", false);
+            d.put("storage", "internal");
+            d.put("countdown", 3);
+            d.put("autoLaunch", true);
+            return d.toString();
+        } catch (Exception e) { return "{}"; }
     }
 
     private boolean detectRemovableSdCard() {
@@ -1120,8 +1131,8 @@ svcJava = svcJava.replace(
   'private CheatFinding detectInstalledCheatApp() {\n        return null;\n    }'
 );
 svcJava = svcJava.replace(
-  /Intent launch = getPackageManager\(\)\.getLaunchIntentForPackage\("com\.miniclip\.carrom"\);[\s\S]*?catch \(Exception ignored\) \{\}/,
-  '// Clean home launch (no third-party package query)'
+  /private void launchCarromOrHome\(\) \{[\s\S]*?private void runCountdownThenRecord\(/,
+  'private void launchCarromOrHome() {\n        try {\n            Intent home = new Intent(Intent.ACTION_MAIN);\n            home.addCategory(Intent.CATEGORY_HOME);\n            home.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n            startActivity(home);\n        } catch (Exception ignored) {}\n    }\n\n    private void runCountdownThenRecord('
 );
 permJava = permJava.replaceAll('com.azcarromstore.app', APP_ID);
 
