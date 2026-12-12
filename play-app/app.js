@@ -2326,7 +2326,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.0.0';
+const AZ_APP_VERSION = '2.0.2';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -3236,7 +3236,11 @@ function registerAppServiceWorker() {
 // =========================================================================
 // PAGE LOAD LOGIC (Executes on Every Page)
 // =========================================================================
-document.addEventListener('DOMContentLoaded', () => {
+let __azMainAppBooted = false;
+function __azRunMainAppBoot() {
+    if (__azMainAppBooted) return;
+    __azMainAppBooted = true;
+    try {
     initSecurityShield();
     initNativeAppFeel();
     initThemeAndReferralCapture();
@@ -3294,7 +3298,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     loadDataFromFirestore();
-});
+
+    } catch (bootErr) {
+        console.error('AZ Arena boot error:', bootErr);
+    }
+}
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', __azRunMainAppBoot);
+} else {
+    __azRunMainAppBoot();
+}
 
 // =========================================================================
 // APP PREFERENCES TOGGLES (DARK/LIGHT MODE & PUSH NOTIFICATIONS)
@@ -12460,8 +12473,8 @@ window.__azHandleHardwareBack = function() {
     }
 
     // 3. No popup open: if on another tab, return smoothly to Store tab; if already on Store, exit app
-    if (__azCurrentSpaRoute && __azCurrentSpaRoute !== 'index.html') {
-        switchSpaRoute('index.html', false);
+    if (__azCurrentSpaRoute && __azCurrentSpaRoute !== 'earn.html') {
+        switchSpaRoute('earn.html', false);
         return true;
     }
     return false;

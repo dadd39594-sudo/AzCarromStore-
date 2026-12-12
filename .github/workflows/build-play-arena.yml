@@ -1,19 +1,23 @@
-name: Build Play Store Arena (AAB + APK)
+name: Release AZ Carrom Arena (APK + AAB)
 
 on:
   push:
     paths:
       - 'play-app/**'
       - 'scripts/build-play-aab.mjs'
+      - 'play-version.json'
       - '.github/workflows/build-play-arena.yml'
   workflow_dispatch:
     inputs:
       version_name:
         description: 'Version Name'
-        default: '2.0.0'
+        default: '2.0.2'
       version_code:
         description: 'Version Code'
-        default: '200'
+        default: '2002'
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -21,45 +25,44 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
       - name: Accept Android SDK Licenses
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-
-      - name: Generate Play Store Android Project
+      - name: Generate AZ Carrom Arena Android Project
         env:
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.0.0' }}
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '200' }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.0.2' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2002' }}
         run: node scripts/build-play-aab.mjs
-
-      - name: Build Release AAB and Test APK
+      - name: Build Release AAB and APK
         working-directory: android-play-build
         run: gradle bundleRelease assembleRelease --no-daemon
-
-      - name: Prepare Downloadable Files
+      - name: Prepare Direct Release Files
         run: |
           mkdir -p release-out
-          cp android-play-build/app/build/outputs/bundle/release/app-release.aab release-out/AZ-Carrom-Arena-PlayStore.aab
-          cp android-play-build/app/build/outputs/apk/release/app-release.apk release-out/AZ-Carrom-Arena-Test.apk
-
-      - name: Upload AAB and APK
-        uses: actions/upload-artifact@v4
+          cp android-play-build/app/build/outputs/apk/release/app-release.apk release-out/AZ-Carrom-Arena.apk
+          cp android-play-build/app/build/outputs/bundle/release/app-release.aab release-out/AZ-Carrom-Arena.aab
+      - name: Publish Direct Download to GitHub Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: AZ-Carrom-Arena-Release
-          path: release-out/*
-          retention-days: 14
+          tag_name: v${{ github.event.inputs.version_name || '2.0.2' }}
+          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.0.2' }} (Play Ready)
+          body: |
+            Direct downloads (NO ZIP):
+            - **AZ-Carrom-Arena.apk** — Direct Android install (updates your existing app)
+            - **AZ-Carrom-Arena.aab** — Google Play Console upload bundle
+          files: |
+            release-out/AZ-Carrom-Arena.apk
+            release-out/AZ-Carrom-Arena.aab
+          make_latest: true

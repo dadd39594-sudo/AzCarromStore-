@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-const APP_ID = 'com.azcarromarena.play';
+const APP_ID = 'com.azcarromstore.app';
 const APP_NAME = 'AZ Carrom Arena';
 const WEB_CLIENT_ID = '329574371848-rtjk8o9geqe3d9uupa8c99cbi7htlr7p.apps.googleusercontent.com';
 
@@ -10,11 +10,11 @@ const ADMOB_APP_ID = (process.env.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942
 const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.0.0').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '200').replace(/[^0-9]/g, '')) || 200;
+const versionName = (process.env.APP_VERSION_NAME || '2.0.2').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2002').replace(/[^0-9]/g, '')) || 2002;
 
 const OUT = 'android-play-build';
-const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromarena/play`;
+const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
 const dirs = [
   JAVA_DIR,
   `${OUT}/app/src/main/res/values`,
@@ -353,7 +353,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         createNotificationChannel();
         requestNativeNotifPermission();
-        initAdMobAndBilling();
+        // AdMob & Billing init after WebView loads
 
         GoogleSignInOptions gso = new GoogleSignInOptions.Builder(GoogleSignInOptions.DEFAULT_SIGN_IN)
             .requestIdToken(WEB_CLIENT_ID)
@@ -422,7 +422,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
         ws.setSupportMultipleWindows(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
 
         String cleanUa = ws.getUserAgentString().replace("; wv", "").replace("Version/4.0 ", "");
         ws.setUserAgentString(cleanUa);
@@ -525,6 +525,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
         String startRoute = getRouteFromIntent(getIntent());
         webView.loadUrl("https://" + VIRTUAL_HOST + "/" + startRoute);
+        webView.postDelayed(this::initAdMobAndBilling, 1500L);
         checkForPlayStoreUpdate();
     }
 
