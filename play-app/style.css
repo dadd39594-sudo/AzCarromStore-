@@ -10784,3 +10784,43 @@ body {
     bottom: 5px !important;
 }
 /* AZ_PLAY_NAV_BAR_FIX_V2_0_3_END */
+
+/* AZ_PLAY_PRIZE_BOOST_V2_0_4_START */
+.ec-spotlight {
+    grid-template-columns: 1.7fr 0.72fr !important;
+    gap: 10px !important;
+}
+.ec-prize-main {
+    padding: 13px 15px !important;
+    border-radius: 17px !important;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.24) 0%, rgba(217, 119, 6, 0.09) 100%) !important;
+    border: 1.5px solid rgba(251, 191, 36, 0.68) !important;
+    box-shadow: var(--neu-shadow-in), 0 0 18px rgba(251, 191, 36, 0.22) !important;
+}
+.ec-prize-main .ec-spot-label {
+    font-size: 0.7rem !important;
+    letter-spacing: 0.07em !important;
+    margin-bottom: 4px !important;
+}
+.ec-prize-value {
+    font-size: 1.38rem !important;
+    font-weight: 900 !important;
+    line-height: 1.2 !important;
+    letter-spacing: -0.015em !important;
+    color: #fef08a !important;
+    text-shadow: 0 0 14px rgba(251, 191, 36, 0.48) !important;
+    white-space: normal !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+}
+:is(body.light-mode, html.light-mode body) .ec-prize-value {
+    color: #92400e !important;
+    text-shadow: none !important;
+}
+.ec-extra-pill {
+    padding: 6px 12px !important;
+    font-size: 0.78rem !important;
+    border-color: rgba(251, 191, 36, 0.4) !important;
+}
+/* AZ_PLAY_PRIZE_BOOST_V2_0_4_END */

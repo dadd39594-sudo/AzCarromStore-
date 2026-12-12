@@ -10,8 +10,8 @@ const ADMOB_APP_ID = (process.env.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942
 const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.0.3').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2003').replace(/[^0-9]/g, '')) || 2003;
+const versionName = (process.env.APP_VERSION_NAME || '2.0.4').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2004').replace(/[^0-9]/g, '')) || 2004;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -19,6 +19,9 @@ const dirs = [
   JAVA_DIR,
   `${OUT}/app/src/main/res/values`,
   `${OUT}/app/src/main/res/drawable`,
+  `${OUT}/app/src/main/res/mipmap-mdpi`,
+  `${OUT}/app/src/main/res/mipmap-hdpi`,
+  `${OUT}/app/src/main/res/mipmap-xhdpi`,
   `${OUT}/app/src/main/res/mipmap-xxhdpi`,
   `${OUT}/app/src/main/res/mipmap-xxxhdpi`,
   `${OUT}/app/src/main/assets`
@@ -34,6 +37,9 @@ const icon512 = fs.existsSync('play-app/icon-512.png') ? 'play-app/icon-512.png'
 const icon192 = fs.existsSync('play-app/icon-192.png') ? 'play-app/icon-192.png' : icon512;
 
 fs.copyFileSync(icon512, `${OUT}/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png`);
+fs.copyFileSync(icon192, `${OUT}/app/src/main/res/mipmap-mdpi/ic_launcher.png`);
+fs.copyFileSync(icon192, `${OUT}/app/src/main/res/mipmap-hdpi/ic_launcher.png`);
+fs.copyFileSync(icon192, `${OUT}/app/src/main/res/mipmap-xhdpi/ic_launcher.png`);
 fs.copyFileSync(icon192, `${OUT}/app/src/main/res/mipmap-xxhdpi/ic_launcher.png`);
 fs.copyFileSync(icon512, `${OUT}/app/src/main/res/drawable/splash_logo.png`);
 
