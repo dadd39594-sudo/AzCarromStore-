@@ -393,6 +393,25 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         splashRing.animateTo(72f, 950L, null);
         splashContainer.postDelayed(this::finishSplashGracefully, 4200L);
         setContentView(root);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int l = 0, t = 0, r = 0, b = 0;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets sys = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout()
+                    | android.view.WindowInsets.Type.ime()
+                );
+                l = sys.left; t = sys.top; r = sys.right; b = sys.bottom;
+            } else {
+                l = insets.getSystemWindowInsetLeft();
+                t = insets.getSystemWindowInsetTop();
+                r = insets.getSystemWindowInsetRight();
+                b = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(l, t, r, b);
+            return insets;
+        });
+        root.requestApplyInsets();
 
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);

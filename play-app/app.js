@@ -12981,21 +12981,27 @@ function getVipDaysLeftLabel() {
 function syncPlayVipAndDeleteUi() {
     const isSignedIn = Boolean(auth.currentUser && currentUserProfile);
     const delCard = document.getElementById('playDeleteAccountCard');
-    if (delCard) delCard.classList.toggle('hidden', !isSignedIn);
+    if (delCard && delCard.classList.contains('hidden') !== !isSignedIn) {
+        delCard.classList.toggle('hidden', !isSignedIn);
+    }
 
     const vipActive = isCurrentUserVip();
     const vipBadge = document.getElementById('vipActiveBadge');
     const vipSub = document.getElementById('settingsVipSub');
     const vipBtn = document.getElementById('btnBuyVipWeekly');
-    if (vipBadge) vipBadge.classList.toggle('hidden', !vipActive);
-    if (vipSub) {
-        vipSub.textContent = vipActive
-            ? ('Zero Ads Active • ' + getVipDaysLeftLabel())
-            : '₹29/Week • Zero Ads + VIP Badge';
+    if (vipBadge && vipBadge.classList.contains('hidden') !== !vipActive) {
+        vipBadge.classList.toggle('hidden', !vipActive);
     }
+    const nextSub = vipActive
+        ? ('Zero Ads Active • ' + getVipDaysLeftLabel())
+        : '₹29/Week • Zero Ads + VIP Badge';
+    if (vipSub && vipSub.textContent !== nextSub) {
+        vipSub.textContent = nextSub;
+    }
+    const nextBtn = vipActive ? 'Active ✓' : '₹29/wk';
     if (vipBtn) {
-        vipBtn.textContent = vipActive ? 'Active ✓' : '₹29/wk';
-        vipBtn.disabled = vipActive;
+        if (vipBtn.textContent !== nextBtn) vipBtn.textContent = nextBtn;
+        if (vipBtn.disabled !== vipActive) vipBtn.disabled = vipActive;
     }
 }
 
@@ -13017,7 +13023,6 @@ function requestPlayRewardedAd() {
             }
             return;
         }
-        // Web preview fallback (only when testing outside Android APK/AAB)
         let left = 3;
         const ov = ensureCustomDialogModal();
         const box = document.getElementById('azCustomDialogBox');
@@ -13130,7 +13135,6 @@ function syncJoinModalPlayGateUi() {
         if (vipBtn) vipBtn.classList.remove('hidden');
     }
 
-    // Intercept Join button click if ads aren't completed yet
     if (confirmBtn && !confirmBtn.dataset.playGateBound) {
         confirmBtn.dataset.playGateBound = '1';
         confirmBtn.addEventListener('click', (e) => {
@@ -13147,7 +13151,6 @@ function syncJoinModalPlayGateUi() {
     }
 }
 
-// Bracket Quick Round-Jump + Find My Match Navigation (Essential for 32/48/64 Players!)
 function renderBracketQuickNavBar() {
     const navEl = document.getElementById('bracketQuickNav');
     const stageEl = document.getElementById('tourneyBracketStage');
@@ -13194,7 +13197,6 @@ function renderBracketQuickNavBar() {
     navEl.classList.remove('hidden');
 }
 
-// Mandatory Google Play Account Deletion Handler
 async function handleDeleteMyAccountFlow() {
     if (!auth.currentUser) return;
     const ok = await showCustomConfirm({
@@ -13208,23 +13210,19 @@ async function handleDeleteMyAccountFlow() {
     if (!ok) return;
 
     const uid = auth.currentUser.uid;
-    try {
-        await deleteDoc(doc(db, "users", uid));
-    } catch (e) {
-        console.warn('Firestore user delete warning:', e);
-    }
+    try { await deleteDoc(doc(db, "users", uid)); } catch (e) {}
     try {
         localStorage.removeItem('az_cache_user_profile');
         localStorage.removeItem('az_hdr_cache');
         currentUserProfile = null;
         await signOut(auth);
+        syncPlayVipAndDeleteUi();
         showCustomAlert({ icon: '✅', title: 'Account Deleted', message: 'Your AZ Carrom Arena profile data has been permanently removed.' });
     } catch (e) {
         showCustomAlert('Could not finish sign-out. Please restart the app.');
     }
 }
 
-// Mandatory Google Play User-Generated Content Report Player Helper
 async function submitPlayerReport(targetUid, targetName) {
     if (!auth.currentUser) {
         openUniversalLoginModal();
@@ -13254,7 +13252,6 @@ async function submitPlayerReport(targetUid, targetName) {
     }
 }
 
-// Wire Play Store UI hooks cleanly via MutationObserver & event delegation (zero breakage!)
 function initPlayStoreExtensions() {
     document.addEventListener('click', async (e) => {
         if (e.target.closest('#btnBuyVipWeekly') || e.target.closest('#tjVipSkipBtn')) {
@@ -13280,33 +13277,30 @@ function initPlayStoreExtensions() {
         }
     });
 
-    // Reset ad counter each time Join Modal opens, refresh Bracket Quick-Nav, and inject Report button into Scout/Profile popups
-    const obs = new MutationObserver(() => {
+    let lastJoinOpen = false;
+    let lastBracketKey = '';
+    setInterval(() => {
         syncPlayVipAndDeleteUi();
 
         const jm = document.getElementById('tourneyJoinModal');
-        if (jm) {
-            const isOpen = !jm.classList.contains('hidden');
-            if (isOpen && jm.dataset.playWasOpen !== '1') {
-                jm.dataset.playWasOpen = '1';
-                __azJoinAdsWatched = 0;
-                syncJoinModalPlayGateUi();
-            } else if (!isOpen) {
-                jm.dataset.playWasOpen = '0';
-            }
+        const isOpen = Boolean(jm && !jm.classList.contains('hidden'));
+        if (isOpen && !lastJoinOpen) {
+            __azJoinAdsWatched = 0;
+            syncJoinModalPlayGateUi();
         }
+        lastJoinOpen = isOpen;
 
         const stage = document.getElementById('tourneyBracketStage');
-        if (stage && stage.querySelector('.tb-tree')) {
+        if (stage) {
             const cols = stage.querySelectorAll('.tb-round-col').length;
-            if (stage.dataset.lastQnavCols !== String(cols)) {
-                stage.dataset.lastQnavCols = String(cols);
+            const bKey = String(__azActiveBracketTourneyId || '') + '_' + cols;
+            if (cols > 0 && bKey !== lastBracketKey) {
+                lastBracketKey = bKey;
                 renderBracketQuickNavBar();
             }
         }
 
-        // Inject Play Store Report Player button in Public Player Scout Popup (only when viewing other players)
-        const scoutCard = document.querySelector('#azPlayerScoutModal .az-scout-card');
+        const scoutCard = document.querySelector('#azPlayerScoutModal:not(.hidden) .az-scout-card');
         if (scoutCard && !scoutCard.querySelector('#azScoutEditSelfBtn') && !scoutCard.querySelector('.az-report-player-btn')) {
             const pName = scoutCard.querySelector('.az-scout-name')?.textContent || 'Player';
             const repBtn = document.createElement('button');
@@ -13316,10 +13310,8 @@ function initPlayStoreExtensions() {
             repBtn.onclick = () => submitPlayerReport('', pName);
             scoutCard.appendChild(repBtn);
         }
-    });
-    obs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    }, 350);
 
-    // Query active Play Billing subscription on startup
     if (window.AZPlayBilling && typeof window.AZPlayBilling.queryActiveVip === 'function') {
         setTimeout(() => { try { window.AZPlayBilling.queryActiveVip(); } catch (e) {} }, 1800);
     }
