@@ -8,10 +8,11 @@ const WEB_CLIENT_ID = '329574371848-rtjk8o9geqe3d9uupa8c99cbi7htlr7p.apps.google
 // Google Official Test IDs by default (Swap with your live AdMob IDs via env vars before production release!)
 const ADMOB_APP_ID = (process.env.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713').trim();
 const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917').trim();
+const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.1.0').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2100').replace(/[^0-9]/g, '')) || 2100;
+const versionName = (process.env.APP_VERSION_NAME || '2.1.1').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2110').replace(/[^0-9]/g, '')) || 2110;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -295,6 +296,12 @@ import com.google.android.gms.ads.FullScreenContentCallback;
 import com.google.android.gms.ads.LoadAdError;
 import com.google.android.gms.ads.MobileAds;
 import com.google.android.gms.ads.rewarded.RewardedAd;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
+import android.os.SystemClock;
+import com.google.android.gms.ads.interstitial.InterstitialAd;
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback;
 import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback;
 import com.google.android.gms.auth.api.signin.GoogleSignIn;
 import com.google.android.gms.auth.api.signin.GoogleSignInAccount;
@@ -320,6 +327,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private static final String PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=${APP_ID}";
     private static final String WEB_CLIENT_ID = "${WEB_CLIENT_ID}";
     private static final String ADMOB_REWARDED_ID = "${ADMOB_REWARDED_ID}";
+    private static final String ADMOB_INTERSTITIAL_ID = "${ADMOB_INTERSTITIAL_ID}";
     private static final String VIP_SUB_ID = "${VIP_SUB_ID}";
 
     private static final int RC_GOOGLE_SIGN_IN = 9001;
@@ -347,6 +355,10 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private boolean isCheckingUpdate = false;
     private RewardedAd loadedRewardedAd;
     private boolean isLoadingAd = false;
+    private InterstitialAd loadedInterstitialAd;
+    private boolean isLoadingInterstitial = false;
+    private boolean isInterstitialOnScreen = false;
+    private long interstitialShownAtMonoMs = 0L;
     private BillingClient billingClient;
     private boolean isBillingConnected = false;
 
@@ -542,7 +554,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     // ================= ADMOB REWARDED ADS & GOOGLE PLAY BILLING v7 =================
     private void initAdMobAndBilling() {
         try {
-            MobileAds.initialize(this, status -> runOnUiThread(this::preloadRewardedAd));
+            MobileAds.initialize(this, status -> runOnUiThread(() -> { preloadRewardedAd(); preloadInterstitialAd(); }));
         } catch (Throwable ignored) {}
 
         try {
@@ -570,6 +582,66 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 isLoadingAd = false;
             }
         });
+    }
+
+    private void preloadInterstitialAd() {
+        if (isLoadingInterstitial || loadedInterstitialAd != null) return;
+        isLoadingInterstitial = true;
+        AdRequest req = new AdRequest.Builder().build();
+        InterstitialAd.load(this, ADMOB_INTERSTITIAL_ID, req, new InterstitialAdLoadCallback() {
+            @Override
+            public void onAdLoaded(InterstitialAd ad) {
+                loadedInterstitialAd = ad;
+                isLoadingInterstitial = false;
+            }
+            @Override
+            public void onAdFailedToLoad(LoadAdError err) {
+                loadedInterstitialAd = null;
+                isLoadingInterstitial = false;
+            }
+        });
+    }
+
+    private void deliverInterstitialResultToJs(boolean completed, long elapsedMs) {
+        runOnUiThread(() -> {
+            if (webView == null) return;
+            webView.evaluateJavascript(
+                "if(window.__azOnPlayInterstitialDone)window.__azOnPlayInterstitialDone(" + completed + "," + elapsedMs + ");",
+                null
+            );
+        });
+    }
+
+    private boolean isDeviceOnlineNative() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            if (Build.VERSION.SDK_INT >= 23) {
+                android.net.Network nw = cm.getActiveNetwork();
+                if (nw == null) return false;
+                NetworkCapabilities caps = cm.getNetworkCapabilities(nw);
+                return caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            } else {
+                NetworkInfo ni = cm.getActiveNetworkInfo();
+                return ni != null && ni.isConnected();
+            }
+        } catch (Throwable e) {
+            return true;
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (loadedInterstitialAd == null) preloadInterstitialAd();
+        if (loadedRewardedAd == null) preloadRewardedAd();
+        if (webView != null && !isInterstitialOnScreen) {
+            webView.postDelayed(() -> {
+                if (webView != null && !isInterstitialOnScreen) {
+                    webView.evaluateJavascript("if(window.__azOnAppResumedForAdCheck)window.__azOnAppResumedForAdCheck();", null);
+                }
+            }, 650L);
+        }
     }
 
     private void deliverAdResultToJs(boolean earned, String msg) {
@@ -1064,6 +1136,61 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     public class PlayAdsBridge {
         @JavascriptInterface
         public boolean isRewardedAdReady() { return loadedRewardedAd != null; }
+
+        @JavascriptInterface
+        public boolean isInterstitialReady() { return loadedInterstitialAd != null; }
+
+        @JavascriptInterface
+        public void preloadInterstitialIfNeeded() { runOnUiThread(MainActivity.this::preloadInterstitialAd); }
+
+        @JavascriptInterface
+        public long getMonotonicMs() { return SystemClock.elapsedRealtime(); }
+
+        @JavascriptInterface
+        public boolean isNetworkConnected() { return isDeviceOnlineNative(); }
+
+        @JavascriptInterface
+        public void setPendingAdFlag(boolean pending) {
+            getSharedPreferences("az_ad_guard", MODE_PRIVATE).edit().putBoolean("pending_interstitial", pending).apply();
+        }
+
+        @JavascriptInterface
+        public boolean getPendingAdFlag() {
+            return getSharedPreferences("az_ad_guard", MODE_PRIVATE).getBoolean("pending_interstitial", false);
+        }
+
+        @JavascriptInterface
+        public void showInterstitialAd() {
+            runOnUiThread(() -> {
+                if (loadedInterstitialAd == null) {
+                    preloadInterstitialAd();
+                    deliverInterstitialResultToJs(false, 0L);
+                    return;
+                }
+                final InterstitialAd ad = loadedInterstitialAd;
+                loadedInterstitialAd = null;
+                isInterstitialOnScreen = true;
+                interstitialShownAtMonoMs = SystemClock.elapsedRealtime();
+                ad.setFullScreenContentCallback(new FullScreenContentCallback() {
+                    @Override public void onAdDismissedFullScreenContent() {
+                        isInterstitialOnScreen = false;
+                        long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - interstitialShownAtMonoMs);
+                        boolean validView = elapsed >= 4000L;
+                        if (validView) {
+                            getSharedPreferences("az_ad_guard", MODE_PRIVATE).edit().putBoolean("pending_interstitial", false).apply();
+                        }
+                        preloadInterstitialAd();
+                        deliverInterstitialResultToJs(validView, elapsed);
+                    }
+                    @Override public void onAdFailedToShowFullScreenContent(AdError adError) {
+                        isInterstitialOnScreen = false;
+                        preloadInterstitialAd();
+                        deliverInterstitialResultToJs(false, 0L);
+                    }
+                });
+                ad.show(MainActivity.this);
+            });
+        }
 
         @JavascriptInterface
         public void showRewardedAd() {

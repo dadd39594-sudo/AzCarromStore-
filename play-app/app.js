@@ -49,25 +49,7 @@ const auth = getAuth(app);
 let storeSettings = {
     whatsapp: "919876543210",
     telegram: "@AZCarromAdmin",
-    emailWebhookUrl: "",
-    adTitle: "AZ Carrom VIP Sponsor",
-    adPoints: 10,
-    adCooldownSec: 30,
-    adDailyLimit: 25,
-    socialBarEnabled: false,
-    socialBarScript: "",
-    adMediaUrl: "",
-    adScriptCode: "",
-    adCtaUrl: "https://t.me/AZCarromAdmin",
-    upiEnabled: false,
-    upiId: "",
-    upiName: "AZ Carrom Store",
-    upiQrUrl: "",
-    autoPayEnabled: false,
-    autoPayApiUrl: "",
-    autoPayVerifyUrl: "",
-    autoPayApiKey: "",
-    autoPaySecret: ""
+    emailWebhookUrl: ""
 };
 let products = [];
 let giveaways = [];
@@ -79,15 +61,15 @@ let myTaskSubsUnsub = null;
 let adminTaskSubsUnsub = null;
 let socialLinks = [];
 let allUsers = [];
-let orders = [];
-let keyStock = [];
-let myOrders = [];
-let keyStockUnsubscribe = null;
-let myOrdersUnsubscribe = null;
-let activeOrderWatchUnsub = null;
-let ordersUnsubscribe = null;
-let upiQrTimerInterval = null;
-let upiQrExpired = false;
+
+
+
+
+
+
+
+
+
 let publicStockMap = { counts: {}, countsByName: {}, byProduct: {}, byProductName: {} };
 let __azLastSyncedStockJson = "";
 let __azHistoryFilter = "all";
@@ -126,29 +108,31 @@ function loadCache(key) {
     }
 }
 
+function renderProductsHome() {}
+function renderGiveawaysUser() {}
+function renderEarnTasks() {}
+function renderEarnRewards() {}
+function updatePurchaseHistoryBadges() {}
+function checkUrlCopyKeyParam() {}
+function startUserAndAdminKeyListeners() {}
+function stopUserAndAdminKeyListeners() {}
+function syncPaymentGatewayInputs() {}
+function injectSocialBarIfAllowed() {}
+function stopUpiQrTimer() {}
+function setupAdAntiAutoClickerListeners() {}
+function closeProductModal() {}
+function openPurchaseHistoryModal() {}
+function closePurchaseHistoryModal() {}
+
 function hydrateCachedState() {
-    const cachedProducts = loadCache('az_cache_products');
-    const cachedGiveaways = loadCache('az_cache_giveaways');
-    const cachedRewards = loadCache('az_cache_rewards');
-    const cachedTasks = loadCache('az_cache_tasks');
     const cachedUsers = loadCache('az_cache_users');
     const cachedSocials = loadCache('az_cache_socials');
     const cachedSettings = loadCache('az_cache_settings');
-    const cachedStock = loadCache('az_cache_stock');
-    if (cachedStock && typeof cachedStock === 'object') publicStockMap = { counts: {}, countsByName: {}, byProduct: {}, byProductName: {}, ...cachedStock };
     const cachedProfile = loadCache('az_cache_user_profile');
-    if (Array.isArray(cachedProducts)) { products = cachedProducts; isProductsLoaded = true; }
-    if (Array.isArray(cachedGiveaways)) { giveaways = cachedGiveaways; isGiveawaysLoaded = true; }
-    if (Array.isArray(cachedRewards)) { rewards = cachedRewards; isRewardsLoaded = true; }
-    if (Array.isArray(cachedTasks)) { tasks = cachedTasks; }
     if (Array.isArray(cachedUsers)) allUsers = cachedUsers;
     if (Array.isArray(cachedSocials)) socialLinks = cachedSocials;
     if (cachedSettings && typeof cachedSettings === 'object') storeSettings = { ...storeSettings, ...cachedSettings };
     if (cachedProfile && typeof cachedProfile === 'object') currentUserProfile = cachedProfile;
-    renderProductsHome();
-    renderGiveawaysUser();
-    renderEarnTasks();
-    renderEarnRewards();
     renderLeaderboard();
     renderFloatingSocials();
     updateAllUserUI();
@@ -810,7 +794,7 @@ function openUniversalLoginModal() {
             '<button type="button" id="azUniLoginClose" class="az-rankup-close-red" aria-label="Close">✕</button>' +
             '<div style="font-size:2.3rem; margin-bottom:8px;">🎮</div>' +
             '<h3 class="pprof-name" style="font-size:1.15rem; margin-bottom:6px;">Sign In</h3>' +
-            '<p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.5;">Sign in to sync profile, points &amp; orders.</p>' +
+            '<p style="font-size:0.82rem; color:var(--text-secondary); margin-bottom:18px; line-height:1.5;">Sign in to sync profile, stats &amp; brackets.</p>' +
             '<button type="button" id="azUniGoogleBtn" class="cyber-btn" style="background:#ffffff; color:#0f172a; font-weight:700;">' +
                 '<svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>' +
                 'Sign in with Google' +
@@ -1572,7 +1556,7 @@ async function triggerEmailWebhook(payload) {
                 ...payload,
                 noReply: true,
                 adminEmail: ALLOWED_ADMIN_EMAIL,
-                storeName: "AZ Carrom Store",
+                storeName: "AZ Carrom Arena",
                 timestamp: new Date().toISOString()
             })
         });
@@ -1595,8 +1579,8 @@ function dispatchNewPostEmailAlert(category, itemTitle, itemDesc) {
         title: itemTitle,
         description: itemDesc,
         recipients: recipientEmails,
-        subject: `🔥 New ${category} Added on AZ Carrom Store: ${itemTitle}`,
-        message: `Hello AZ Carrom Community! A new ${category} ("${itemTitle}") is now live on AZ Carrom Store. Visit https://azcarromstore.onrender.com to check it out! (Automated No-Reply Alert)`
+        subject: `🔥 New ${category} Added on AZ Carrom Arena: ${itemTitle}`,
+        message: `Hello AZ Carrom Community! A new ${category} ("${itemTitle}") is now live on AZ Carrom Arena. Visit https://azcarromstore.onrender.com to check it out! (Automated No-Reply Alert)`
     });
 }
 
@@ -1631,22 +1615,7 @@ function renderSkeletons(container) {
 // =========================================================================
 // 6. HISTORY API MODAL CLOSE & HARDWARE BACK BUTTON HANDLER
 // =========================================================================
-function closeProductModal(isFromPopState = false) {
-    stopUpiQrTimer();
-    if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
-    const buySheet = document.getElementById('buyCheckoutSheet');
-    if (buySheet) buySheet.classList.add('hidden');
 
-    const modal = document.getElementById('productModal');
-    if (!modal || modal.classList.contains('hidden')) return;
-
-    modal.classList.add('hidden');
-    document.body.classList.remove('modal-open-lock');
-
-    if (!isFromPopState && window.location.hash === '#modal_open') {
-        history.back();
-    }
-}
 
 window.addEventListener('popstate', () => {
     const prodModal = document.getElementById('productModal');
@@ -1914,7 +1883,7 @@ function dispatchStoreNotification(title, body, iconSrc, href, tagId) {
     // 2. If running inside Standalone Android APK, fire native OS notification directly
     if (isNativeAndroidApp()) {
         try {
-            window.AZAndroidBridge.notify(String(title || 'AZ Carrom Store'), String(body || ''), String(href || 'index.html'));
+            window.AZAndroidBridge.notify(String(title || 'AZ Carrom Arena'), String(body || ''), String(href || 'index.html'));
         } catch (err) {}
         return;
     }
@@ -1958,7 +1927,7 @@ function initNotificationPrompt() {
                     '<div class="anp-icon">🔔</div>' +
                     '<div class="anp-text">' +
                         '<div class="anp-title">Enable Live Alerts?</div>' +
-                        '<div class="anp-sub">New products, drops &amp; keys.</div>' +
+                        '<div class="anp-sub">New tournaments, brackets &amp; match alerts.</div>' +
                     '</div>' +
                 '</div>' +
                 '<div class="anp-actions">' +
@@ -1981,7 +1950,7 @@ function initNotificationPrompt() {
                 const pushSwitch = document.getElementById('togglePushSwitch');
                 if (pushSwitch) pushSwitch.checked = (perm === 'granted');
                 if (perm === 'granted') {
-                    showInAppNotifToast('Notifications Enabled ✓', 'You will now receive instant store & drop alerts.', 'images/Logo.png', window.location.pathname);
+                    showInAppNotifToast('Notifications Enabled ✓', 'You will now receive instant tournament & arena alerts.', 'images/Logo.png', window.location.pathname);
                 }
             } catch (e) {}
             closeSheet(true);
@@ -1996,38 +1965,11 @@ function evaluateNotificationsAndFeed() {
     const lastSeenTime = parseInt(localStorage.getItem('az_last_seen_time') || '0', 10);
 
     const combinedItems = [
-        ...products.map(p => ({
-            id: `prod_${p.id}`,
-            rawId: p.id,
-            type: 'Product',
-            title: p.name || 'New Product',
-            img: p.img || 'images/Logo.png',
-            createdAt: p.createdAt || 0,
-            href: 'index.html'
-        })),
-        ...(typeof limitedOffers !== 'undefined' && Array.isArray(limitedOffers) ? limitedOffers.filter(o => (Number(o.expiresAt) || 0) > Date.now()) : []).map(o => ({
-            id: `offer_${o.id}`,
-            rawId: o.id,
-            type: 'Offer',
-            title: (o.name || 'Limited Offer') + (o.price ? (' • ' + o.price) : ''),
-            img: o.img || 'images/Logo.png',
-            createdAt: o.createdAt || 0,
-            href: 'index.html'
-        })),
-        ...giveaways.map(g => ({
-            id: `give_${g.id}`,
-            rawId: g.id,
-            type: 'Giveaway',
-            title: g.title || 'New Giveaway Drop',
-            img: g.img || 'images/Logo.png',
-            createdAt: g.createdAt || 0,
-            href: 'giveaway.html'
-        })),
         ...(typeof tournaments !== 'undefined' && Array.isArray(tournaments) ? tournaments : []).map(t => ({
             id: `tourney_${t.id}`,
             rawId: t.id,
             type: 'Tournament',
-            title: t.title || 'Carrom Tournament',
+            title: t.title || 'Arena Tournament',
             img: t.bannerUrl || t.sponsorLogo || 'images/Logo.png',
             createdAt: t.createdAt || 0,
             href: 'earn.html'
@@ -2053,25 +1995,12 @@ function evaluateNotificationsAndFeed() {
     if (!__azInitialNotifHydrated) {
         combinedItems.forEach(item => notifiedItemIds.add(item.id));
         __azInitialNotifHydrated = true;
-    } else {
-        unseenItems.forEach(item => {
-            if (!notifiedItemIds.has(item.id)) {
-                notifiedItemIds.add(item.id);
-                if (item.type === 'Tournament') return;
-                const heading = item.type === 'Product'
-                    ? '🛒 New Product Added!'
-                    : item.type === 'Offer'
-                        ? '🔥 Limited Offer Live!'
-                        : '🎁 New Giveaway Drop!';
-                dispatchStoreNotification(heading, item.title, item.img, item.href, item.id);
-            }
-        });
     }
 
     if (notifList) {
         const recentItems = combinedItems.slice(0, 8);
         if (recentItems.length === 0) {
-            notifList.innerHTML = `<p class="notif-empty">No recent drops or products yet.</p>`;
+            notifList.innerHTML = `<p class="notif-empty">No recent tournament updates yet.</p>`;
         } else {
             notifList.innerHTML = '';
             recentItems.forEach(item => {
@@ -2080,15 +2009,13 @@ function evaluateNotificationsAndFeed() {
                 a.className = 'notif-item';
                 const badgeHtml = isItemNew(item.createdAt, item.id) ? `<span class="new-badge">NEW 🔥</span>` : '';
                 a.innerHTML = `
-                    <img src="${escapeHtml(item.img)}" class="notif-item-img" alt="${escapeHtml(item.title)}" onerror="this.src='https://placehold.co/60x60/0f1526/00f3ff?text=AZ'">
+                    <img src="${escapeHtml(item.img)}" class="notif-item-img" alt="${escapeHtml(item.title)}" onerror="this.src='images/Logo.png'">
                     <div class="notif-item-info">
                         <div class="notif-item-title">${escapeHtml(item.title)} ${badgeHtml}</div>
                         <div class="notif-item-meta">${escapeHtml(item.type)} • ${formatRelativeTime(item.createdAt)}</div>
                     </div>
                 `;
-                a.addEventListener('click', () => {
-                    markItemsSeen(item.id, true);
-                });
+                a.addEventListener('click', () => markItemsSeen(item.id, false));
                 notifList.appendChild(a);
             });
         }
@@ -2158,52 +2085,22 @@ function startUsersListener(ownerMode = false) {
 }
 
 function loadDataFromFirestore() {
-    // 1. Listen to Store & Ad Settings
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
         if (docSnap.exists()) {
-            storeSettings = { ...storeSettings, ...docSnap.data() };
+            const d = docSnap.data() || {};
+            storeSettings = {
+                ...storeSettings,
+                whatsapp: d.whatsapp || storeSettings.whatsapp,
+                telegram: d.telegram || storeSettings.telegram,
+                emailWebhookUrl: d.emailWebhookUrl || ''
+            };
             saveCache('az_cache_settings', storeSettings);
-            injectSocialBarIfAllowed();
-            syncPaymentGatewayInputs();
-        } else if (isSuperAdmin()) {
-            setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
         }
-        
-        if (document.getElementById('setWhatsapp')) {
-            document.getElementById('setWhatsapp').value = storeSettings.whatsapp || '';
-        }
-        if (document.getElementById('setTelegram')) {
-            document.getElementById('setTelegram').value = storeSettings.telegram || '';
-        }
-        if (document.getElementById('setEmailWebhook')) {
-            document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
-        }
-        if (document.getElementById('setAdTitle') && !document.getElementById('rewEditId')?.value) {
-            document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
-        }
-        if (document.getElementById('setAdPoints') && !document.getElementById('rewEditId')?.value) {
-            document.getElementById('setAdPoints').value = storeSettings.adPoints || 10;
-        }
-        if (document.getElementById('setAdMediaUrl') && !document.getElementById('rewEditId')?.value) {
-            document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
-            if (document.getElementById('setAdScriptCode')) {
-                document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
-            if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
-            if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
-            if (document.getElementById('setSocialBarEnabled')) document.getElementById('setSocialBarEnabled').checked = Boolean(storeSettings.socialBarEnabled);
-            if (document.getElementById('setSocialBarScript')) document.getElementById('setSocialBarScript').value = storeSettings.socialBarScript || '';
-            updateAdRotationCountUI();
-            }
-        }
-        if (document.getElementById('setAdCtaUrl')) {
-            document.getElementById('setAdCtaUrl').value = storeSettings.adCtaUrl || '';
-        }
-        if (document.getElementById('adPointsBtnLabel')) {
-            document.getElementById('adPointsBtnLabel').textContent = String(storeSettings.adPoints || 10);
-        }
-    }, (error) => console.error("Error fetching settings snapshot:", error));
+        if (document.getElementById('setWhatsapp')) document.getElementById('setWhatsapp').value = storeSettings.whatsapp || '';
+        if (document.getElementById('setTelegram')) document.getElementById('setTelegram').value = storeSettings.telegram || '';
+        if (document.getElementById('setEmailWebhook')) document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
+    }, (error) => console.warn("Settings snapshot warning:", error.code || error.message));
 
-    // 1A. Listen to Live Custom Avatars & Frames (settings/cosmetics)
     onSnapshot(doc(db, "settings", "cosmetics"), (docSnap) => {
         if (docSnap.exists()) {
             const d = docSnap.data() || {};
@@ -2215,118 +2112,25 @@ function loadDataFromFirestore() {
         }
     }, (error) => console.warn("Cosmetics listener skipped:", error.code || error.message));
 
-    // 1B. Listen to Public Stock Counts (Zero Key Exposure, Instant Live Stock)
-    onSnapshot(doc(db, "settings", "stockCounts"), (docSnap) => {
-        if (docSnap.exists()) {
-            const d = docSnap.data() || {};
-            publicStockMap = {
-                counts: d.counts || {},
-                countsByName: d.countsByName || {},
-                byProduct: d.byProduct || {},
-                byProductName: d.byProductName || {}
-            };
-            saveCache('az_cache_stock', publicStockMap);
-            if (document.getElementById('productList')) renderProductsHome();
-        }
-    }, (error) => console.warn("Stock counts listener skipped:", error.code || error.message));
-
-    // 2. Listen to Products
-    if (!isProductsLoaded) renderSkeletons(document.getElementById('productList'));
-    productLoadTimeoutId = window.setTimeout(() => {
-        if (!isProductsLoaded) {
-            productsLoadError = products.length ? null : { code: "timeout" };
-            isProductsLoaded = true;
-            if (document.getElementById("productList")) renderProductsHome();
-            if (document.getElementById("adminProductList")) renderAdminProducts();
-        }
-    }, 12000);
-    onSnapshot(collection(db, "products"), (snapshot) => {
-        isProductsLoaded = true;
-        window.clearTimeout(productLoadTimeoutId);
-        productsLoadError = null;
-        const loaded = [];
-        snapshot.forEach(document => {
-            loaded.push({ id: document.id, ...document.data() });
-        });
-        products = loaded;
-        saveCache('az_cache_products', products);
-        
-        if (document.getElementById('productList')) {
-            renderProductsHome();
-        }
-        if (document.getElementById('adminProductList')) {
-            renderAdminProducts();
-        }
-        if (document.getElementById('keyProdSelect')) {
-            syncKeyStockDropdowns();
-        }
-        evaluateNotificationsAndFeed();
-    }, (error) => {
-        console.error("Error fetching products snapshot:", error);
-        window.clearTimeout(productLoadTimeoutId);
-        productsLoadError = products.length ? null : error;
-        isProductsLoaded = true;
-        if (document.getElementById('adminProductList')) renderAdminProducts();
-        if (document.getElementById('productList')) {
-            renderProductsHome();
-        }
-    });
-
-    // 3. Listen to Giveaways
-    if (!isGiveawaysLoaded) renderSkeletons(document.getElementById('giveawayList'));
-    onSnapshot(collection(db, "giveaways"), (snapshot) => {
-        isGiveawaysLoaded = true;
-        const loaded = [];
-        snapshot.forEach(document => {
-            loaded.push({ id: document.id, ...document.data() });
-        });
-        giveaways = loaded;
-        saveCache('az_cache_giveaways', giveaways);
-        
-        if (document.getElementById('giveawayList')) {
-            renderGiveawaysUser();
-        }
-        if (document.getElementById('adminGiveawayList')) {
-            renderAdminGiveaways();
-        }
-        evaluateNotificationsAndFeed();
-    }, (error) => {
-        console.error("Error fetching giveaways snapshot:", error);
-        isGiveawaysLoaded = true;
-        if (document.getElementById('giveawayList')) {
-            renderGiveawaysUser();
-        }
-    });
-
-    // 4. Legacy Earn Rewards & Tasks listeners removed (saves Firestore reads & RAM)
-    isRewardsLoaded = true;
-
-    // 5. Smart Role-Aware Users Listener (Public: tournament players only | Owner: full directory)
     startUsersListener(isSuperAdmin(auth.currentUser));
-
     initTournamentFirestoreListeners();
-    initOffersFirestoreListener();
 
-    // 6. Listen to Social Links
     onSnapshot(collection(db, "socials"), (snapshot) => {
         socialLinks = [];
-        snapshot.forEach(document => {
-            socialLinks.push({ id: document.id, ...document.data() });
-        });
-        
+        snapshot.forEach(d => socialLinks.push({ id: d.id, ...d.data() }));
         saveCache('az_cache_socials', socialLinks);
         renderFloatingSocials();
         if (document.getElementById('adminSocialList')) {
             renderAdminSocials();
-    renderAdminCosmeticsList();
+            renderAdminCosmeticsList();
         }
-    }, (error) => console.error("Error fetching socials snapshot:", error));
+    }, (error) => console.warn("Socials snapshot warning:", error.code || error.message));
 }
 
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.1.0';
+const AZ_APP_VERSION = '2.1.1';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -2340,10 +2144,10 @@ const __azPrefetchPromises = new Map();
 let __azAdminPageIdx = 0;
 
 const __azRouteMeta = {
-    'index.html':    { title: 'AZ Carrom Store', header: 'AZ Carrom Store', tick: true,  socials: true  },
-    'giveaway.html': { title: 'AZ Carrom Store | Drops', header: 'AZ Carrom Store', tick: true, socials: true },
-    'earn.html':     { title: 'AZ Carrom Store | Tournament', header: 'AZ Carrom Arena', tick: true, socials: true },
-    'admin.html':    { title: 'AZ Carrom Store | Settings', header: 'Settings & Profile', tick: false, socials: false }
+    'index.html':    { title: 'AZ Carrom Arena', header: 'AZ Carrom Arena', tick: true,  socials: true  },
+    'giveaway.html': { title: 'AZ Carrom Arena | Drops', header: 'AZ Carrom Arena', tick: true, socials: true },
+    'earn.html':     { title: 'AZ Carrom Arena | Tournament', header: 'AZ Carrom Arena', tick: true, socials: true },
+    'admin.html':    { title: 'AZ Carrom Arena | Settings', header: 'Settings & Profile', tick: false, socials: false }
 };
 
 function isEditableElement(el) {
@@ -2821,7 +2625,7 @@ function onSpaRouteSettled(route) {
         injectSocialBarIfAllowed();
     } else if (route === 'admin.html') {
         syncPaymentGatewayInputs();
-        syncKeyStockDropdowns();
+        
     }
     if (route === 'giveaway.html' && document.getElementById('giveawayList')) {
         renderGiveawaysUser();
@@ -2968,7 +2772,7 @@ function initRouteOnce(route) {
         document.getElementById('btnOpenProfileEditor')?.addEventListener('click', () => openProfileEditorModal());
         document.getElementById('btnOpenSettingsHistory')?.addEventListener('click', () => openPurchaseHistoryModal(false));
         syncPaymentGatewayInputs();
-        syncKeyStockDropdowns();
+        
         if (isSuperAdmin()) renderAdminData();
         updateAllUserUI();
         updatePurchaseHistoryBadges();
@@ -3609,81 +3413,9 @@ function initEarnPage() {
 // DYNAMIC SOCIAL BAR INJECTOR (EARN & DROPS ONLY) & ROTATION COUNTER
 // =========================================================================
 let __azSocialBarInjected = false;
-let activeSmartlinkVisHandler = null;
-let activeSmartlinkBlurHandler = null;
-let activeSmartlinkFocusHandler = null;
 
-function injectSocialBarIfAllowed() {
-    return; // Legacy ad social bar disabled
-    const isEarnPage = (__azCurrentSpaRoute === 'earn.html');
-    const isGiveawayPage = (__azCurrentSpaRoute === 'giveaway.html');
-    if (!isEarnPage && !isGiveawayPage) return;
 
-    if (!storeSettings.socialBarEnabled) return;
-    const rawScript = String(storeSettings.socialBarScript || '').trim();
-    if (!rawScript) return;
 
-    __azSocialBarInjected = true;
-    const normalized = rawScript
-        .replace(/src\s*=\s*"\/\//gi, 'src="https://')
-        .replace(/src\s*=\s*'\/\//gi, "src='https://");
-
-    try {
-        if (normalized.includes('<')) {
-            const temp = document.createElement('div');
-            temp.innerHTML = normalized;
-            const scripts = Array.from(temp.querySelectorAll('script'));
-            scripts.forEach((sourceScript) => {
-                const liveScript = document.createElement('script');
-                Array.from(sourceScript.attributes).forEach((attr) => {
-                    liveScript.setAttribute(attr.name, attr.value);
-                });
-                if (!sourceScript.hasAttribute('src')) {
-                    liveScript.textContent = sourceScript.textContent;
-                }
-                document.body.appendChild(liveScript);
-            });
-        } else if (/^https?:\/\//i.test(normalized)) {
-            const liveScript = document.createElement('script');
-            liveScript.src = normalized;
-            liveScript.async = true;
-            document.body.appendChild(liveScript);
-        }
-    } catch (err) {
-        console.warn('Social Bar injection warning:', err);
-    }
-}
-
-function updateAdRotationCountUI() {
-    const textarea = document.getElementById('setAdScriptCode');
-    const badge = document.getElementById('adRotationCountBadge');
-    if (!textarea || !badge) return;
-
-    const chunks = String(textarea.value || '')
-        .split(/\r?\n\s*-{3,}\s*\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-
-    if (chunks.length === 0) {
-        badge.textContent = '0 Units Active in Rotation';
-        badge.classList.remove('has-units');
-        return;
-    }
-
-    let banners = 0;
-    let smartlinks = 0;
-    chunks.forEach((chunk) => {
-        if (chunk.includes('<')) banners += 1;
-        else if (/^https?:\/\//i.test(chunk)) smartlinks += 1;
-    });
-
-    const parts = [];
-    if (banners > 0) parts.push(banners + ' Banner');
-    if (smartlinks > 0) parts.push(smartlinks + ' Smartlink');
-    const detail = parts.length > 0 ? ' (' + parts.join(', ') + ')' : '';
-    badge.textContent = chunks.length + (chunks.length === 1 ? ' Unit' : ' Units') + ' Active in Rotation' + detail;
-    badge.classList.add('has-units');
-}
 
 // CUSTOM NEUMORPHIC POPUP ENGINE (COOLDOWN, ALERT & DELETE CONFIRM)
 // =========================================================================
@@ -3785,809 +3517,17 @@ function showCustomConfirm(input) {
     });
 }
 
-function showCooldownModal(targetUntilMs, rewardItem = null) {
-    const overlay = ensureCustomDialogModal();
-    const box = document.getElementById('azCustomDialogBox');
-    closeCustomDialogModal();
 
-    const totalCooldownSec = Math.max(5, Number(storeSettings.adCooldownSec) || 25);
-    const initialLeft = Math.max(0, Math.ceil((targetUntilMs - Date.now()) / 1000));
-    const denom = Math.max(totalCooldownSec, initialLeft, 1);
-
-    box.innerHTML = `
-        <div class="az-cooldown-ring-wrap">
-            <div id="azCooldownTimerText" class="az-cooldown-seconds">${initialLeft}s</div>
-        </div>
-        <h3 id="azCooldownTitle" class="distinct-title az-dialog-title">Next Ad Cooldown</h3>
-        <p id="azCooldownSub" class="az-dialog-msg">Wait for timer to finish.</p>
-        <div class="az-cooldown-progress-track">
-            <div id="azCooldownProgressFill" class="az-cooldown-progress-fill" style="width: 0%;"></div>
-        </div>
-        <div class="az-dialog-actions two-col">
-            <button type="button" id="azCooldownCancelBtn" class="cyber-btn az-dialog-cancel-btn">Cancel</button>
-            <button type="button" id="azCooldownWatchBtn" class="cyber-btn az-dialog-watch-btn" disabled>Wait ${initialLeft}s</button>
-        </div>
-    `;
-
-    overlay.classList.remove('hidden');
-
-    const timerText = document.getElementById('azCooldownTimerText');
-    const titleEl = document.getElementById('azCooldownTitle');
-    const subEl = document.getElementById('azCooldownSub');
-    const progressFill = document.getElementById('azCooldownProgressFill');
-    const cancelBtn = document.getElementById('azCooldownCancelBtn');
-    const watchBtn = document.getElementById('azCooldownWatchBtn');
-
-    const updateState = () => {
-        const msLeft = targetUntilMs - Date.now();
-        const secLeft = Math.max(0, Math.ceil(msLeft / 1000));
-        const pct = Math.min(100, Math.max(0, ((denom - Math.max(0, msLeft / 1000)) / denom) * 100));
-
-        if (progressFill) progressFill.style.width = pct.toFixed(1) + '%';
-
-        if (secLeft > 0) {
-            if (timerText) timerText.textContent = secLeft + 's';
-            if (watchBtn) {
-                watchBtn.disabled = true;
-                watchBtn.textContent = 'Wait ' + secLeft + 's';
-                watchBtn.classList.remove('ready');
-            }
-        } else {
-            if (activeCooldownModalTimer) {
-                clearInterval(activeCooldownModalTimer);
-                activeCooldownModalTimer = null;
-            }
-            if (timerText) {
-                timerText.textContent = '0s';
-                timerText.classList.add('ready');
-            }
-            if (titleEl) titleEl.textContent = 'Ad Ready!';
-            if (subEl) subEl.textContent = 'Ready to watch.';
-            if (progressFill) progressFill.style.width = '100%';
-            if (watchBtn) {
-                watchBtn.disabled = false;
-                watchBtn.textContent = '🎬 Watch Ad';
-                watchBtn.classList.add('ready');
-            }
-        }
-    };
-
-    updateState();
-    activeCooldownModalTimer = setInterval(updateState, 250);
-
-    cancelBtn?.addEventListener('click', () => {
-        overlay.onclick = null;
-        closeCustomDialogModal();
-    });
-
-    watchBtn?.addEventListener('click', () => {
-        if (watchBtn.disabled) return;
-        overlay.onclick = null;
-        closeCustomDialogModal();
-        triggerWatchAdFlow(rewardItem);
-    });
-
-    overlay.onclick = (e) => {
-        if (e.target === overlay) {
-            overlay.onclick = null;
-            closeCustomDialogModal();
-        }
-    };
-}
 
 // =========================================================================
-// ADSTERRA MULTI-SIZE AD ENGINE (CLEAN TIMER + AUTO CLOSE BUTTON)
+
 // =========================================================================
-function closeAndCleanupAdModal() {
-    if (adCountdownInterval) {
-        clearInterval(adCountdownInterval);
-        adCountdownInterval = null;
-    }
-    if (adLoadTimeoutId) {
-        clearTimeout(adLoadTimeoutId);
-        adLoadTimeoutId = null;
-    }
-    if (activeAdMessageHandler) {
-        window.removeEventListener('message', activeAdMessageHandler);
-        activeAdMessageHandler = null;
-    }
-    if (activeSmartlinkVisHandler) {
-        document.removeEventListener('visibilitychange', activeSmartlinkVisHandler);
-        activeSmartlinkVisHandler = null;
-    }
-    if (activeSmartlinkBlurHandler) {
-        window.removeEventListener('blur', activeSmartlinkBlurHandler);
-        activeSmartlinkBlurHandler = null;
-    }
-    if (activeSmartlinkFocusHandler) {
-        window.removeEventListener('focus', activeSmartlinkFocusHandler);
-        activeSmartlinkFocusHandler = null;
-    }
-    activeAdToken = null;
-    isAdCompleted = false;
 
-    const adModal = document.getElementById('adWatchModal');
-    const closeBtn = document.getElementById('adCloseBtn');
-    const countdownBadge = document.getElementById('adCountdownBadge');
-    const abortBtn = document.getElementById('adAbortBtn');
-    const mediaStage = document.getElementById('adMediaStage');
-    if (mediaStage) mediaStage.innerHTML = '';
-    if (closeBtn) closeBtn.className = 'ad-random-close-btn hidden';
-    if (countdownBadge) countdownBadge.classList.remove('hidden');
-    if (abortBtn) abortBtn.classList.remove('hidden');
-    if (adModal) adModal.classList.add('hidden');
-}
 
-function getNextRotatedAdScript(rawText) {
-    const chunks = String(rawText || '')
-        .split(/\r?\n\s*-{3,}\s*\r?\n/)
-        .map(s => s.trim())
-        .filter(Boolean);
-    if (chunks.length === 0) return '';
-    if (chunks.length === 1) return chunks[0];
-    const idx = Number(localStorage.getItem('az_ad_rotation_idx') || '0') % chunks.length;
-    localStorage.setItem('az_ad_rotation_idx', String((idx + 1) % chunks.length));
-    return chunks[idx];
-}
 
-function detectAdBannerSize(scriptHtml) {
-    const str = String(scriptHtml || '');
-    const wMatch = str.match(/['"]?width['"]?\s*:\s*(\d+)/i);
-    const hMatch = str.match(/['"]?height['"]?\s*:\s*(\d+)/i);
-    const width = wMatch ? Math.min(Math.max(Number(wMatch[1]), 120), 728) : 300;
-    const height = hMatch ? Math.min(Math.max(Number(hMatch[1]), 50), 600) : 250;
-    return { width, height };
-}
 
-function normalizeBannerScriptForSrcdoc(scriptHtml) {
-    return String(scriptHtml || '')
-        .replace(/src\s*=\s*"\/\//gi, 'src="https://')
-        .replace(/src\s*=\s*'\/\//gi, "src='https://");
-}
 
-function buildAdsterraSrcdoc(normalizedScript, token, originUrl, width, height) {
-    const w = Number(width) || 300;
-    const h = Number(height) || 250;
-    const minW = Math.max(80, Math.floor(w * 0.45));
-    const minH = Math.max(30, Math.floor(h * 0.45));
-    const closeScriptTag = '<' + '/script>';
 
-    return [
-        '<!DOCTYPE html>',
-        '<html lang="en">',
-        '<head>',
-        '<meta charset="UTF-8">',
-        '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
-        '<base href="' + originUrl + '/">',
-        '<style>html,body{margin:0;padding:0;width:' + w + 'px;height:' + h + 'px;overflow:hidden;background:transparent;display:flex;align-items:center;justify-content:center;}</style>',
-        '<script>',
-        'var __azToken = ' + JSON.stringify(token) + ';',
-        'var __azSent = false;',
-        'var __azBlocked = false;',
-        'var __minW = ' + minW + ';',
-        'var __minH = ' + minH + ';',
-        'function __azNotify(status){ if(__azSent) return; __azSent = true; try{ window.parent.postMessage({ type: "AZ_AD_STATUS", token: __azToken, status: status }, "*"); }catch(e){} }',
-        'window.addEventListener("error", function(e){ if(e && e.target && e.target.tagName === "SCRIPT"){ __azBlocked = true; __azNotify("blocked"); } }, true);',
-        closeScriptTag,
-        '</head>',
-        '<body>',
-        normalizedScript,
-        '<script>',
-        '(function(){',
-        '  var tries = 0;',
-        '  var timer = setInterval(function(){',
-        '    if(__azBlocked || __azSent){ clearInterval(timer); return; }',
-        '    tries++;',
-        '    var adEl = document.querySelector("iframe, img, ins, object, embed, canvas, a");',
-        '    if(adEl){',
-        '      var r = adEl.getBoundingClientRect();',
-        '      var elW = Math.max(r.width, Number(adEl.getAttribute("width") || 0));',
-        '      var elH = Math.max(r.height, Number(adEl.getAttribute("height") || 0));',
-        '      if(elW >= __minW && elH >= __minH){',
-        '        clearInterval(timer);',
-        '        setTimeout(function(){ if(!__azBlocked) __azNotify("loaded"); }, 500);',
-        '        return;',
-        '      }',
-        '    }',
-        '    if(tries >= 34){ clearInterval(timer); __azNotify("blocked"); }',
-        '  }, 300);',
-        '})();',
-        closeScriptTag,
-        '</body>',
-        '</html>'
-    ].join('\n');
-}
-
-async function triggerWatchAdFlow(rewardItem = null) {
-    const loginGateModal = document.getElementById('loginGateModal');
-    if (!auth.currentUser || !currentUserProfile) {
-        if (loginGateModal) loginGateModal.classList.remove('hidden');
-        return;
-    }
-
-    // 1. Verify Real Server Time (Anti Time-Jump Protection)
-    const timeCheck = await verifyServerTimeGuard();
-    if (timeCheck.offline) {
-        showCustomAlert({
-            icon: '📡',
-            title: 'Connection Error',
-            message: 'Could not verify server time. Please check your internet connection and try again.'
-        });
-        return;
-    }
-    if (!timeCheck.ok) {
-        recordTimeJumpWarning('Device clock mismatch detected. Please enable Automatic Date & Time in your device settings to earn points.');
-        return;
-    }
-
-    const serverNow = timeCheck.serverMs;
-    const serverToday = getISTDateStrFromMs(serverNow);
-
-    // 2. Check Server-Locked Cooldown (Immune to phone clock changes & cache clear)
-    const serverCooldownUntil = Number(currentUserProfile.adCooldownUntilServer || 0);
-    if (serverNow < serverCooldownUntil) {
-        const remainMs = serverCooldownUntil - serverNow;
-        showCooldownModal(Date.now() + remainMs, rewardItem);
-        return;
-    }
-
-    // 3. Check Server-Locked Daily Ad Limit
-    const dailyLimit = Math.max(1, Number(storeSettings.adDailyLimit) || 25);
-    const usedToday = (currentUserProfile.dailyAdDate === serverToday) ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
-    if (usedToday >= dailyLimit) {
-        showCustomAlert({
-            icon: '🎯',
-            title: 'Daily Limit Reached',
-            message: 'Daily limit reached (' + usedToday + '/' + dailyLimit + ' Ads). Please come back tomorrow!'
-        });
-        return;
-    }
-
-    activeAdStartedServerMs = serverNow;
-    activeAdRewardItem = rewardItem || null;
-    start15SecondAdPopup(activeAdRewardItem);
-}
-
-function start15SecondAdPopup(rewardItem = null) {
-    closeAndCleanupAdModal();
-
-    const adModal = document.getElementById('adWatchModal');
-    const countdownBadge = document.getElementById('adCountdownBadge');
-    const abortBtn = document.getElementById('adAbortBtn');
-    const closeBtn = document.getElementById('adCloseBtn');
-    const sponsorTitle = document.getElementById('adSponsorTitle');
-    const mediaStage = document.getElementById('adMediaStage');
-    if (!adModal || !countdownBadge || !closeBtn || !mediaStage) return;
-
-    const effectiveAdTitle = (rewardItem && rewardItem.adTitle) ? rewardItem.adTitle : (storeSettings.adTitle || "AZ Carrom VIP Sponsor");
-    const rawScriptOrLink = ((rewardItem && rewardItem.adScriptCode) ? rewardItem.adScriptCode : (storeSettings.adScriptCode || "")).trim();
-    const selectedCode = getNextRotatedAdScript(rawScriptOrLink);
-    const mediaUrl = ((rewardItem && rewardItem.adMediaUrl) ? rewardItem.adMediaUrl : (storeSettings.adMediaUrl || "")).trim();
-
-    adSecondsLeft = 15;
-    adScreenTapCount = 0;
-    isAdCompleted = false;
-
-    closeBtn.className = 'ad-random-close-btn hidden';
-    closeBtn.textContent = '✕';
-    closeBtn.setAttribute('aria-label', 'Close ad and claim reward');
-    sponsorTitle.textContent = effectiveAdTitle;
-    countdownBadge.classList.remove('hidden');
-    countdownBadge.textContent = '...';
-    if (abortBtn) abortBtn.classList.remove('hidden');
-
-    const revealAutoCloseButton = () => {
-        isAdCompleted = true;
-        countdownBadge.classList.add('hidden');
-        if (abortBtn) abortBtn.classList.add('hidden');
-
-        const positions = ['pos-top-right', 'pos-top-left', 'pos-bottom-right', 'pos-bottom-left'];
-        const randomPos = positions[Math.floor(Math.random() * positions.length)];
-        closeBtn.className = `ad-random-close-btn ${randomPos}`;
-    };
-
-    const startCountdownTimer = () => {
-        if (adCountdownInterval) return;
-        countdownBadge.classList.remove('hidden');
-        countdownBadge.textContent = `${adSecondsLeft}s`;
-
-        adCountdownInterval = setInterval(() => {
-            if (document.hidden) {
-                countdownBadge.textContent = `⏸ ${adSecondsLeft}s`;
-                return;
-            }
-            adSecondsLeft -= 1;
-            if (adSecondsLeft > 0) {
-                countdownBadge.textContent = `${adSecondsLeft}s`;
-            } else {
-                clearInterval(adCountdownInterval);
-                adCountdownInterval = null;
-                revealAutoCloseButton();
-            }
-        }, 1000);
-    };
-
-    const showAdBlockedError = (message) => {
-        if (adCountdownInterval) {
-            clearInterval(adCountdownInterval);
-            adCountdownInterval = null;
-        }
-        if (adLoadTimeoutId) {
-            clearTimeout(adLoadTimeoutId);
-            adLoadTimeoutId = null;
-        }
-        isAdCompleted = false;
-        countdownBadge.classList.add('hidden');
-        mediaStage.innerHTML = `
-            <div class="ad-error-box">
-                <h3>⚠️ Sponsor Ad Not Loaded</h3>
-                <p>${escapeHtml(message)}</p>
-                <button type="button" id="adErrorCloseBtn" class="cyber-btn az-dialog-danger-btn">Close &amp; Try Again</button>
-            </div>
-        `;
-        const errBtn = document.getElementById('adErrorCloseBtn');
-        if (errBtn) errBtn.addEventListener('click', closeAndCleanupAdModal);
-    };
-
-    const isVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(mediaUrl);
-    const isImage = /\.(png|jpe?g|gif|webp|avif|svg|bmp)(\?.*)?$/i.test(mediaUrl) || /^(data:image\/|blob:)/i.test(mediaUrl);
-    const smartlinkUrl = /^https?:\/\//i.test(selectedCode)
-        ? selectedCode
-        : ((!isVideo && !isImage && /^https?:\/\//i.test(mediaUrl)) ? mediaUrl : '');
-
-    if (selectedCode.includes('<')) {
-        activeAdToken = 'az_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-        const normalizedScript = normalizeBannerScriptForSrcdoc(selectedCode);
-        const bannerSize = detectAdBannerSize(normalizedScript);
-
-        const stageInner = document.createElement('div');
-        stageInner.className = 'ad-stage-inner';
-
-        const loadingNotice = document.createElement('div');
-        loadingNotice.id = 'adLoadingNotice';
-        loadingNotice.className = 'ad-loading-notice';
-        loadingNotice.innerHTML = '<span class="ad-spinner"></span><span>Loading...</span>';
-
-        const bannerSlot = document.createElement('div');
-        bannerSlot.id = 'adNetworkBannerSlot';
-        bannerSlot.className = 'ad-banner-slot';
-        bannerSlot.style.width = (bannerSize.width + 12) + 'px';
-        bannerSlot.style.height = (bannerSize.height + 12) + 'px';
-        bannerSlot.style.maxWidth = '100%';
-
-        const iframe = document.createElement('iframe');
-        iframe.className = 'ad-banner-sandbox-iframe';
-        iframe.width = String(bannerSize.width);
-        iframe.height = String(bannerSize.height);
-        iframe.style.width = bannerSize.width + 'px';
-        iframe.style.height = bannerSize.height + 'px';
-        iframe.setAttribute('scrolling', 'no');
-        iframe.setAttribute('frameborder', '0');
-        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
-        iframe.title = 'Sponsor Banner Ad';
-        iframe.srcdoc = buildAdsterraSrcdoc(normalizedScript, activeAdToken, window.location.origin, bannerSize.width, bannerSize.height);
-
-        bannerSlot.appendChild(iframe);
-        stageInner.appendChild(loadingNotice);
-        stageInner.appendChild(bannerSlot);
-        mediaStage.replaceChildren(stageInner);
-
-        activeAdMessageHandler = (event) => {
-            const data = event && event.data;
-            if (!data || data.type !== 'AZ_AD_STATUS' || data.token !== activeAdToken) return;
-            if (adLoadTimeoutId) {
-                clearTimeout(adLoadTimeoutId);
-                adLoadTimeoutId = null;
-            }
-            if (data.status === 'loaded') {
-                const notice = document.getElementById('adLoadingNotice');
-                if (notice) notice.classList.add('hidden');
-                startCountdownTimer();
-            } else {
-                showAdBlockedError('AdBlocker, Brave Shields, or Private DNS (AdGuard) blocked the ad. Disable it and try again to earn points.');
-            }
-        };
-        window.addEventListener('message', activeAdMessageHandler);
-
-        adLoadTimeoutId = setTimeout(() => {
-            if (!adCountdownInterval && !isAdCompleted) {
-                showAdBlockedError('Ad failed to load within 12 seconds. Disable AdBlocker/Private DNS or check your internet connection.');
-            }
-        }, 12000);
-
-    } else if (smartlinkUrl) {
-        // Strict Smartlink Tab-Visit Verification (Counts only time spent on sponsor tab)
-        let smartlinkRemainingMs = 15000;
-        let smartlinkHasLaunched = false;
-        let smartlinkIsAway = false;
-        let smartlinkAwayStart = 0;
-
-        countdownBadge.textContent = '15s';
-        mediaStage.innerHTML =
-            '<div class="glass-panel smartlink-card">' +
-                '<div style="font-size: 2.3rem; margin-bottom: 10px;">🚀</div>' +
-                '<h3 class="distinct-title" style="font-size: 1.12rem; margin-bottom: 8px;">' + escapeHtml(effectiveAdTitle) + '</h3>' +
-                '<div id="smartlinkStatusPill" class="smartlink-status-pill waiting">Open sponsor page &amp; stay for 15s</div>' +
-                '<p style="font-size: 0.83rem; color: var(--text-secondary); margin-bottom: 18px; line-height: 1.5;">' +
-                    'Timer runs only while you are viewing the sponsor tab. Returning early pauses the countdown.' +
-                '</p>' +
-                '<a id="adSmartlinkLaunchBtn" href="' + escapeHtml(smartlinkUrl) + '" target="_blank" rel="noopener" class="cyber-btn reward-watch-btn">' +
-                    '🔥 Open Sponsor Offer (15s)' +
-                '</a>' +
-            '</div>';
-
-        const launchBtn = document.getElementById('adSmartlinkLaunchBtn');
-        const statusPill = document.getElementById('smartlinkStatusPill');
-
-        const cleanupSmartlinkListeners = () => {
-            if (adCountdownInterval) {
-                clearInterval(adCountdownInterval);
-                adCountdownInterval = null;
-            }
-            if (activeSmartlinkVisHandler) {
-                document.removeEventListener('visibilitychange', activeSmartlinkVisHandler);
-                activeSmartlinkVisHandler = null;
-            }
-            if (activeSmartlinkBlurHandler) {
-                window.removeEventListener('blur', activeSmartlinkBlurHandler);
-                activeSmartlinkBlurHandler = null;
-            }
-            if (activeSmartlinkFocusHandler) {
-                window.removeEventListener('focus', activeSmartlinkFocusHandler);
-                activeSmartlinkFocusHandler = null;
-            }
-        };
-
-        const completeSmartlinkVisit = () => {
-            if (isAdCompleted) return;
-            smartlinkRemainingMs = 0;
-            smartlinkIsAway = false;
-            smartlinkAwayStart = 0;
-            cleanupSmartlinkListeners();
-            if (statusPill) {
-                statusPill.className = 'smartlink-status-pill done';
-                statusPill.textContent = '✅ 15s visit verified!';
-            }
-            if (launchBtn) launchBtn.classList.add('hidden');
-            revealAutoCloseButton();
-        };
-
-        const markAway = () => {
-            if (!smartlinkHasLaunched || isAdCompleted || smartlinkIsAway) return;
-            smartlinkIsAway = true;
-            smartlinkAwayStart = Date.now();
-        };
-
-        const markReturned = () => {
-            if (!smartlinkHasLaunched || isAdCompleted) return;
-            if (smartlinkIsAway && smartlinkAwayStart > 0) {
-                const elapsed = Math.max(0, Date.now() - smartlinkAwayStart);
-                smartlinkRemainingMs = Math.max(0, smartlinkRemainingMs - elapsed);
-            }
-            smartlinkIsAway = false;
-            smartlinkAwayStart = 0;
-
-            if (smartlinkRemainingMs <= 0) {
-                completeSmartlinkVisit();
-            } else {
-                const leftSec = Math.ceil(smartlinkRemainingMs / 1000);
-                countdownBadge.textContent = '⏸ ' + leftSec + 's';
-                if (statusPill) {
-                    statusPill.className = 'smartlink-status-pill paused';
-                    statusPill.textContent = '⏸ Paused — stay ' + leftSec + 's more on sponsor page';
-                }
-                if (launchBtn) {
-                    launchBtn.textContent = '🔄 Re-open Sponsor Offer (' + leftSec + 's left)';
-                }
-            }
-        };
-
-        activeSmartlinkVisHandler = () => {
-            if (document.hidden) markAway();
-            else markReturned();
-        };
-        activeSmartlinkBlurHandler = () => markAway();
-        activeSmartlinkFocusHandler = () => {
-            if (!document.hidden) markReturned();
-        };
-
-        document.addEventListener('visibilitychange', activeSmartlinkVisHandler);
-        window.addEventListener('blur', activeSmartlinkBlurHandler);
-        window.addEventListener('focus', activeSmartlinkFocusHandler);
-
-        if (launchBtn) {
-            launchBtn.addEventListener('click', () => {
-                smartlinkHasLaunched = true;
-                if (statusPill) {
-                    statusPill.className = 'smartlink-status-pill waiting';
-                    statusPill.textContent = '⏳ Sponsor tab opened — stay ' + Math.ceil(smartlinkRemainingMs / 1000) + 's';
-                }
-                if (!adCountdownInterval) {
-                    adCountdownInterval = setInterval(() => {
-                        if (!smartlinkHasLaunched || isAdCompleted) return;
-                        const liveLeftMs = (smartlinkIsAway && smartlinkAwayStart > 0)
-                            ? Math.max(0, smartlinkRemainingMs - (Date.now() - smartlinkAwayStart))
-                            : Math.max(0, smartlinkRemainingMs);
-
-                        if (liveLeftMs <= 0) {
-                            completeSmartlinkVisit();
-                        } else if (smartlinkIsAway) {
-                            countdownBadge.textContent = Math.ceil(liveLeftMs / 1000) + 's';
-                        }
-                    }, 250);
-                }
-            });
-        }
-    } else if (mediaUrl && isVideo) {
-        mediaStage.innerHTML = `
-            <div style="max-width: 640px; width: 100%; text-align: center;">
-                <video id="inAppAdVideo" src="${escapeHtml(mediaUrl)}" autoplay loop muted playsinline style="width: 100%; max-height: 62vh; border-radius: 16px;"></video>
-            </div>
-        `;
-        startCountdownTimer();
-    } else if (mediaUrl && isImage) {
-        mediaStage.innerHTML = `
-            <div style="max-width: 540px; width: 100%; text-align: center;">
-                <img src="${escapeHtml(mediaUrl)}" alt="Sponsor Ad" style="width: 100%; max-height: 60vh; object-fit: contain; border-radius: 16px;">
-            </div>
-        `;
-        startCountdownTimer();
-    } else {
-        showAdBlockedError('No Adsterra script configured in Admin Panel yet.');
-    }
-
-    adModal.classList.remove('hidden');
-}
-
-function setupAdAntiAutoClickerListeners() {
-    const adTouchArea = document.getElementById('adTouchArea');
-    const closeBtn = document.getElementById('adCloseBtn');
-    const abortBtn = document.getElementById('adAbortBtn');
-    const adModal = document.getElementById('adWatchModal');
-    const earnToast = document.getElementById('earnStatusToast');
-    if (!adTouchArea || !closeBtn || !adModal) return;
-
-    if (abortBtn) {
-        abortBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            closeAndCleanupAdModal();
-        });
-    }
-
-    adTouchArea.addEventListener('click', async (e) => {
-        if (
-            e.target === closeBtn ||
-            e.target === abortBtn ||
-            e.target.closest('a') ||
-            e.target.closest('#adNetworkBannerSlot') ||
-            e.target.closest('.ad-error-box')
-        ) return;
-
-        if (!isAdCompleted && adCountdownInterval) {
-            adScreenTapCount += 1;
-            if (adScreenTapCount > 2) {
-                closeAndCleanupAdModal();
-                if (auth.currentUser) {
-                    await updateDoc(doc(db, "users", auth.currentUser.uid), {
-                        suspiciousClicks: increment(1)
-                    }).catch(() => {});
-                }
-                showCustomAlert({
-                    icon: '⚠️',
-                    title: 'Auto-Clicker Detected',
-                    message: 'Rapid tapping detected while watching the ad. Ad cancelled.'
-                });
-            }
-        }
-    });
-
-    closeBtn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        if (!e.isTrusted || !isAdCompleted) {
-            showCustomAlert({
-                icon: '⚠️',
-                title: 'Security Alert',
-                message: 'Untrusted synthetic click detected.'
-            });
-            return;
-        }
-
-        const ptsReward = Number((activeAdRewardItem && activeAdRewardItem.adPoints) || storeSettings.adPoints) || 10;
-        const cooldownSec = Math.max(5, Number(storeSettings.adCooldownSec) || 25);
-        const dailyLimit = Math.max(1, Number(storeSettings.adDailyLimit) || 25);
-        const startedAtServer = activeAdStartedServerMs;
-
-        closeAndCleanupAdModal();
-
-        // Re-verify real server time right before crediting points (Anti Time-Jump)
-        const verifyEnd = await verifyServerTimeGuard();
-        if (verifyEnd.offline) {
-            showCustomAlert({
-                icon: '📡',
-                title: 'Verification Failed',
-                message: 'Points could not be credited due to a network error. Please try again.'
-            });
-            return;
-        }
-
-        const realElapsedMs = startedAtServer > 0 ? (verifyEnd.serverMs - startedAtServer) : 15000;
-        if (!verifyEnd.ok || realElapsedMs < 12000) {
-            recordTimeJumpWarning('Time Jump detected! No points were awarded for this ad. Please set your device clock to automatic.');
-            return;
-        }
-
-        const serverNow = verifyEnd.serverMs;
-        const serverToday = getISTDateStrFromMs(serverNow);
-        const isSameDay = Boolean(currentUserProfile && currentUserProfile.dailyAdDate === serverToday);
-        const usedToday = isSameDay ? (Number(currentUserProfile.dailyAdsWatched) || 0) : 0;
-
-        if (usedToday >= dailyLimit || serverNow < Number((currentUserProfile && currentUserProfile.adCooldownUntilServer) || 0)) {
-            recordTimeJumpWarning('Daily limit or cooldown bypass attempt detected. No points were awarded.');
-            return;
-        }
-
-        const nextServerCooldown = serverNow + (cooldownSec * 1000);
-        adCooldownUntil = Date.now() + (cooldownSec * 1000);
-        localStorage.setItem('az_ad_cooldown_until', String(adCooldownUntil));
-
-        if (auth.currentUser) {
-            try {
-                await updateDoc(doc(db, "users", auth.currentUser.uid), {
-                    points: increment(ptsReward),
-                    adsWatched: increment(1),
-                    dailyAdDate: serverToday,
-                    dailyAdsWatched: isSameDay ? increment(1) : 1,
-                    adCooldownUntilServer: nextServerCooldown
-                });
-                if (earnToast) {
-                    earnToast.textContent = '🎉 +' + ptsReward + ' Points added!';
-                    earnToast.classList.remove('hidden');
-                    setTimeout(() => earnToast.classList.add('hidden'), 3200);
-                }
-            } catch (err) {
-                console.error("Error crediting ad points:", err);
-            }
-        }
-    });
-}
-
-function renderEarnRewards() {
-    const list = document.getElementById('earnRewardsList');
-    if (!list) return;
-    list.innerHTML = '';
-
-    if (rewards.length === 0) {
-        list.innerHTML =
-            '<div class="glass-panel" style="padding: 28px 18px; text-align: center; border-radius: 18px;">' +
-                '<p style="color: var(--title-accent); font-weight: 700; font-size: 0.94rem;">No Rewards</p>' +
-            '</div>';
-        return;
-    }
-
-    const userPoints = (currentUserProfile && currentUserProfile.points) ? Number(currentUserProfile.points) : 0;
-    const claimedList = (currentUserProfile && Array.isArray(currentUserProfile.claimedRewards)) ? currentUserProfile.claimedRewards : [];
-
-    rewards.forEach(rew => {
-        const cost = Number(rew.pointsCost) || 100;
-        const perAdPts = Number(rew.adPoints || storeSettings.adPoints) || 10;
-        const isAlreadyClaimed = claimedList.includes(rew.id);
-        const canUnlock = isAlreadyClaimed || (userPoints >= cost);
-        const progressPct = isAlreadyClaimed ? 100 : Math.min(100, Math.floor((userPoints / cost) * 100));
-        const newTag = isItemNew(rew.createdAt) ? '<span class="ecc-new-tag">NEW</span>' : '';
-
-        const card = document.createElement('div');
-        card.className = 'earn-compact-card' + (canUnlock ? ' unlocked' : '');
-        card.innerHTML =
-            '<div class="ecc-top-row">' +
-                '<img src="' + escapeHtml(rew.img || 'images/Logo.png') + '" class="ecc-thumb" alt="' + escapeHtml(rew.title) + '" onerror="this.src=\'https://placehold.co/96x96/0d1428/00f3ff?text=VIP\'">' +
-                '<div class="ecc-info">' +
-                    '<div class="ecc-title-row">' +
-                        ((() => { const rc = getSafeNameColor(rew.titleColor); return '<h3 class="ecc-title' + (rc ? ' has-custom-color' : '') + '"' + (rc ? ' style="--prod-name-color:' + rc + ';"' : '') + '>' + escapeHtml(rew.title) + '</h3>'; })()) +
-                        newTag +
-                    '</div>' +
-                    '<div class="ecc-meta-row">' +
-                        '<span class="ecc-cost">💎 ' + cost + '</span>' +
-                        '<span class="ecc-pct ' + (canUnlock ? 'ready' : '') + '">' + (isAlreadyClaimed ? 'Claimed ✓' : progressPct + '%') + '</span>' +
-                    '</div>' +
-                    '<div class="ecc-bar-track"><div class="ecc-bar-fill" style="width:' + progressPct + '%;"></div></div>' +
-                '</div>' +
-            '</div>' +
-            '<div class="ecc-bottom-row">' +
-                '<span class="ecc-sub-count">' + (isAlreadyClaimed ? 'Unlocked' : (userPoints + ' / ' + cost + ' Pts')) + '</span>' +
-                '<button type="button" class="cyber-btn ecc-action-btn ' + (canUnlock ? 'claim-ready' : 'watch-ad') + '">' +
-                    (canUnlock ? '🔓 Claim' : '▶ Watch +' + perAdPts) +
-                '</button>' +
-            '</div>';
-
-        const btn = card.querySelector('.ecc-action-btn');
-        btn.addEventListener('click', () => {
-            if (canUnlock) {
-                handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed);
-            } else {
-                triggerWatchAdFlow(rew);
-            }
-        });
-        list.appendChild(card);
-    });
-}
-
-async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
-    const loginGateModal = document.getElementById('loginGateModal');
-    if (!auth.currentUser || !currentUserProfile) {
-        if (loginGateModal) loginGateModal.classList.remove('hidden');
-        return;
-    }
-
-    const cost = Number(rew.pointsCost) || 100;
-
-    if (!canUnlock) {
-        triggerWatchAdFlow(rew);
-        return;
-    }
-
-    // Reset points to 0 on Claim while keeping user visible on Leaderboard
-    if (!isAlreadyClaimed) {
-        try {
-            const updatedClaimed = [...(currentUserProfile.claimedRewards || []), rew.id];
-
-            await updateDoc(doc(db, "users", auth.currentUser.uid), {
-                points: 0,
-                claimedRewards: updatedClaimed,
-                totalClaims: increment(1),
-                lastClaimedAt: Date.now()
-            });
-
-            triggerEmailWebhook({
-                type: "REWARD_CLAIMED",
-                noReply: true,
-                userName: currentUserProfile.name,
-                username: currentUserProfile.username,
-                userEmail: currentUserProfile.email,
-                rewardTitle: rew.title,
-                pointsSpent: cost,
-                remainingPoints: 0,
-                adsWatched: currentUserProfile.adsWatched || 0,
-                referralsCount: currentUserProfile.referralsCount || 0,
-                suspiciousClicks: currentUserProfile.suspiciousClicks || 0,
-                timeJumpWarnings: currentUserProfile.timeJumpWarnings || 0,
-                legitStatus: ((currentUserProfile.suspiciousClicks || 0) === 0 && (currentUserProfile.timeJumpWarnings || 0) === 0) ? "Clean Legit User ✅" : "Flagged Activity ⚠️",
-                userSubject: '🎉 Congratulations ' + currentUserProfile.name + '! You Unlocked ' + rew.title,
-                userMessage: 'Thank you for using AZ Carrom Store! You unlocked "' + rew.title + '". Access link: ' + (rew.secretLink || '') + '. Your leaderboard points have been reset to 0 for the next round.'
-            });
-        } catch (err) {
-            console.error("Error unlocking reward:", err);
-            showCustomAlert("Could not unlock reward. Please try again.");
-            return;
-        }
-    }
-
-    const modal = document.getElementById('rewardClaimModal');
-    if (!modal) return;
-
-    document.getElementById('claimModalImg').src = rew.img || 'images/Logo.png';
-    document.getElementById('claimModalTitle').textContent = rew.title;
-    document.getElementById('claimModalDesc').textContent = rew.desc;
-
-    const secretLinkBtn = document.getElementById('btnSecretRewardLink');
-    if (secretLinkBtn) {
-        secretLinkBtn.href = rew.secretLink || '#';
-    }
-
-    const verificationText = 'Hello AZ Carrom Store! I unlocked *' + (rew.title || '').trim() + '* (' + cost + ' Points). Username: *' + currentUserProfile.username + '*, Email: *' + currentUserProfile.email + '*, Ads Watched: *' + (currentUserProfile.adsWatched || 0) + '*.';
-    const encodedMsg = encodeURIComponent(verificationText);
-
-    document.getElementById('btnClaimWhatsApp').onclick = () => {
-        const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
-        window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodedMsg, '_blank');
-    };
-
-    document.getElementById('btnClaimTelegram').onclick = () => {
-        const extractedUsername = extractTelegramUsername(storeSettings.telegram);
-        window.open('https://t.me/' + extractedUsername + '?text=' + encodedMsg, '_blank');
-    };
-
-    modal.classList.remove('hidden');
-}
 
 async function openLeaderboardModal(skipPush = false) {
     let modal = document.getElementById('leaderboardModal');
@@ -4693,588 +3633,9 @@ function showRankUpPopup(oldRank, newRank, meUser, overtakenUser) {
     };
 }
 
-/* AZ_STOCK_HISTORY_V13_2_START */
-function makeStockKey(idOrName, planStr) {
-    return String(idOrName || '').trim().toLowerCase() + '__' + String(planStr || '').trim().toLowerCase();
-}
 
-function getPlanStockCount(prod, planStr) {
-    if (!prod || !planStr) return 0;
-    const byIdKey = makeStockKey(prod.id, planStr);
-    if (publicStockMap.counts && typeof publicStockMap.counts[byIdKey] === 'number') {
-        return publicStockMap.counts[byIdKey];
-    }
-    const byNameKey = makeStockKey(prod.name, planStr);
-    if (publicStockMap.countsByName && typeof publicStockMap.countsByName[byNameKey] === 'number') {
-        return publicStockMap.countsByName[byNameKey];
-    }
-    return 0;
-}
 
-function getProductTotalStock(prod) {
-    if (!prod) return 0;
-    if (publicStockMap.byProduct && typeof publicStockMap.byProduct[prod.id] === 'number') {
-        return publicStockMap.byProduct[prod.id];
-    }
-    const nameKey = String(prod.name || '').trim().toLowerCase();
-    if (publicStockMap.byProductName && typeof publicStockMap.byProductName[nameKey] === 'number') {
-        return publicStockMap.byProductName[nameKey];
-    }
-    return 0;
-}
 
-async function syncPublicStockCountsToFirestore(stockList) {
-    if (!isSuperAdmin()) return;
-    const counts = {};
-    const countsByName = {};
-    const byProduct = {};
-    const byProductName = {};
-
-    (Array.isArray(stockList) ? stockList : []).forEach((k) => {
-        if (k.used) return;
-        const pid = String(k.productId || '').trim();
-        const pname = String(k.productName || '').trim().toLowerCase();
-        const plan = String(k.plan || '').trim().toLowerCase();
-
-        if (pid && plan) {
-            const k1 = pid.toLowerCase() + '__' + plan;
-            counts[k1] = (counts[k1] || 0) + 1;
-        }
-        if (pname && plan) {
-            const k2 = pname + '__' + plan;
-            countsByName[k2] = (countsByName[k2] || 0) + 1;
-        }
-        if (pid) byProduct[pid] = (byProduct[pid] || 0) + 1;
-        if (pname) byProductName[pname] = (byProductName[pname] || 0) + 1;
-    });
-
-    const payload = { counts, countsByName, byProduct, byProductName };
-    const serialized = JSON.stringify(payload);
-    if (serialized === __azLastSyncedStockJson) return;
-    __azLastSyncedStockJson = serialized;
-
-    publicStockMap = payload;
-    saveCache('az_cache_stock', publicStockMap);
-    if (document.getElementById('productList')) renderProductsHome();
-
-    try {
-        await setDoc(doc(db, "settings", "stockCounts"), {
-            ...payload,
-            updatedAt: Date.now()
-        });
-    } catch (err) {
-        console.warn('Public stock count sync warning:', err.code || err.message);
-    }
-}
-
-function getLocalSavedOrders() {
-    const arr = loadCache('az_local_orders');
-    return Array.isArray(arr) ? arr : [];
-}
-
-function getHiddenOrderIdsSet() {
-    const localHidden = loadCache('az_hidden_orders');
-    const profHidden = (currentUserProfile && Array.isArray(currentUserProfile.hiddenOrderIds))
-        ? currentUserProfile.hiddenOrderIds
-        : [];
-    const set = new Set();
-    if (Array.isArray(localHidden)) {
-        localHidden.forEach(id => { if (id) set.add(String(id)); });
-    }
-    profHidden.forEach(id => { if (id) set.add(String(id)); });
-    return set;
-}
-
-async function deletePurchaseHistoryItem(orderId, docId) {
-    const idsToHide = [orderId, docId].map(v => String(v || '').trim()).filter(Boolean);
-    if (idsToHide.length === 0) return;
-
-    try {
-        const remainingLocal = getLocalSavedOrders().filter((o) => {
-            const oKey = String((o && o.orderId) || '').trim();
-            const oDoc = String((o && o.id) || '').trim();
-            return !idsToHide.includes(oKey) && !idsToHide.includes(oDoc);
-        });
-        saveCache('az_local_orders', remainingLocal);
-    } catch (e) {}
-
-    const hiddenSet = getHiddenOrderIdsSet();
-    idsToHide.forEach(id => hiddenSet.add(id));
-    const hiddenArr = Array.from(hiddenSet).slice(-200);
-    saveCache('az_hidden_orders', hiddenArr);
-
-    if (auth.currentUser) {
-        if (currentUserProfile) {
-            currentUserProfile = { ...currentUserProfile, hiddenOrderIds: hiddenArr };
-            saveCache('az_cache_user_profile', currentUserProfile);
-        }
-        updateDoc(doc(db, "users", auth.currentUser.uid), {
-            hiddenOrderIds: hiddenArr
-        }).catch(() => {});
-    }
-
-    updatePurchaseHistoryBadges();
-    renderPurchaseHistoryModal();
-}
-
-async function clearAllPurchaseHistory() {
-    const allList = getCombinedUserPurchaseHistory();
-    if (allList.length === 0) return;
-
-    const hiddenSet = getHiddenOrderIdsSet();
-    allList.forEach((o) => {
-        if (o && o.orderId) hiddenSet.add(String(o.orderId).trim());
-        if (o && o.id) hiddenSet.add(String(o.id).trim());
-    });
-    const hiddenArr = Array.from(hiddenSet).slice(-250);
-    saveCache('az_local_orders', []);
-    saveCache('az_hidden_orders', hiddenArr);
-
-    if (auth.currentUser) {
-        if (currentUserProfile) {
-            currentUserProfile = { ...currentUserProfile, hiddenOrderIds: hiddenArr };
-            saveCache('az_cache_user_profile', currentUserProfile);
-        }
-        updateDoc(doc(db, "users", auth.currentUser.uid), {
-            hiddenOrderIds: hiddenArr
-        }).catch(() => {});
-    }
-
-    updatePurchaseHistoryBadges();
-    renderPurchaseHistoryModal();
-}
-
-function saveLocalOrderRecord(orderObj) {
-    try {
-        const list = getLocalSavedOrders();
-        const filtered = list.filter(o => o.orderId !== orderObj.orderId);
-        filtered.unshift(orderObj);
-        saveCache('az_local_orders', filtered.slice(0, 40));
-        updatePurchaseHistoryBadges();
-    } catch (e) {}
-}
-
-function getCombinedUserPurchaseHistory() {
-    const hiddenSet = getHiddenOrderIdsSet();
-    const map = new Map();
-    getLocalSavedOrders().forEach((o) => {
-        if (o && o.orderId) map.set(o.orderId, o);
-    });
-    myOrders.forEach((o) => {
-        const key = o.orderId || o.id;
-        if (key) map.set(key, o);
-    });
-    return Array.from(map.values())
-        .filter((o) => {
-            const oid = String((o && o.orderId) || '').trim();
-            const did = String((o && o.id) || '').trim();
-            return (!oid || !hiddenSet.has(oid)) && (!did || !hiddenSet.has(did));
-        })
-        .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-}
-
-function formatOrderDateTime(ts) {
-    if (!ts) return 'Just now';
-    try {
-        return new Date(Number(ts)).toLocaleString('en-IN', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: true
-        });
-    } catch (e) {
-        return 'Recent';
-    }
-}
-
-function updatePurchaseHistoryBadges() {
-    const total = getCombinedUserPurchaseHistory().length;
-    const storeDot = document.getElementById('storeHistoryCount');
-    if (storeDot) {
-        if (total > 0) {
-            storeDot.textContent = total > 99 ? '99+' : String(total);
-            storeDot.classList.remove('hidden');
-        } else {
-            storeDot.classList.add('hidden');
-        }
-    }
-    const settingsSub = document.getElementById('settingsHistorySub');
-    if (settingsSub) {
-        settingsSub.textContent = total > 0
-            ? (total + (total === 1 ? ' order' : ' orders'))
-            : 'Orders & keys';
-    }
-}
-
-function ensurePurchaseHistoryModal() {
-    let modal = document.getElementById('azPurchaseHistoryModal');
-    if (modal) return modal;
-
-    modal = document.createElement('div');
-    modal.id = 'azPurchaseHistoryModal';
-    modal.className = 'modal fullscreen-product-view hidden';
-    modal.innerHTML =
-        '<div class="fsp-shell">' +
-            '<div class="fsp-topbar">' +
-                '<button type="button" id="closePurchaseHistoryBtn" class="fsp-back-btn" aria-label="Back">' +
-                    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">' +
-                        '<line x1="19" y1="12" x2="5" y2="12"></line>' +
-                        '<polyline points="12 19 5 12 12 5"></polyline>' +
-                    '</svg>' +
-                '</button>' +
-                '<span class="fsp-topbar-label">🧾 Purchase History</span>' +
-                '<span id="phTotalPill" class="fsp-status-pill"><span class="live-dot"></span>0 Orders</span>' +
-            '</div>' +
-            '<div class="fsp-body ph-fsp-body">' +
-                '<div id="phStatsStrip" class="ph-stats-strip"></div>' +
-                '<div id="phFilterTabs" class="filter-chips-bar ph-filter-bar">' +
-                    '<button type="button" class="filter-chip active" data-ph-filter="all">All</button>' +
-                    '<button type="button" class="filter-chip" data-ph-filter="approved">Completed</button>' +
-                    '<button type="button" class="filter-chip" data-ph-filter="pending">Pending</button>' +
-                    '<button type="button" class="filter-chip" data-ph-filter="rejected">Rejected</button>' +
-                '</div>' +
-                '<div id="phActionRow" class="ph-action-row hidden">' +
-                    '<span class="ph-action-hint">Tap ✕ to delete</span>' +
-                    '<button type="button" id="phClearAllBtn" class="ph-clear-all-btn">Clear All</button>' +
-                '</div>' +
-                '<div id="phOrdersList" class="ph-orders-list"></div>' +
-            '</div>' +
-        '</div>';
-    document.body.appendChild(modal);
-
-    document.getElementById('closePurchaseHistoryBtn')?.addEventListener('click', () => closePurchaseHistoryModal(false));
-    document.getElementById('phClearAllBtn')?.addEventListener('click', async () => {
-        const ok = await showCustomConfirm({
-            icon: '🗑️',
-            title: 'Clear History',
-            message: 'Remove all orders from Purchase History?',
-            confirmText: 'Clear All',
-            cancelText: 'Cancel',
-            danger: true
-        });
-        if (!ok) return;
-        await clearAllPurchaseHistory();
-    });
-
-    const filterWrap = document.getElementById('phFilterTabs');
-    if (filterWrap) {
-        filterWrap.querySelectorAll('.filter-chip').forEach((chip) => {
-            chip.addEventListener('click', () => {
-                filterWrap.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
-                chip.classList.add('active');
-                __azHistoryFilter = chip.dataset.phFilter || 'all';
-                renderPurchaseHistoryModal();
-            });
-        });
-    }
-    return modal;
-}
-
-function renderPurchaseHistoryModal() {
-    const listEl = document.getElementById('phOrdersList');
-    const statsEl = document.getElementById('phStatsStrip');
-    const pillEl = document.getElementById('phTotalPill');
-    const actRow = document.getElementById('phActionRow');
-    if (!listEl) return;
-
-    const allList = getCombinedUserPurchaseHistory();
-    const completedCount = allList.filter(o => o.status === 'approved').length;
-    const pendingCount = allList.filter(o => !o.status || o.status === 'pending').length;
-
-    if (actRow) actRow.classList.toggle('hidden', allList.length === 0);
-
-    if (pillEl) {
-        pillEl.innerHTML = '<span class="live-dot"></span>' + allList.length + (allList.length === 1 ? ' Order' : ' Orders');
-    }
-
-    if (statsEl) {
-        statsEl.innerHTML =
-            '<div class="ph-stat-box"><span class="ph-stat-num cyan">' + allList.length + '</span><span class="ph-stat-lbl">Total</span></div>' +
-            '<div class="ph-stat-box"><span class="ph-stat-num green">' + completedCount + '</span><span class="ph-stat-lbl">Completed</span></div>' +
-            '<div class="ph-stat-box"><span class="ph-stat-num amber">' + pendingCount + '</span><span class="ph-stat-lbl">Pending</span></div>';
-    }
-
-    const filtered = allList.filter(o => {
-        const st = (o.status || 'pending').toLowerCase();
-        if (__azHistoryFilter === 'all') return true;
-        return st === __azHistoryFilter;
-    });
-
-    if (filtered.length === 0) {
-        const signInHint = !auth.currentUser
-            ? '<button type="button" id="phSignInSyncBtn" class="cyber-btn adm-save-btn" style="margin-top:12px; max-width:210px;">Sign In</button>'
-            : '';
-        listEl.innerHTML =
-            '<div class="ph-empty-card">' +
-                '<div style="font-size:2rem; margin-bottom:6px;">🧾</div>' +
-                '<div class="ph-empty-title">No Orders</div>' +
-                '<div class="ph-empty-sub">' + (__azHistoryFilter === 'all' ? 'No orders yet.' : 'No orders here.') + '</div>' +
-                signInHint +
-            '</div>';
-        document.getElementById('phSignInSyncBtn')?.addEventListener('click', () => openUniversalLoginModal());
-        return;
-    }
-
-    listEl.innerHTML = '';
-    filtered.forEach((ord) => {
-        const st = (ord.status || 'pending').toLowerCase();
-        const stLabel = st === 'approved' ? 'Completed ✓' : st === 'rejected' ? 'Rejected ✕' : 'Pending ⏳';
-        const methodLabel = ord.method === 'auto_api' ? 'Auto Pay' : 'UPI';
-        const ordId = ord.orderId || (ord.id ? ord.id.slice(0, 8) : 'AZ');
-        const rawDocId = ord.id || '';
-
-        const keySection = (st === 'approved' && ord.deliveredKey)
-            ? '<div class="ph-key-box">' +
-                  '<div class="ph-key-label">🔑 Key</div>' +
-                  '<div class="ph-key-row">' +
-                      '<code class="ph-key-code">' + escapeHtml(ord.deliveredKey) + '</code>' +
-                      '<button type="button" class="upi-copy-btn ph-copy-key-btn" data-key="' + escapeHtml(ord.deliveredKey) + '">Copy</button>' +
-                  '</div>' +
-              '</div>'
-            : '';
-
-        const supportSection = (st !== 'approved')
-            ? '<button type="button" class="cyber-btn ph-support-btn" data-ord-id="' + escapeHtml(ordId) + '" data-prod="' + escapeHtml(ord.productName || 'Order') + '" data-utr="' + escapeHtml(ord.utr || '') + '">💬 Support</button>'
-            : '';
-
-        const card = document.createElement('div');
-        card.className = 'ph-order-card status-' + st;
-        card.innerHTML =
-            '<div class="ph-card-top">' +
-                '<div class="ph-prod-wrap">' +
-                    '<div class="ph-prod-name">' + escapeHtml(ord.productName || 'Order') + '</div>' +
-                    '<div class="ph-prod-plan">' + escapeHtml(ord.plan || 'Plan') + ' • ' + escapeHtml(formatOrderDateTime(ord.createdAt)) + '</div>' +
-                '</div>' +
-                '<div class="ph-card-top-right">' +
-                    '<span class="ph-status-badge ' + st + '">' + stLabel + '</span>' +
-                    '<button type="button" class="ph-del-card-btn" data-ord-id="' + escapeHtml(ord.orderId || '') + '" data-doc-id="' + escapeHtml(rawDocId) + '" aria-label="Delete order" title="Delete">✕</button>' +
-                '</div>' +
-            '</div>' +
-            '<div class="ph-meta-grid">' +
-                '<div class="ph-meta-item"><span>Order ID</span><strong>#' + escapeHtml(ordId) + '</strong></div>' +
-                '<div class="ph-meta-item"><span>Amount</span><strong class="cyan">' + escapeHtml(ord.price || (ord.amount ? ('₹' + ord.amount) : '---')) + '</strong></div>' +
-                '<div class="ph-meta-item"><span>Method</span><strong>' + escapeHtml(methodLabel) + '</strong></div>' +
-                '<div class="ph-meta-item"><span>UTR / Ref</span><strong>' + escapeHtml(ord.utr || 'N/A') + '</strong></div>' +
-            '</div>' +
-            keySection +
-            supportSection;
-
-        listEl.appendChild(card);
-    });
-
-    listEl.querySelectorAll('.ph-del-card-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-            const ok = await showCustomConfirm({
-                icon: '🗑️',
-                title: 'Delete Order',
-                message: 'Remove this card from Purchase History?',
-                confirmText: 'Delete',
-                cancelText: 'Cancel',
-                danger: true
-            });
-            if (!ok) return;
-            await deletePurchaseHistoryItem(btn.dataset.ordId || '', btn.dataset.docId || '');
-        });
-    });
-
-    listEl.querySelectorAll('.ph-copy-key-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const k = btn.dataset.key || '';
-            navigator.clipboard.writeText(k).catch(() => {});
-            btn.textContent = 'Copied ✓';
-            setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
-        });
-    });
-
-    listEl.querySelectorAll('.ph-support-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const msg = 'Hello AZ Carrom Store! Help with Order #' + (btn.dataset.ordId || '') + ' (' + (btn.dataset.prod || '') + ')' + (btn.dataset.utr ? (' | UTR: ' + btn.dataset.utr) : '') + '.';
-            const cleanPhone = (storeSettings.whatsapp || '').toString().trim().replace(/[^0-9]/g, '');
-            window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank');
-        });
-    });
-}
-
-function openPurchaseHistoryModal(skipPush = false) {
-    const modal = ensurePurchaseHistoryModal();
-    renderPurchaseHistoryModal();
-    document.body.classList.add('modal-open-lock');
-    modal.classList.remove('hidden');
-    const bodyScroll = modal.querySelector('.fsp-body');
-    if (bodyScroll) bodyScroll.scrollTop = 0;
-
-    if (!skipPush && window.location.hash !== '#history_open') {
-        history.pushState({ historyOpen: true }, null, '#history_open');
-    }
-}
-
-function closePurchaseHistoryModal(isFromPopState = false) {
-    const modal = document.getElementById('azPurchaseHistoryModal');
-    if (!modal || modal.classList.contains('hidden')) return;
-    modal.classList.add('hidden');
-    document.body.classList.remove('modal-open-lock');
-
-    if (!isFromPopState && window.location.hash === '#history_open') {
-        history.back();
-    }
-}
-
-function setupPurchaseHistoryButtons() {
-    updatePurchaseHistoryBadges();
-    document.getElementById('btnOpenStoreHistory')?.addEventListener('click', () => openPurchaseHistoryModal(false));
-    document.getElementById('btnOpenSettingsHistory')?.addEventListener('click', () => openPurchaseHistoryModal(false));
-    if (window.location.hash === '#history_open') {
-        openPurchaseHistoryModal(true);
-    }
-}
-/* AZ_STOCK_HISTORY_V13_2_END */
-
-/* AZ_KEY_DELIVERY_V12_9_START */
-function stopUpiQrTimer() {
-    if (upiQrTimerInterval) {
-        clearInterval(upiQrTimerInterval);
-        upiQrTimerInterval = null;
-    }
-    upiQrExpired = false;
-}
-
-function stopUserAndAdminKeyListeners() {
-    if (myOrdersUnsubscribe) { myOrdersUnsubscribe(); myOrdersUnsubscribe = null; }
-    if (keyStockUnsubscribe) { keyStockUnsubscribe(); keyStockUnsubscribe = null; }
-    if (ordersUnsubscribe) { ordersUnsubscribe(); ordersUnsubscribe = null; }
-    if (myTaskSubsUnsub) { myTaskSubsUnsub(); myTaskSubsUnsub = null; }
-    if (adminTaskSubsUnsub) { adminTaskSubsUnsub(); adminTaskSubsUnsub = null; }
-    myTaskSubs = [];
-    adminTaskSubs = [];
-    myOrders = [];
-    keyStock = [];
-    orders = [];
-}
-
-function startUserAndAdminKeyListeners(user) {
-    stopUserAndAdminKeyListeners();
-    if (!user) return;
-
-    // 1. Real-time listener for current user's own orders / delivered keys
-    try {
-        const q = query(collection(db, "orders"), where("uid", "==", user.uid));
-        myOrdersUnsubscribe = onSnapshot(q, (snap) => {
-            const list = [];
-            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-            myOrders = list.sort((a, b) => (Number(b.deliveredAt || b.createdAt) || 0) - (Number(a.deliveredAt || a.createdAt) || 0));
-            updatePurchaseHistoryBadges();
-            const phModal = document.getElementById('azPurchaseHistoryModal');
-            if (phModal && !phModal.classList.contains('hidden')) renderPurchaseHistoryModal();
-        }, (err) => console.warn('My orders listener skipped:', err.code || err.message));
-    } catch (e) {}
-
-    // Legacy myTaskSubs listener removed
-
-    // 2. Owner-only listeners for private Key Stock & all incoming Orders
-    if (isSuperAdmin(user)) {
-        keyStockUnsubscribe = onSnapshot(collection(db, "keyStock"), (snap) => {
-            const list = [];
-            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-            keyStock = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-            syncPublicStockCountsToFirestore(keyStock);
-            if (document.getElementById('adminKeyStockList')) renderAdminKeyStock();
-            if (document.getElementById('adminOrdersList')) renderAdminOrders();
-        }, (err) => console.warn('Key stock listener warning:', err.code || err.message));
-
-        ordersUnsubscribe = onSnapshot(collection(db, "orders"), (snap) => {
-            const list = [];
-            snap.forEach(d => list.push({ id: d.id, ...d.data() }));
-            orders = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-            if (document.getElementById('adminOrdersList')) renderAdminOrders();
-        }, (err) => console.warn('Admin orders listener warning:', err.code || err.message));
-
-        // Legacy adminTaskSubs listener removed
-    }
-}
-
-function checkUrlCopyKeyParam() {
-    const params = new URLSearchParams(window.location.search);
-    const keyVal = (params.get('copykey') || '').trim();
-    if (!keyVal) return;
-    const itemName = (params.get('item') || 'Auto-Play Key').trim();
-
-    try {
-        const cleanUrl = window.location.pathname + window.location.hash;
-        history.replaceState(null, '', cleanUrl);
-    } catch (e) {}
-
-    const overlay = ensureCustomDialogModal();
-    const box = document.getElementById('azCustomDialogBox');
-    closeCustomDialogModal();
-    box.innerHTML =
-        '<div class="az-dialog-icon">🔑</div>' +
-        '<h3 class="distinct-title az-dialog-title">' + escapeHtml(itemName) + '</h3>' +
-        '<p class="az-dialog-msg">Tap below to copy your activation key.</p>' +
-        '<div class="delivered-key-box" style="margin-bottom:14px;">' +
-            '<code class="delivered-key-code">' + escapeHtml(keyVal) + '</code>' +
-        '</div>' +
-        '<div class="az-dialog-actions two-col">' +
-            '<button type="button" id="azUrlKeyCloseBtn" class="cyber-btn az-dialog-cancel-btn">Close</button>' +
-            '<button type="button" id="azUrlKeyCopyBtn" class="cyber-btn az-dialog-primary-btn">📋 Copy Key</button>' +
-        '</div>';
-
-    overlay.classList.remove('hidden');
-    document.getElementById('azUrlKeyCloseBtn')?.addEventListener('click', closeCustomDialogModal);
-    const copyBtn = document.getElementById('azUrlKeyCopyBtn');
-    if (copyBtn) {
-        copyBtn.addEventListener('click', () => {
-            navigator.clipboard.writeText(keyVal).catch(() => {});
-            copyBtn.textContent = '✅ Copied!';
-            setTimeout(() => { copyBtn.textContent = '📋 Copy Key'; }, 1800);
-        });
-    }
-    overlay.onclick = (e) => { if (e.target === overlay) closeCustomDialogModal(); };
-}
-
-function dispatchKeyDeliveredEmail(orderObj, deliveredKey) {
-    const toEmail = String(orderObj.buyerEmail || '').trim();
-    if (!toEmail || !toEmail.includes('@')) return;
-
-    const itemName = orderObj.productName || 'Auto-Play Key';
-    const planName = orderObj.plan || 'Plan';
-    const buyerName = orderObj.buyerName || 'Champion';
-    const orderId = orderObj.orderId || 'AZ';
-    const copyUrl = 'https://azcarromstore.onrender.com/?copykey=' + encodeURIComponent(deliveredKey) + '&item=' + encodeURIComponent(itemName);
-
-    const htmlBody =
-        '<div style="background:#0b1020;color:#f8fafc;font-family:Arial,sans-serif;padding:24px;border-radius:16px;max-width:500px;margin:auto;border:1px solid #1e3a5f;">' +
-            '<h2 style="color:#00f3ff;margin:0 0 8px;">🎉 Congratulations, ' + escapeHtml(buyerName) + '!</h2>' +
-            '<p style="color:#cbd5e1;font-size:14px;line-height:1.6;">Thank you for choosing <strong>AZ Carrom Store</strong>! Your order <strong>#' + escapeHtml(orderId) + '</strong> for <strong>' + escapeHtml(itemName) + ' (' + escapeHtml(planName) + ')</strong> has been verified and activated.</p>' +
-            '<div style="background:#11182c;border:1px dashed #00f3ff;border-radius:12px;padding:16px;text-align:center;margin:18px 0;">' +
-                '<div style="font-size:11px;color:#94a3b8;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px;">Your Activation Key</div>' +
-                '<div style="font-size:20px;font-weight:800;color:#00f3ff;letter-spacing:1px;word-break:break-all;">' + escapeHtml(deliveredKey) + '</div>' +
-            '</div>' +
-            '<div style="text-align:center;margin:20px 0;">' +
-                '<a href="' + copyUrl + '" style="display:inline-block;background:#0284c7;color:#ffffff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:10px;font-size:14px;">📋 Tap to Copy Key (1-Click)</a>' +
-            '</div>' +
-            '<p style="color:#64748b;font-size:12px;text-align:center;margin-top:16px;">View your key anytime inside Store → Orders on AZ Carrom Store.</p>' +
-        '</div>';
-
-    triggerEmailWebhook({
-        type: 'KEY_DELIVERED',
-        noReply: true,
-        orderId,
-        userName: buyerName,
-        userEmail: toEmail,
-        productName: itemName,
-        plan: planName,
-        price: orderObj.price || '',
-        deliveredKey,
-        copyUrl,
-        userSubject: '🎉 Congratulations! Your ' + itemName + ' (' + planName + ') Key is Ready',
-        userMessage: 'Congratulations ' + buyerName + '! Thank you for ordering from AZ Carrom Store.\n\nProduct: ' + itemName + ' (' + planName + ')\nOrder: #' + orderId + '\nYour Key: ' + deliveredKey + '\n\n1-Click Copy Link: ' + copyUrl,
-        userHtml: htmlBody
-    });
-}
-
-/* AZ_KEY_DELIVERY_V12_9_END */
 
 /* AZ_PLAYER_PROFILE_POPUP_V12_3_2_START */
 function openAvatarLightbox(imgSrc, playerName, frameSrc = '') {
@@ -5856,107 +4217,16 @@ function renderFloatingSocials() {
 // =========================================================================
 // HOME PAGE - RENDER PRODUCTS (BENTO GRID WITH LIVE SEARCH & "NEW" BADGE)
 // =========================================================================
-function matchesStoreFilter(prod, filter) {
-    if (!filter || filter === 'all') return true;
-    const text = (String(prod.name || '') + ' ' + String(prod.desc || '')).toLowerCase();
-    if (filter === 'keys') return /key|auto|play|pass|day|week|month|license/.test(text);
-    if (filter === 'tools') return /tool|script|aim|guide|mod|apk|helper|panel/.test(text);
-    if (filter === 'vip') return /vip|pro|premium|ultra|elite|max/.test(text);
-    return true;
-}
 
-function getCardBadge(prod) {
-    if (isItemNew(prod.createdAt, 'prod_' + prod.id)) return { label: 'NEW', cls: 'new' };
-    const name = String(prod.name || '').toLowerCase();
-    if (/vip|pro|premium/.test(name)) return { label: 'VIP', cls: 'vip' };
-    if (/auto|key/.test(name)) return { label: 'AUTO', cls: 'auto' };
-    return { label: 'HOT', cls: 'hot' };
-}
+
+
 
 function getSafeNameColor(colorVal) {
     const c = String(colorVal || '').trim();
     return /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '';
 }
 
-function renderProductsHome() {
-    if (typeof syncWebApkDownloadBanner === 'function') syncWebApkDownloadBanner();
-    if (typeof renderLimitedOffersHome === 'function') renderLimitedOffersHome();
-    if (__azCurrentSpaRoute === 'index.html') scheduleMarkRouteItemsSeen('index.html', 1400);
-    const list = document.getElementById('productList');
-    if (!list) return;
-    list.classList.add('home-grid');
 
-    if (currentStoreFilter === 'offers') {
-        list.innerHTML = '';
-        return;
-    }
-    if (productsLoadError) {
-        const code = escapeHtml(productsLoadError.code || "unknown");
-        list.innerHTML = '<div class="glass-panel" role="alert" style="grid-column: 1 / -1; padding: 26px 18px; text-align: center; border-radius: 18px;"><p style="color: var(--accent-red); font-weight: 600;">Offline (' + code + ')</p></div>';
-        return;
-    }
-
-    const queryStr = currentSearchQuery.trim().toLowerCase();
-    const filteredProducts = products.filter(p => {
-        const matchesQuery = !queryStr ||
-            String(p.name || '').toLowerCase().includes(queryStr) ||
-            String(p.desc || '').toLowerCase().includes(queryStr);
-        return matchesQuery && matchesStoreFilter(p, currentStoreFilter);
-    });
-
-    list.innerHTML = '';
-
-    if (filteredProducts.length === 0) {
-        list.innerHTML =
-            '<div class="glass-panel" style="grid-column: 1 / -1; padding: 36px 20px; text-align: center; border-radius: 18px;">' +
-                '<p style="color: var(--title-accent); font-weight: 700; font-size: 0.96rem;">Empty</p>' +
-                '<p style="color: var(--text-muted); font-size: 0.8rem; margin-top: 4px;">' + (queryStr ? 'No match' : 'No items') + '</p>' +
-            '</div>';
-        return;
-    }
-
-    const arrowSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
-
-    filteredProducts.forEach(prod => {
-        const startPrice = Array.isArray(prod.tiers) && prod.tiers.length > 0 ? prod.tiers[0].price : 'View';
-        const badge = getCardBadge(prod);
-        const customColor = getSafeNameColor(prod.nameColor);
-        const titleStyleAttr = customColor ? ' style="--prod-name-color:' + customColor + ';"' : '';
-        const titleClass = 'hpc-title' + (customColor ? ' has-custom-color' : '');
-
-        const card = document.createElement('div');
-        card.className = 'home-prod-card';
-        card.setAttribute('role', 'button');
-        card.setAttribute('tabindex', '0');
-        card.innerHTML =
-            '<span class="hpc-badge ' + badge.cls + '">' + badge.label + '</span>' +
-            '<div class="hpc-thumb-wrap">' +
-                '<img src="' + escapeHtml(prod.img || 'images/Logo.png') + '" class="hpc-thumb" alt="' + escapeHtml(prod.name || 'Item') + '" onerror="this.src=\'https://placehold.co/120x120/0d1428/00f3ff?text=AZ\'">' +
-            '</div>' +
-            ((() => {
-                const totStock = getProductTotalStock(prod);
-                const stockHtml = totStock > 0
-                    ? '<div class="hpc-stock in-stock"><span class="hpc-stock-dot"></span>' + totStock + ' In Stock</div>'
-                    : '<div class="hpc-stock out-stock"><span class="hpc-stock-dot"></span>Out of Stock</div>';
-                return '<div class="hpc-body">' +
-                    '<h3 class="' + titleClass + '"' + titleStyleAttr + '>' + escapeHtml(prod.name || 'Item') + '</h3>' +
-                    stockHtml +
-                    '<div class="hpc-footer">' +
-                        '<span class="hpc-price">' + escapeHtml(startPrice) + '</span>' +
-                        '<span class="hpc-arrow" aria-hidden="true">' + arrowSvg + '</span>' +
-                    '</div>' +
-                '</div>';
-            })());
-        card.addEventListener('click', () => openProductModal(prod));
-        card.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                openProductModal(prod);
-            }
-        });
-        list.appendChild(card);
-    });
-}
 
 function escapeHtml(str) {
     if (!str) return '';
@@ -5976,659 +4246,14 @@ function extractNumericAmount(priceStr) {
     return m ? m[0] : '';
 }
 
-function downloadUpiQrCard(qrImgEl, qrUrl, storeName, upiId, priceLabel) {
-    const safeName = ('AZ-Carrom-UPI-QR-' + String(priceLabel || 'Pay').replace(/[^a-zA-Z0-9]/g, '') + '.png');
 
-    // Attempt to render a branded, scannable white-bordered QR PNG card via Canvas
-    try {
-        if (qrImgEl && qrImgEl.complete && qrImgEl.naturalWidth > 0) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 420;
-            canvas.height = 510;
-            const ctx = canvas.getContext('2d');
 
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Header bar
-            ctx.fillStyle = '#0b1020';
-            ctx.fillRect(0, 0, canvas.width, 74);
-            ctx.fillStyle = '#00f3ff';
-            ctx.font = 'bold 22px Arial, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(storeName || 'AZ Carrom Store', 210, 34);
-            ctx.fillStyle = '#cbd5e1';
-            ctx.font = '600 13px Arial, sans-serif';
-            ctx.fillText('Scan & Pay via PhonePe / GPay / Paytm / BHIM', 210, 56);
-
-            // QR Image
-            ctx.drawImage(qrImgEl, 70, 96, 280, 280);
-
-            // Footer details
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 24px Arial, sans-serif';
-            ctx.fillText('Amount: ' + (priceLabel || 'As per plan'), 210, 416);
-
-            ctx.fillStyle = '#334155';
-            ctx.font = '600 15px Arial, sans-serif';
-            ctx.fillText('UPI ID: ' + (upiId || ''), 210, 448);
-
-            ctx.fillStyle = '#dc2626';
-            ctx.font = '600 12px Arial, sans-serif';
-            ctx.fillText('Valid for 5 minutes • Save 12-digit UTR after payment', 210, 480);
-
-            const dataUrl = canvas.toDataURL('image/png');
-            const a = document.createElement('a');
-            a.href = dataUrl;
-            a.download = safeName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            return true;
-        }
-    } catch (e) {
-        // Canvas tainted by custom non-CORS QR image; fall back to blob/new tab
-    }
-
-    fetch(qrUrl)
-        .then(r => r.blob())
-        .then(blob => {
-            const objUrl = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = objUrl;
-            a.download = safeName;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
-        })
-        .catch(() => {
-            window.open(qrUrl, '_blank', 'noopener,noreferrer');
-        });
-    return true;
-}
-
-function openProductModal(prod) {
-    const modal = document.getElementById('productModal');
-    if (!modal) return;
-
-    stopUpiQrTimer();
-    if (prod && prod.id) markItemsSeen(['prod_' + prod.id, 'offer_' + prod.id], true);
-    const modalImgEl = document.getElementById('modalImg');
-    if (modalImgEl) {
-        modalImgEl.src = prod.img || 'images/Logo.png';
-        modalImgEl.title = 'Tap to zoom';
-        modalImgEl.onclick = () => {
-            openScreenshotLightbox(
-                prod.img || 'images/Logo.png',
-                prod.name || 'Item',
-                '',
-                prod.isLimitedOffer ? '🔥 Limited Time Offer' : 'Product Preview'
-            );
-        };
-    }
-    const modalTitleEl = document.getElementById('modalTitle');
-    if (modalTitleEl) {
-        modalTitleEl.textContent = prod.name || 'Item';
-        const customCol = getSafeNameColor(prod.nameColor);
-        if (customCol) {
-            modalTitleEl.style.setProperty('--prod-name-color', customCol);
-            modalTitleEl.classList.add('has-custom-color');
-        } else {
-            modalTitleEl.style.removeProperty('--prod-name-color');
-            modalTitleEl.classList.remove('has-custom-color');
-        }
-    }
-    const descEl = document.getElementById('modalDesc');
-    if (descEl) descEl.textContent = (prod.desc || '').trim() || 'Instant digital key delivery.';
-
-    const tiersContainer = document.getElementById('modalTiersContainer');
-    const selectedPriceEl = document.getElementById('modalSelectedPrice');
-    const selectedDurEl = document.getElementById('modalSelectedDur');
-    const buySheet = document.getElementById('buyCheckoutSheet');
-    if (buySheet) buySheet.classList.add('hidden');
-    tiersContainer.innerHTML = '';
-
-    let selectedTier = null;
-    const tiersList = Array.isArray(prod.tiers) ? prod.tiers : [];
-
-    const fspStockPill = document.getElementById('fspStockStatusPill');
-    const syncSelectedSummary = (tier) => {
-        selectedTier = tier;
-        if (selectedPriceEl) selectedPriceEl.textContent = tier ? (tier.price || '---') : '---';
-        if (selectedDurEl) selectedDurEl.textContent = tier ? (tier.duration || '---') : '---';
-        if (fspStockPill) {
-            if (!tier) {
-                fspStockPill.innerHTML = '<span class="live-dot out"></span>Unavailable';
-                fspStockPill.classList.add('out-of-stock');
-            } else if (prod.isLimitedOffer) {
-                fspStockPill.innerHTML = '<span class="live-dot"></span>Limited Offer';
-                fspStockPill.classList.remove('out-of-stock');
-            } else {
-                const cnt = getPlanStockCount(prod, tier.duration);
-                if (cnt > 0) {
-                    fspStockPill.innerHTML = '<span class="live-dot"></span>' + cnt + ' In Stock';
-                    fspStockPill.classList.remove('out-of-stock');
-                } else {
-                    fspStockPill.innerHTML = '<span class="live-dot out"></span>Out of Stock';
-                    fspStockPill.classList.add('out-of-stock');
-                }
-            }
-        }
-    };
-
-    if (tiersList.length === 0) {
-        tiersContainer.innerHTML = '<p style="grid-column: 1 / -1; color: var(--accent-red); font-size: 0.84rem; padding: 10px 0;">No plans available</p>';
-        syncSelectedSummary(null);
-    } else {
-        tiersList.forEach((tier, index) => {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'plan-chip' + (index === 0 ? ' selected' : '');
-            if (index === 0) syncSelectedSummary(tier);
-
-            const tierStock = getPlanStockCount(prod, tier.duration);
-            const stockLineHtml = prod.isLimitedOffer
-                ? '<span class="plan-chip-stock in">🔥 Limited Time</span>'
-                : ('<span class="plan-chip-stock ' + (tierStock > 0 ? 'in' : 'out') + '">' + (tierStock > 0 ? (tierStock + ' In Stock') : 'Out of Stock') + '</span>');
-            chip.innerHTML =
-                '<span class="plan-chip-dur">' + escapeHtml(tier.duration || 'Plan') + '</span>' +
-                '<span class="plan-chip-pri">' + escapeHtml(tier.price || '') + '</span>' +
-                stockLineHtml;
-
-            chip.addEventListener('click', () => {
-                tiersContainer.querySelectorAll('.plan-chip').forEach((c) => c.classList.remove('selected'));
-                chip.classList.add('selected');
-                syncSelectedSummary(tier);
-            });
-
-            tiersContainer.appendChild(chip);
-        });
-    }
-
-    const methodsPanel = document.getElementById('buyMethodsPanel');
-    const upiPanel = document.getElementById('buyUpiPanel');
-    const successPanel = document.getElementById('buyOrderSuccessPanel');
-    const btnAutoApi = document.getElementById('btnBuyAutoApi');
-    const btnManualUpi = document.getElementById('btnBuyManualUpi');
-    const btnOpenBuySheet = document.getElementById('btnOpenBuySheet');
-    const btnCloseBuySheet = document.getElementById('btnCloseBuySheet');
-    const btnBackToMethods = document.getElementById('btnBackToMethods');
-    const btnDoneBuySheet = document.getElementById('btnDoneBuySheet');
-
-    const closeBuySheetClean = () => {
-        stopUpiQrTimer();
-        if (buySheet) buySheet.classList.add('hidden');
-    };
-
-    const showSheetStep = (step) => {
-        if (step !== 'upi') stopUpiQrTimer();
-        if (methodsPanel) methodsPanel.classList.toggle('hidden', step !== 'methods');
-        if (upiPanel) upiPanel.classList.toggle('hidden', step !== 'upi');
-        if (successPanel) successPanel.classList.toggle('hidden', step !== 'success');
-        const sheetCard = buySheet ? buySheet.querySelector('.fsp-buy-sheet-card') : null;
-        if (sheetCard) sheetCard.scrollTop = 0;
-    };
-
-    if (btnOpenBuySheet && buySheet) {
-        btnOpenBuySheet.onclick = () => {
-            if (!selectedTier) return showCustomAlert('Please select a plan first.');
-            const stTitle = document.getElementById('buySheetTitle');
-            const stPlan = document.getElementById('buySheetPlan');
-            const stPrice = document.getElementById('buySheetPrice');
-            if (stTitle) stTitle.textContent = prod.name || 'Item';
-            if (stPlan) {
-                if (prod.isLimitedOffer) {
-                    stPlan.textContent = (selectedTier.duration || 'Offer') + ' • 🔥 Limited Time';
-                } else {
-                    const sCnt = getPlanStockCount(prod, selectedTier.duration);
-                    stPlan.textContent = (selectedTier.duration || 'Plan') + ' • ' + (sCnt > 0 ? (sCnt + ' In Stock') : 'Out of Stock');
-                }
-            }
-            if (stPrice) stPrice.textContent = selectedTier.price || '---';
-
-            if (btnAutoApi) {
-                const autoOn = Boolean(storeSettings.autoPayEnabled && String(storeSettings.autoPayApiUrl || '').trim());
-                btnAutoApi.classList.toggle('hidden', !autoOn);
-            }
-            if (btnManualUpi) {
-                const upiOn = Boolean(storeSettings.upiEnabled && String(storeSettings.upiId || '').trim());
-                btnManualUpi.classList.toggle('hidden', !upiOn);
-            }
-            showSheetStep('methods');
-            buySheet.classList.remove('hidden');
-        };
-    }
-
-    if (btnCloseBuySheet && buySheet) {
-        btnCloseBuySheet.onclick = closeBuySheetClean;
-        buySheet.onclick = (e) => {
-            if (e.target === buySheet) closeBuySheetClean();
-        };
-    }
-    if (btnBackToMethods) btnBackToMethods.onclick = () => showSheetStep('methods');
-    if (btnDoneBuySheet) btnDoneBuySheet.onclick = closeBuySheetClean;
-    const btnOpenHistSucc = document.getElementById('btnOpenHistoryFromSuccess');
-    if (btnOpenHistSucc) {
-        btnOpenHistSucc.onclick = () => {
-            closeBuySheetClean();
-            if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
-            const prodModal = document.getElementById('productModal');
-            if (prodModal) prodModal.classList.add('hidden');
-            openPurchaseHistoryModal(true);
-            try { history.replaceState({ historyOpen: true }, '', '#history_open'); } catch (e) {}
-        };
-    }
-
-    // Auto Payment API Handler
-    if (btnAutoApi) {
-        btnAutoApi.onclick = async () => {
-            if (!selectedTier) return;
-            const rawApiUrl = String(storeSettings.autoPayApiUrl || '').trim();
-            if (!rawApiUrl) return showCustomAlert('Auto Payment API is not configured yet.');
-
-            const orderId = 'AZ' + Date.now().toString().slice(-8);
-            const numAmt = extractNumericAmount(selectedTier.price) || '0';
-            const buyerEmail = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || '';
-            const buyerName = (currentUserProfile && currentUserProfile.name) || 'Customer';
-
-            if (rawApiUrl.includes('{amount}') || rawApiUrl.includes('{order_id}')) {
-                const resolvedUrl = rawApiUrl
-                    .replace(/\{amount\}/g, encodeURIComponent(numAmt))
-                    .replace(/\{order_id\}/g, encodeURIComponent(orderId))
-                    .replace(/\{product\}/g, encodeURIComponent(prod.name || 'Item'))
-                    .replace(/\{plan\}/g, encodeURIComponent(selectedTier.duration || 'Plan'))
-                    .replace(/\{email\}/g, encodeURIComponent(buyerEmail));
-                window.open(resolvedUrl, '_blank');
-                return;
-            }
-
-            btnAutoApi.disabled = true;
-            btnAutoApi.textContent = '⏳ Connecting...';
-            try {
-                const payload = {
-                    order_id: orderId,
-                    amount: numAmt,
-                    product_name: prod.name || 'Item',
-                    plan: selectedTier.duration || 'Plan',
-                    customer_name: buyerName,
-                    customer_email: buyerEmail,
-                    api_key: String(storeSettings.autoPayApiKey || '').trim(),
-                    merchant_id: String(storeSettings.autoPaySecret || '').trim(),
-                    redirect_url: window.location.origin + '/?order=' + orderId
-                };
-
-                const res = await fetch(rawApiUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...(storeSettings.autoPayApiKey ? { 'Authorization': 'Bearer ' + String(storeSettings.autoPayApiKey).trim() } : {})
-                    },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json().catch(() => ({}));
-                const payUrl = data.payment_url || data.url || data.checkout_url || (data.data && (data.data.payment_url || data.data.url));
-                if (payUrl) {
-                    const autoOrdObj = {
-                        orderId,
-                        method: 'auto_api',
-                        status: 'pending',
-                        productId: prod.id || '',
-                        productName: prod.name || 'Item',
-                        plan: selectedTier.duration || '',
-                        price: selectedTier.price || '',
-                        amount: numAmt,
-                        buyerName,
-                        buyerEmail,
-                        uid: auth.currentUser ? auth.currentUser.uid : '',
-                        createdAt: Date.now()
-                    };
-                    saveLocalOrderRecord(autoOrdObj);
-                    addDoc(collection(db, "orders"), autoOrdObj).catch(() => {});
-                    window.open(payUrl, '_blank');
-                } else {
-                    showCustomAlert('Gateway did not return a payment link. Check API URL & CORS settings in Admin Panel.');
-                }
-            } catch (err) {
-                console.error('Auto Payment API error:', err);
-                showCustomAlert('Could not connect to Auto Payment API. Please use Manual UPI instead.');
-            } finally {
-                btnAutoApi.disabled = false;
-                btnAutoApi.textContent = '⚡ Pay Instantly (Auto)';
-            }
-        };
-    }
-
-    // Manual UPI Panel Handler (5-Min Live Timer, Expiry Lock, Download QR & Verification)
-    if (btnManualUpi) {
-        btnManualUpi.onclick = () => {
-            if (!selectedTier) return;
-            const upiId = String(storeSettings.upiId || '').trim();
-            const upiName = String(storeSettings.upiName || 'AZ Carrom Store').trim();
-            const customQr = String(storeSettings.upiQrUrl || '').trim();
-            const numAmt = extractNumericAmount(selectedTier.price);
-            const note = (prod.name || 'Order') + ' ' + (selectedTier.duration || '');
-
-            const qrImg = document.getElementById('upiQrImg');
-            const expiredMask = document.getElementById('upiQrExpiredMask');
-            const timerPill = document.getElementById('upiTimerPill');
-            const warnBanner = document.getElementById('upiWarningBanner');
-            const idDisplay = document.getElementById('upiIdDisplay');
-            const openUpiBtn = document.getElementById('btnOpenUpiApp');
-            const dlQrBtn = document.getElementById('btnDownloadUpiQr');
-            const refreshQrBtn = document.getElementById('btnRefreshUpiQr');
-            const utrInput = document.getElementById('upiUtrInput');
-            const contactInput = document.getElementById('upiBuyerContact');
-            const submitBtn = document.getElementById('btnSubmitUpiOrder');
-
-            let activeQrUrl = '';
-
-            const startFreshUpiQrSession = () => {
-                stopUpiQrTimer();
-                upiQrExpired = false;
-                const sessionRef = 'AZ' + Date.now().toString().slice(-8);
-
-                const upiParams = new URLSearchParams({
-                    pa: upiId,
-                    pn: upiName,
-                    cu: 'INR',
-                    tr: sessionRef,
-                    tn: note.slice(0, 40)
-                });
-                if (numAmt) upiParams.set('am', numAmt);
-                const upiLink = 'upi://pay?' + upiParams.toString();
-
-                activeQrUrl = customQr || ('https://api.qrserver.com/v1/create-qr-code/?size=280x280&margin=10&data=' + encodeURIComponent(upiLink));
-
-                if (qrImg) {
-                    if (!customQr) qrImg.crossOrigin = 'anonymous';
-                    else qrImg.removeAttribute('crossorigin');
-                    qrImg.src = activeQrUrl;
-                    qrImg.classList.remove('expired');
-                }
-                if (expiredMask) expiredMask.classList.add('hidden');
-                if (openUpiBtn) {
-                    openUpiBtn.href = upiLink;
-                    openUpiBtn.classList.remove('disabled-link');
-                }
-                if (dlQrBtn) dlQrBtn.disabled = false;
-                if (submitBtn) submitBtn.disabled = false;
-
-                if (warnBanner) {
-                    warnBanner.className = 'upi-warning-banner';
-                    warnBanner.textContent = '⚠️ Pay before timer ends';
-                }
-
-                const expiresAt = Date.now() + (5 * 60 * 1000);
-                const tickTimer = () => {
-                    const leftSec = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-                    const mins = String(Math.floor(leftSec / 60)).padStart(2, '0');
-                    const secs = String(leftSec % 60).padStart(2, '0');
-
-                    if (timerPill) {
-                        timerPill.textContent = leftSec > 0 ? ('⏱️ ' + mins + ':' + secs) : '⛔ Expired';
-                        timerPill.classList.toggle('warning', leftSec > 0 && leftSec <= 60);
-                        timerPill.classList.toggle('expired', leftSec === 0);
-                    }
-
-                    if (leftSec > 0 && leftSec <= 60 && warnBanner) {
-                        warnBanner.className = 'upi-warning-banner urgent';
-                        warnBanner.textContent = '⏳ Expires in ' + leftSec + 's';
-                    }
-
-                    if (leftSec === 0) {
-                        stopUpiQrTimer();
-                        upiQrExpired = true;
-                        if (qrImg) qrImg.classList.add('expired');
-                        if (expiredMask) expiredMask.classList.remove('hidden');
-                        if (dlQrBtn) dlQrBtn.disabled = true;
-                        if (openUpiBtn) openUpiBtn.classList.add('disabled-link');
-                        if (warnBanner) {
-                            warnBanner.className = 'upi-warning-banner expired';
-                            warnBanner.textContent = '❌ QR expired — Refresh to pay';
-                        }
-                    }
-                };
-
-                tickTimer();
-                upiQrTimerInterval = setInterval(tickTimer, 1000);
-            };
-
-            if (idDisplay) idDisplay.textContent = upiId;
-            if (utrInput) utrInput.value = '';
-            if (contactInput) {
-                contactInput.value = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || '';
-            }
-
-            if (refreshQrBtn) refreshQrBtn.onclick = startFreshUpiQrSession;
-
-            if (dlQrBtn) {
-                dlQrBtn.onclick = () => {
-                    if (upiQrExpired) return showCustomAlert('This QR code has expired. Tap "Generate New QR" first.');
-                    downloadUpiQrCard(qrImg, activeQrUrl, upiName, upiId, selectedTier.price || '');
-                    const prev = dlQrBtn.textContent;
-                    dlQrBtn.textContent = '✅ Saved QR';
-                    setTimeout(() => { dlQrBtn.textContent = prev; }, 1600);
-                };
-            }
-
-            const copyBtn = document.getElementById('btnCopyUpiId');
-            if (copyBtn) {
-                copyBtn.onclick = () => {
-                    navigator.clipboard.writeText(upiId).catch(() => {});
-                    copyBtn.textContent = 'Copied ✓';
-                    setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1500);
-                };
-            }
-
-            if (submitBtn) {
-                submitBtn.onclick = async () => {
-                    if (upiQrExpired) {
-                        showCustomAlert('This payment session expired. Tap "Generate New QR" to start a fresh payment.');
-                        return;
-                    }
-                    const utr = (utrInput ? utrInput.value : '').trim().replace(/\s+/g, '');
-                    const contact = (contactInput ? contactInput.value : '').trim();
-                    if (utr.length < 8) {
-                        showCustomAlert('Please enter a valid 12-digit UPI UTR / Transaction Reference ID.');
-                        return;
-                    }
-                    const orderId = 'AZ' + Date.now().toString().slice(-8);
-                    const buyerEmailVal = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || (contact.includes('@') ? contact : '');
-                    const orderObj = {
-                        orderId,
-                        method: 'manual_upi',
-                        status: 'pending',
-                        productId: prod.id || '',
-                        productName: prod.name || 'Item',
-                        plan: selectedTier.duration || '',
-                        price: selectedTier.price || '',
-                        amount: numAmt,
-                        utr,
-                        contact,
-                        buyerName: (currentUserProfile && currentUserProfile.name) || 'Guest',
-                        buyerEmail: buyerEmailVal,
-                        uid: auth.currentUser ? auth.currentUser.uid : '',
-                        createdAt: Date.now()
-                    };
-
-                    submitBtn.disabled = true;
-                    submitBtn.textContent = '⏳ Submitting...';
-                    saveLocalOrderRecord(orderObj);
-                    let createdDocRef = null;
-                    try {
-                        createdDocRef = await addDoc(collection(db, "orders"), orderObj);
-                    } catch (err) {
-                        console.warn('Firestore orders write fallback:', err.code || err.message);
-                    }
-
-                    triggerEmailWebhook({
-                        type: 'NEW_UPI_ORDER',
-                        orderId,
-                        productName: orderObj.productName,
-                        plan: orderObj.plan,
-                        price: orderObj.price,
-                        utr,
-                        buyerName: orderObj.buyerName,
-                        buyerEmail: orderObj.buyerEmail,
-                        subject: '💰 New UPI Order #' + orderId + ' - ' + orderObj.productName,
-                        message: 'Order #' + orderId + ' | ' + orderObj.productName + ' (' + orderObj.plan + ') | Price: ' + orderObj.price + ' | UTR: ' + utr + ' | Buyer: ' + orderObj.buyerName + ' (' + orderObj.buyerEmail + ')'
-                    });
-
-                    const pendingView = document.getElementById('upiPendingView');
-                    const deliveredView = document.getElementById('upiKeyDeliveredView');
-                    if (pendingView) pendingView.classList.remove('hidden');
-                    if (deliveredView) deliveredView.classList.add('hidden');
-
-                    const summaryEl = document.getElementById('upiOrderSummaryText');
-                    if (summaryEl) {
-                        summaryEl.textContent = 'Order #' + orderId + ' • UTR: ' + utr + ' — Waiting for verification...';
-                    }
-
-                    const waProofBtn = document.getElementById('btnSendUtrWhatsApp');
-                    if (waProofBtn) {
-                        waProofBtn.onclick = () => {
-                            const msg = 'Hello AZ Carrom Store! Payment Done ✅\nOrder: #' + orderId + '\nProduct: *' + orderObj.productName + '* (' + orderObj.plan + ')\nPrice: *' + orderObj.price + '*\nUTR: *' + utr + '*';
-                            const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
-                            window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodeURIComponent(msg), '_blank');
-                        };
-                    }
-
-                    if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
-                    if (createdDocRef && auth.currentUser) {
-                        activeOrderWatchUnsub = onSnapshot(createdDocRef, (snap) => {
-                            if (!snap.exists()) return;
-                            const d = snap.data();
-                            if (d.status === 'approved' && d.deliveredKey) {
-                                if (pendingView) pendingView.classList.add('hidden');
-                                if (deliveredView) deliveredView.classList.remove('hidden');
-                                const codeEl = document.getElementById('deliveredKeyText');
-                                const metaEl = document.getElementById('deliveredKeyMeta');
-                                const mailBadge = document.getElementById('deliveredEmailBadge');
-                                const copyKeyBtn = document.getElementById('btnCopyDeliveredKey');
-                                const doneDelBtn = document.getElementById('btnDoneDeliveredKey');
-
-                                if (codeEl) codeEl.textContent = d.deliveredKey;
-                                if (metaEl) metaEl.textContent = (d.productName || 'Key') + ' (' + (d.plan || '') + ') • Saved in Orders';
-                                if (mailBadge) mailBadge.classList.toggle('hidden', !d.buyerEmail);
-                                if (copyKeyBtn) {
-                                    copyKeyBtn.onclick = () => {
-                                        navigator.clipboard.writeText(d.deliveredKey).catch(() => {});
-                                        copyKeyBtn.textContent = 'Copied ✓';
-                                        setTimeout(() => { copyKeyBtn.textContent = 'Copy'; }, 1600);
-                                    };
-                                }
-                                if (doneDelBtn) {
-                                    doneDelBtn.onclick = closeBuySheetClean;
-                                }
-                                if (activeOrderWatchUnsub) { activeOrderWatchUnsub(); activeOrderWatchUnsub = null; }
-                            } else if (d.status === 'rejected') {
-                                if (summaryEl) summaryEl.textContent = '❌ Order #' + orderId + ' was rejected. Contact support on WhatsApp.';
-                            }
-                        }, () => {});
-                    }
-
-                    submitBtn.disabled = false;
-                    submitBtn.textContent = '✅ Submit Payment & Verify';
-                    showSheetStep('success');
-                };
-            }
-
-            showSheetStep('upi');
-            startFreshUpiQrSession();
-        };
-    }
-
-    document.getElementById('btnBuyWhatsApp').onclick = () => {
-        if (!selectedTier) return showCustomAlert('Please select a plan first.');
-        const productName = (prod.name || '').trim();
-        const tierDuration = (selectedTier.duration || '').trim();
-        const tierPrice = (selectedTier.price || '').trim();
-
-        const messageText = 'Hello AZ Carrom Store! I want to buy *' + productName + '* for *' + tierDuration + '*. Price: *' + tierPrice + '*.';
-        const encodedMessage = encodeURIComponent(messageText);
-        const cleanPhone = (storeSettings.whatsapp || "").toString().trim().replace(/[^0-9]/g, '');
-        window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encodedMessage, '_blank');
-    };
-
-    document.getElementById('btnBuyTelegram').onclick = () => {
-        if (!selectedTier) return showCustomAlert('Please select a plan first.');
-        const productName = (prod.name || '').trim();
-        const tierDuration = (selectedTier.duration || '').trim();
-        const tierPrice = (selectedTier.price || '').trim();
-
-        const messageText = 'Hello AZ Carrom Store! I want to buy *' + productName + '* for *' + tierDuration + '*. Price: *' + tierPrice + '*.';
-        const encodedMessage = encodeURIComponent(messageText);
-        const extractedUsername = extractTelegramUsername(storeSettings.telegram);
-        window.open('https://t.me/' + extractedUsername + '?text=' + encodedMessage, '_blank');
-    };
-
-    const btnDownloadUpdate = document.getElementById('btnDownloadUpdate');
-    if (btnDownloadUpdate) {
-        if (prod.updateLink && prod.updateLink.trim() !== '') {
-            btnDownloadUpdate.style.display = 'inline-flex';
-            btnDownloadUpdate.onclick = () => window.open(prod.updateLink, '_blank');
-        } else {
-            btnDownloadUpdate.style.display = 'none';
-        }
-    }
-
-    const bodyScroll = modal.querySelector('.fsp-body');
-    if (bodyScroll) bodyScroll.scrollTop = 0;
-
-    document.body.classList.add('modal-open-lock');
-    modal.classList.remove('hidden');
-
-    if (window.location.hash !== '#modal_open') {
-        history.pushState({ modalOpen: true }, null, '#modal_open');
-    }
-}
 
 // =========================================================================
 // GIVEAWAY PAGE (Clean Bento Card Layout + "NEW 🔥" Badge)
 // =========================================================================
-function renderGiveawaysUser() {
-    const list = document.getElementById('giveawayList');
-    if (!list) return;
-    list.innerHTML = '';
 
-    if (giveaways.length === 0) {
-        list.innerHTML = `
-            <div class="glass-panel" style="padding: 40px 20px; text-align: center; border-radius: 14px;">
-                <p style="color: var(--title-accent); font-weight: 600; font-size: 1rem; margin-bottom: 4px;">No Active Giveaways</p>
-                <p style="color: var(--text-muted); font-size: 0.85rem;">No drops yet.</p>
-            </div>
-        `;
-        return;
-    }
-
-    giveaways.forEach(give => {
-        const giveKey = 'give_' + give.id;
-        const newBadgeMarkup = isItemNew(give.createdAt, giveKey) ? `<span class="new-badge">NEW 🔥</span>` : '';
-        const safeCol = getSafeNameColor(give.titleColor);
-        const safeImg = escapeHtml(give.img || '');
-        const safeLink = escapeHtml(give.link || '#');
-        const div = document.createElement('div');
-        div.className = 'tg-post glass-panel';
-        div.innerHTML = `
-            ${safeImg ? `<img src="${safeImg}" class="tg-img" alt="Giveaway" onerror="this.style.display='none'">` : ''}
-            <div class="tg-content">
-                <h3 class="tg-title${safeCol ? ' has-custom-color' : ''}"${safeCol ? ` style="--prod-name-color:${safeCol};"` : ''}>${escapeHtml(give.title)}${newBadgeMarkup}</h3>
-                <div class="az-neon-details-box" style="margin-bottom:14px;"><div class="az-neon-details-head">📋 Drop Details</div><div class="tg-desc az-neon-details-body" style="margin-bottom:0;">${escapeHtml(give.desc)}</div></div>
-                <a href="${safeLink}" target="_blank" rel="noopener noreferrer" class="cyber-btn tg-btn" style="background: var(--accent-emerald); color: #fff; border: none;">Claim Drop</a>
-            </div>
-        `;
-        div.querySelector('.tg-btn')?.addEventListener('click', () => {
-            markItemsSeen(giveKey, false);
-            div.querySelector('.new-badge')?.remove();
-        });
-        list.appendChild(div);
-    });
-
-    if (__azCurrentSpaRoute === 'giveaway.html') {
-        scheduleMarkRouteItemsSeen('giveaway.html', 1400);
-    }
-}
 
 // =========================================================================
 // SETTINGS & DUAL-MODE SUPER ADMIN CONSOLE LOGIC
@@ -6683,7 +4308,7 @@ function goToAdminSwipePage(pageIdx, instant = false, durationMs = 0) {
     const inner = ensureAdminSwipeInner();
     const tabBtns = document.querySelectorAll('.adm-tab-btn');
     if (!track || !inner) return;
-    const clamped = Math.max(0, Math.min(4, Number(pageIdx) || 0));
+    const clamped = Math.max(0, Math.min(1, Number(pageIdx) || 0));
     __azAdminPageIdx = clamped;
     if (track.scrollLeft !== 0) track.scrollLeft = 0;
     AZPhysicsEngine.animateTo(inner, clamped, { instant, durationMs: durationMs || 190 });
@@ -6694,7 +4319,6 @@ function initSettingsAndAdminPage() {
     const loginError = document.getElementById('loginError');
     const googleSignInBtn = document.getElementById('googleSignInBtn');
     const userLogoutBtn = document.getElementById('userLogoutBtn');
-    const btnCopyProfileRef = document.getElementById('btnCopyProfileRef');
 
     if (googleSignInBtn) {
         googleSignInBtn.addEventListener('click', async () => {
@@ -6711,37 +4335,23 @@ function initSettingsAndAdminPage() {
         });
     }
 
-    const handleSignOut = async () => {
-        try {
-            closeAdminPanelModal(true);
-            { localStorage.removeItem('az_cache_user_profile'); currentUserProfile = null; await signOut(auth); if (typeof renderTournamentHub === 'function') renderTournamentHub(); }
-        } catch (err) {
-            console.error("Error signing out:", err);
-        }
-    };
-
-    if (userLogoutBtn) userLogoutBtn.addEventListener('click', handleSignOut);
-
-    if (btnCopyProfileRef) {
-        btnCopyProfileRef.addEventListener('click', () => {
-            const input = document.getElementById('profileRefInput');
-            const toast = document.getElementById('refCopyToast');
-            if (input) {
-                navigator.clipboard.writeText(input.value).catch(() => {});
-                if (toast) {
-                    toast.classList.remove('hidden');
-                    setTimeout(() => toast.classList.add('hidden'), 3000);
-                }
+    if (userLogoutBtn) {
+        userLogoutBtn.addEventListener('click', async () => {
+            try {
+                closeAdminPanelModal(true);
+                localStorage.removeItem('az_cache_user_profile');
+                currentUserProfile = null;
+                await signOut(auth);
+                if (typeof renderTournamentHub === 'function') renderTournamentHub();
+            } catch (err) {
+                console.error("Error signing out:", err);
             }
         });
     }
 
     const adminForm = document.getElementById('adminForm');
-    if (adminForm) {
-        adminForm.addEventListener('submit', (e) => e.preventDefault());
-    }
+    if (adminForm) adminForm.addEventListener('submit', (e) => e.preventDefault());
 
-    // 4-Page Locked 1-Step Transform Pager (Zero accidental slide while copying URLs!)
     const track = document.getElementById('adminSwipeTrack');
     const admInner = ensureAdminSwipeInner();
     const tabBtns = document.querySelectorAll('.adm-tab-btn');
@@ -6751,8 +4361,7 @@ function initSettingsAndAdminPage() {
             if (isEditableElement(document.activeElement)) {
                 try { document.activeElement.blur(); } catch (e) {}
             }
-            const idx = Number(btn.dataset.page || 0);
-            goToAdminSwipePage(idx, false);
+            goToAdminSwipePage(Number(btn.dataset.page || 0), false);
         });
     });
 
@@ -6761,10 +4370,10 @@ function initSettingsAndAdminPage() {
         attachLockedOnePagePager({
             viewportEl: track,
             innerEl: admInner,
-            pageCount: 5,
+            pageCount: 2,
             getIndex: () => __azAdminPageIdx,
             onCommitIndex: (nextIdx, changed, meta) => {
-                const clamped = Math.max(0, Math.min(4, Number(nextIdx) || 0));
+                const clamped = Math.max(0, Math.min(1, Number(nextIdx) || 0));
                 __azAdminPageIdx = clamped;
                 if (!meta || !meta.handledTransform) {
                     goToAdminSwipePage(clamped, false, meta && meta.durationMs);
@@ -6775,12 +4384,7 @@ function initSettingsAndAdminPage() {
         });
     }
 
-    setupProductForm();
-    setupOfferForm();
-    setupGiveawayForm();
     setupAdminTournamentManager();
-    setupKeyStockForm();
-    setupPaymentGatewayForm();
     setupSettingsForm();
     setupBackupAndRestore();
     setupSocialForm();
@@ -6789,416 +4393,37 @@ function initSettingsAndAdminPage() {
 
 function renderAdminData() {
     if (!isSuperAdmin()) return;
-    renderAdminProducts();
-    renderAdminOffers();
-    renderAdminGiveaways();
     renderAdminTournamentAll();
-    renderAdminSocials(); 
-    
-    if (document.getElementById('setWhatsapp')) {
-        document.getElementById('setWhatsapp').value = storeSettings.whatsapp || '';
-    }
-    if (document.getElementById('setTelegram')) {
-        document.getElementById('setTelegram').value = storeSettings.telegram || '';
-    }
-    if (document.getElementById('setEmailWebhook')) {
-        document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
-    }
-    if (document.getElementById('setAdTitle') && !document.getElementById('rewEditId')?.value) {
-        document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
-    }
-    if (document.getElementById('setAdPoints') && !document.getElementById('rewEditId')?.value) {
-        document.getElementById('setAdPoints').value = storeSettings.adPoints || 10;
-    }
-    if (document.getElementById('setAdMediaUrl') && !document.getElementById('rewEditId')?.value) {
-        document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
-            if (document.getElementById('setAdScriptCode')) {
-                document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
-            if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
-            if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
-            if (document.getElementById('setSocialBarEnabled')) document.getElementById('setSocialBarEnabled').checked = Boolean(storeSettings.socialBarEnabled);
-            if (document.getElementById('setSocialBarScript')) document.getElementById('setSocialBarScript').value = storeSettings.socialBarScript || '';
-            updateAdRotationCountUI();
-            }
-    }
-    if (document.getElementById('setAdCtaUrl')) {
-        document.getElementById('setAdCtaUrl').value = storeSettings.adCtaUrl || '';
-    }
+    renderAdminSocials();
+    renderAdminCosmeticsList();
+    if (document.getElementById('setWhatsapp')) document.getElementById('setWhatsapp').value = storeSettings.whatsapp || '';
+    if (document.getElementById('setTelegram')) document.getElementById('setTelegram').value = storeSettings.telegram || '';
+    if (document.getElementById('setEmailWebhook')) document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
 }
 
 // ================= ADMIN: PAYMENT GATEWAY (UPI & AUTO API) & ORDERS =================
-function syncPaymentGatewayInputs() {
-    const map = [
-        ['setUpiId', storeSettings.upiId || ''],
-        ['setUpiName', storeSettings.upiName || 'AZ Carrom Store'],
-        ['setUpiQrUrl', storeSettings.upiQrUrl || ''],
-        ['setAutoPayApiUrl', storeSettings.autoPayApiUrl || ''],
-        ['setAutoPayVerifyUrl', storeSettings.autoPayVerifyUrl || ''],
-        ['setAutoPayApiKey', storeSettings.autoPayApiKey || ''],
-        ['setAutoPaySecret', storeSettings.autoPaySecret || '']
-    ];
-    map.forEach(([id, val]) => {
-        const el = document.getElementById(id);
-        if (el) el.value = val;
-    });
-    const upiToggle = document.getElementById('setUpiEnabled');
-    if (upiToggle) upiToggle.checked = Boolean(storeSettings.upiEnabled);
-    const autoToggle = document.getElementById('setAutoPayEnabled');
-    if (autoToggle) autoToggle.checked = Boolean(storeSettings.autoPayEnabled);
-}
 
-function setupPaymentGatewayForm() {
-    const form = document.getElementById('paymentGatewayForm');
-    if (!form) return;
 
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!isSuperAdmin()) return;
 
-        const updatedSettings = {
-            ...storeSettings,
-            upiEnabled: Boolean(document.getElementById('setUpiEnabled')?.checked),
-            upiId: (document.getElementById('setUpiId')?.value || '').trim(),
-            upiName: (document.getElementById('setUpiName')?.value || 'AZ Carrom Store').trim(),
-            upiQrUrl: (document.getElementById('setUpiQrUrl')?.value || '').trim(),
-            autoPayEnabled: Boolean(document.getElementById('setAutoPayEnabled')?.checked),
-            autoPayApiUrl: (document.getElementById('setAutoPayApiUrl')?.value || '').trim(),
-            autoPayVerifyUrl: (document.getElementById('setAutoPayVerifyUrl')?.value || '').trim(),
-            autoPayApiKey: (document.getElementById('setAutoPayApiKey')?.value || '').trim(),
-            autoPaySecret: (document.getElementById('setAutoPaySecret')?.value || '').trim()
-        };
 
-        try {
-            await setDoc(doc(db, "settings", "global"), updatedSettings);
-            storeSettings = updatedSettings;
-            saveCache('az_cache_settings', storeSettings);
-            const msg = document.getElementById('paymentGatewaySuccess');
-            if (msg) {
-                msg.classList.remove('hidden');
-                setTimeout(() => msg.classList.add('hidden'), 3000);
-            }
-        } catch (err) {
-            console.error('Error saving payment gateway:', err);
-            showCustomAlert('Could not save Payment Gateway settings.');
-        }
-    });
-}
 
-// ================= ADMIN: KEY STOCK MANAGER & AUTO KEY DELIVERY =================
-function syncKeyStockDropdowns() {
-    const prodSelect = document.getElementById('keyProdSelect');
-    const planSelect = document.getElementById('keyPlanSelect');
-    if (!prodSelect || !planSelect) return;
 
-    const prevProd = prodSelect.value;
-    prodSelect.innerHTML = '';
 
-    if (products.length === 0) {
-        prodSelect.innerHTML = '<option value="">No products</option>';
-        planSelect.innerHTML = '<option value="">No plans</option>';
-        return;
-    }
 
-    products.forEach((p) => {
-        const opt = document.createElement('option');
-        opt.value = p.id;
-        opt.textContent = p.name || 'Product';
-        prodSelect.appendChild(opt);
-    });
 
-    if (prevProd && products.some(p => p.id === prevProd)) {
-        prodSelect.value = prevProd;
-    }
 
-    const populatePlans = () => {
-        const selectedProd = products.find(p => p.id === prodSelect.value) || products[0];
-        const prevPlan = planSelect.value;
-        planSelect.innerHTML = '';
-        const tiers = (selectedProd && Array.isArray(selectedProd.tiers) && selectedProd.tiers.length > 0)
-            ? selectedProd.tiers
-            : [{ duration: '1 Day' }, { duration: '7 Day' }, { duration: '15 Day' }, { duration: '30 Day' }];
 
-        tiers.forEach((t) => {
-            const opt = document.createElement('option');
-            opt.value = String(t.duration || 'Plan').trim();
-            opt.textContent = String(t.duration || 'Plan').trim() + (t.price ? (' (' + t.price + ')') : '');
-            planSelect.appendChild(opt);
-        });
 
-        if (prevPlan && Array.from(planSelect.options).some(o => o.value === prevPlan)) {
-            planSelect.value = prevPlan;
-        }
-    };
 
-    prodSelect.onchange = populatePlans;
-    populatePlans();
-}
 
-function setupKeyStockForm() {
-    syncKeyStockDropdowns();
-    const form = document.getElementById('keyStockForm');
-    if (!form) return;
 
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!isSuperAdmin()) return;
 
-        const prodId = document.getElementById('keyProdSelect')?.value || '';
-        const planVal = (document.getElementById('keyPlanSelect')?.value || '').trim();
-        const rawKeys = (document.getElementById('keyBulkInput')?.value || '');
-        const prod = products.find(p => p.id === prodId);
 
-        const lines = rawKeys.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-        if (!prodId || !planVal || lines.length === 0) {
-            showCustomAlert('Please select a product, plan, and enter at least 1 activation key.');
-            return;
-        }
 
-        const btn = document.getElementById('btnAddKeysStock');
-        if (btn) { btn.disabled = true; btn.textContent = '⏳ Saving...'; }
 
-        try {
-            const now = Date.now();
-            for (const keyStr of lines) {
-                await addDoc(collection(db, "keyStock"), {
-                    productId: prodId,
-                    productName: (prod && prod.name) || 'Product',
-                    plan: planVal,
-                    key: keyStr,
-                    used: false,
-                    createdAt: now
-                });
-            }
-            const bulkEl = document.getElementById('keyBulkInput');
-            if (bulkEl) bulkEl.value = '';
-            const okEl = document.getElementById('keyStockSuccess');
-            if (okEl) {
-                okEl.textContent = '✅ ' + lines.length + ' Key(s) added to stock!';
-                okEl.classList.remove('hidden');
-                setTimeout(() => okEl.classList.add('hidden'), 3000);
-            }
-        } catch (err) {
-            console.error('Error adding key stock:', err);
-            showCustomAlert('Could not save keys! Please verify that keyStock rules are published in Firebase Firestore Rules.');
-        } finally {
-            if (btn) { btn.disabled = false; btn.textContent = '+ Add Keys to Stock'; }
-        }
-    });
-}
 
-function renderAdminKeyStock() {
-    const totalEl = document.getElementById('admKeyStockTotal');
-    const summaryEl = document.getElementById('adminKeyStockSummary');
-    const listEl = document.getElementById('adminKeyStockList');
 
-    const unusedKeys = keyStock.filter(k => !k.used);
-    if (totalEl) totalEl.textContent = unusedKeys.length + ' Free';
 
-    if (summaryEl) {
-        if (unusedKeys.length === 0) {
-            summaryEl.innerHTML = '<div class="adm-empty-note">No unused keys in stock</div>';
-        } else {
-            const counts = new Map();
-            unusedKeys.forEach(k => {
-                const label = (k.productName || 'Item') + ' • ' + (k.plan || 'Plan');
-                counts.set(label, (counts.get(label) || 0) + 1);
-            });
-            summaryEl.innerHTML = Array.from(counts.entries()).map(([label, cnt]) =>
-                '<span class="ks-chip">' + escapeHtml(label) + ' <strong>(' + cnt + ')</strong></span>'
-            ).join('');
-        }
-    }
-
-    if (!listEl) return;
-    if (keyStock.length === 0) {
-        listEl.innerHTML = '';
-        return;
-    }
-
-    listEl.innerHTML = '';
-    keyStock.slice(0, 40).forEach((k) => {
-        const div = document.createElement('div');
-        div.className = 'adm-order-card';
-        div.innerHTML =
-            '<div class="adm-order-top">' +
-                '<span class="adm-order-id">' + escapeHtml(k.productName || 'Item') + ' • ' + escapeHtml(k.plan || '') + '</span>' +
-                '<span class="adm-order-status ' + (k.used ? 'rejected' : 'approved') + '">' + (k.used ? 'Used' : 'Ready') + '</span>' +
-            '</div>' +
-            '<div class="ks-row-bottom">' +
-                '<code class="ks-code-mini">' + escapeHtml(k.key || '') + '</code>' +
-                '<button type="button" onclick="deleteKeyStockItem(\'' + k.id + '\')" class="adm-mini-btn del">Del</button>' +
-            '</div>';
-        listEl.appendChild(div);
-    });
-}
-
-async function deleteKeyStockItem(keyDocId) {
-    if (!isSuperAdmin()) return;
-    try {
-        await deleteDoc(doc(db, "keyStock", keyDocId));
-    } catch (err) {
-        console.error('Error deleting key:', err);
-    }
-}
-
-function findMatchingUnusedKey(ord) {
-    const targetProdId = String(ord.productId || '').trim();
-    const targetProdName = String(ord.productName || '').trim().toLowerCase();
-    const targetPlan = String(ord.plan || '').trim().toLowerCase();
-
-    return keyStock.find(k => {
-        if (k.used) return false;
-        const planOk = String(k.plan || '').trim().toLowerCase() === targetPlan;
-        if (!planOk) return false;
-        if (targetProdId && k.productId === targetProdId) return true;
-        return String(k.productName || '').trim().toLowerCase() === targetProdName;
-    }) || null;
-}
-
-function promptManualKeyOnEmptyStock(ord) {
-    return new Promise((resolve) => {
-        const overlay = ensureCustomDialogModal();
-        const box = document.getElementById('azCustomDialogBox');
-        closeCustomDialogModal();
-
-        box.innerHTML =
-            '<div class="az-dialog-icon">🔑</div>' +
-            '<h3 class="distinct-title az-dialog-title">Stock Empty</h3>' +
-            '<p class="az-dialog-msg">No unused key in stock for "' + escapeHtml(ord.productName || '') + ' (' + escapeHtml(ord.plan || '') + ')". Enter a key below or leave blank to approve:</p>' +
-            '<input type="text" id="azManualApproveKeyInput" class="cyber-input adm-input" placeholder="Paste activation key..." style="margin-bottom:14px;">' +
-            '<div class="az-dialog-actions two-col">' +
-                '<button type="button" id="azManKeyCancel" class="cyber-btn az-dialog-cancel-btn">Cancel</button>' +
-                '<button type="button" id="azManKeySubmit" class="cyber-btn az-dialog-primary-btn">Deliver ✓</button>' +
-            '</div>';
-
-        overlay.classList.remove('hidden');
-        const finish = (val) => {
-            overlay.onclick = null;
-            closeCustomDialogModal();
-            resolve(val);
-        };
-        document.getElementById('azManKeyCancel')?.addEventListener('click', () => finish(null));
-        document.getElementById('azManKeySubmit')?.addEventListener('click', () => {
-            const val = (document.getElementById('azManualApproveKeyInput')?.value || '').trim();
-            finish(val);
-        });
-        overlay.onclick = (e) => { if (e.target === overlay) finish(null); };
-    });
-}
-
-function renderAdminOrders() {
-    const list = document.getElementById('adminOrdersList');
-    const countEl = document.getElementById('admOrdersCount');
-    if (countEl) countEl.textContent = String(orders.length);
-    if (!list) return;
-
-    if (orders.length === 0) {
-        list.innerHTML = '<div class="adm-empty-note">No orders yet</div>';
-        return;
-    }
-
-    list.innerHTML = '';
-    orders.slice(0, 30).forEach((ord) => {
-        const st = ord.status || 'pending';
-        const matchedKey = st === 'pending' ? findMatchingUnusedKey(ord) : null;
-        const stockHint = st === 'pending'
-            ? ('<div class="adm-item-sub" style="color:' + (matchedKey ? '#34d399' : '#fbbf24') + ';">' + (matchedKey ? '🔑 Key Ready' : '⚠️ Stock Empty') + '</div>')
-            : '';
-        const deliveredHtml = ord.deliveredKey
-            ? '<div class="adm-item-sub" style="color:var(--accent-cyan);">🔑 ' + escapeHtml(ord.deliveredKey) + '</div>'
-            : '';
-
-        const div = document.createElement('div');
-        div.className = 'adm-order-card';
-        div.innerHTML =
-            '<div class="adm-order-top">' +
-                '<span class="adm-order-id">#' + escapeHtml(ord.orderId || ord.id.slice(0, 6)) + ' • ' + escapeHtml(ord.price || '') + '</span>' +
-                '<span class="adm-order-status ' + escapeHtml(st) + '">' + escapeHtml(st) + '</span>' +
-            '</div>' +
-            '<div class="adm-item-title">' + escapeHtml(ord.productName || 'Order') + ' (' + escapeHtml(ord.plan || '') + ')</div>' +
-            '<div class="adm-item-sub">UTR: ' + escapeHtml(ord.utr || 'API') + ' • ' + escapeHtml(ord.buyerName || 'Guest') + (ord.buyerEmail ? (' • ' + escapeHtml(ord.buyerEmail)) : '') + '</div>' +
-            stockHint +
-            deliveredHtml +
-            '<div class="adm-order-actions">' +
-                (st === 'pending'
-                    ? '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
-                      '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'rejected\')" class="adm-mini-btn del">Reject</button>'
-                    : '') +
-                '<button type="button" onclick="deleteAdminOrder(\'' + ord.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Del</button>' +
-            '</div>';
-        list.appendChild(div);
-    });
-}
-
-async function updateAdminOrderStatus(orderDocId, newStatus) {
-    if (!isSuperAdmin()) return;
-    const ord = orders.find(o => o.id === orderDocId);
-    if (!ord) return;
-
-    try {
-        if (newStatus === 'approved') {
-            let keyToSend = '';
-            const stockItem = findMatchingUnusedKey(ord);
-
-            if (stockItem) {
-                keyToSend = stockItem.key;
-                await updateDoc(doc(db, "keyStock", stockItem.id), {
-                    used: true,
-                    usedByOrderId: ord.orderId || orderDocId,
-                    usedByEmail: ord.buyerEmail || '',
-                    usedAt: Date.now()
-                });
-            } else {
-                const manualKey = await promptManualKeyOnEmptyStock(ord);
-                if (manualKey === null) return; // Admin cancelled
-                keyToSend = manualKey;
-            }
-
-            await updateDoc(doc(db, "orders", orderDocId), {
-                status: 'approved',
-                deliveredKey: keyToSend,
-                deliveredAt: Date.now(),
-                reviewedAt: Date.now()
-            });
-
-            if (keyToSend) {
-                dispatchKeyDeliveredEmail(ord, keyToSend);
-                showCustomAlert({
-                    icon: '🔑',
-                    title: 'Key Delivered!',
-                    message: 'Key "' + keyToSend + '" delivered to buyer Orders & email.'
-                });
-            }
-        } else {
-            await updateDoc(doc(db, "orders", orderDocId), {
-                status: newStatus,
-                reviewedAt: Date.now()
-            });
-        }
-    } catch (err) {
-        console.error('Error updating order status:', err);
-        showCustomAlert('Could not update order status.');
-    }
-}
-
-async function deleteAdminOrder(orderDocId) {
-    if (!isSuperAdmin()) return;
-    const ok = await showCustomConfirm({
-        icon: '🗑️',
-        title: 'Delete Order',
-        message: 'Permanently delete this order?',
-        confirmText: 'Delete',
-        cancelText: 'Cancel',
-        danger: true
-    });
-    if (!ok) return;
-    try {
-        await deleteDoc(doc(db, "orders", orderDocId));
-    } catch (err) {
-        console.error('Error deleting order:', err);
-        showCustomAlert('Could not delete order.');
-    }
-}
 
 // Generic Title Color Picker Helper for Drops & Earn Forms
 function bindColorSlider(prefix, hiddenId, inputId) {
@@ -7269,193 +4494,17 @@ function setupSettingsForm() {
 }
 
 // ================= ADMIN: UNIFIED EARN REWARDS & 15S ADS TAB =================
-function setupRewardsAndAdForm() {
-    bindColorSlider('rew', 'rewTitleColor', 'rewTitle');
-    const adScriptInput = document.getElementById('setAdScriptCode');
-    if (adScriptInput) {
-        adScriptInput.addEventListener('input', updateAdRotationCountUI);
-        updateAdRotationCountUI();
-    }
-    const rewForm = document.getElementById('rewardForm');
-    if (rewForm) {
-        rewForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            await saveRewardData();
-        });
-    }
 
-    const cancelBtn = document.getElementById('rewCancelBtn');
-    if (cancelBtn) cancelBtn.addEventListener('click', resetRewardForm);
-}
 
-function renderAdminRewards() {
-    const list = document.getElementById('adminRewardList');
-    const countEl = document.getElementById('admRewCount');
-    if (countEl) countEl.textContent = String(rewards.length);
-    if (!list) return;
-    list.innerHTML = '';
 
-    if (rewards.length === 0) {
-        list.innerHTML = '<div class="adm-empty-note">No rewards</div>';
-        return;
-    }
 
-    rewards.forEach(rew => {
-        const div = document.createElement('div');
-        div.className = 'adm-item-card';
-        div.innerHTML =
-            '<img src="' + escapeHtml(rew.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=VIP\'">' +
-            '<div class="adm-item-info">' +
-                ((() => { const rc = getSafeNameColor(rew.titleColor); return '<div class="adm-item-title"' + (rc ? ' style="color:' + rc + ';"' : '') + '>' + escapeHtml(rew.title || 'Reward') + '</div>'; })()) +
-                '<div class="adm-item-sub">💎 ' + (Number(rew.pointsCost) || 50) + ' • +' + (Number(rew.adPoints || storeSettings.adPoints) || 10) + '/ad</div>' +
-            '</div>' +
-            '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editReward(\'' + rew.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteReward(\'' + rew.id + '\')" class="adm-mini-btn del">Del</button>' +
-            '</div>';
-        list.appendChild(div);
-    });
-}
 
-async function saveRewardData() {
-    if (!isSuperAdmin()) return;
 
-    const editId = document.getElementById('rewEditId').value;
-    const adTitleVal = (document.getElementById('setAdTitle')?.value || 'AZ Carrom VIP Sponsor').trim();
-    const adPointsVal = Number(document.getElementById('setAdPoints')?.value) || 10;
-    const adMediaUrlVal = (document.getElementById('setAdMediaUrl')?.value || '').trim();
-    const adScriptCodeVal = (document.getElementById('setAdScriptCode')?.value || '').trim();
-    const adCooldownVal = Math.max(5, Number(document.getElementById('setAdCooldown')?.value) || 30);
-    const adDailyLimitVal = Math.max(1, Number(document.getElementById('setAdDailyLimit')?.value) || 25);
-    const socialBarEnabledVal = Boolean(document.getElementById('setSocialBarEnabled')?.checked);
-    const socialBarScriptVal = (document.getElementById('setSocialBarScript')?.value || '').trim();
 
-    const rewData = {
-        title: document.getElementById('rewTitle').value.trim(),
-        titleColor: getSafeNameColor(document.getElementById('rewTitleColor')?.value || ''),
-        pointsCost: Number(document.getElementById('rewPointsCost').value) || 50,
-        img: document.getElementById('rewImageUrl').value.trim(),
-        secretLink: document.getElementById('rewSecretLink').value.trim(),
-        desc: document.getElementById('rewDesc').value.trim(),
-        adTitle: adTitleVal,
-        adPoints: adPointsVal,
-        adMediaUrl: adMediaUrlVal,
-        adScriptCode: adScriptCodeVal,
-        adCooldownSec: adCooldownVal,
-        adDailyLimit: adDailyLimitVal
-    };
 
-    const updatedGlobalSettings = {
-        ...storeSettings,
-        adTitle: adTitleVal,
-        adPoints: adPointsVal,
-        adMediaUrl: adMediaUrlVal,
-        adScriptCode: adScriptCodeVal,
-        adCooldownSec: adCooldownVal,
-        adDailyLimit: adDailyLimitVal,
-        socialBarEnabled: socialBarEnabledVal,
-        socialBarScript: socialBarScriptVal
-    };
 
-    try {
-        // Save global 15s Ad settings and Reward document simultaneously
-        await setDoc(doc(db, "settings", "global"), updatedGlobalSettings);
-        storeSettings = updatedGlobalSettings;
-        saveCache('az_cache_settings', storeSettings);
 
-        if (editId) {
-            const existing = rewards.find(r => r.id === editId);
-            rewData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
-            await updateDoc(doc(db, "rewards", editId), rewData);
-        } else {
-            rewData.createdAt = Date.now();
-            await addDoc(collection(db, "rewards"), rewData);
-            dispatchNewPostEmailAlert("VIP Reward", rewData.title, rewData.desc);
-        }
 
-        const msg = document.getElementById('adConfigSuccess');
-        if (msg) {
-            msg.classList.remove('hidden');
-            setTimeout(() => msg.classList.add('hidden'), 3000);
-        }
-
-        resetRewardForm();
-    } catch (err) {
-        console.error("Error saving reward & ad post:", err);
-    }
-}
-
-function editReward(id) {
-    const rew = rewards.find(r => r.id === id);
-    if (!rew) return;
-
-    document.getElementById('rewEditId').value = rew.id;
-    document.getElementById('rewTitle').value = rew.title || '';
-    selectAdminTitleColor('rew', 'rewTitleColor', 'rewTitle', rew.titleColor || '');
-    document.getElementById('rewPointsCost').value = rew.pointsCost || 50;
-    document.getElementById('rewImageUrl').value = rew.img || '';
-    document.getElementById('rewSecretLink').value = rew.secretLink || '';
-    document.getElementById('rewDesc').value = rew.desc || '';
-
-    if (document.getElementById('setAdMediaUrl')) {
-        document.getElementById('setAdMediaUrl').value = rew.adMediaUrl !== undefined ? rew.adMediaUrl : (storeSettings.adMediaUrl || '');
-        if (document.getElementById('setAdScriptCode')) {
-            document.getElementById('setAdScriptCode').value = rew.adScriptCode !== undefined ? rew.adScriptCode : (storeSettings.adScriptCode || '');
-        }
-    }
-    if (document.getElementById('setAdTitle')) {
-        document.getElementById('setAdTitle').value = rew.adTitle || storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
-    }
-    if (document.getElementById('setAdPoints')) {
-        document.getElementById('setAdPoints').value = rew.adPoints || storeSettings.adPoints || 10;
-    }
-
-    document.getElementById('rewardFormTitle').textContent = "Edit Reward";
-    document.getElementById('rewSubmitBtn').textContent = "Update Reward";
-    updateAdRotationCountUI();
-    document.getElementById('rewCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(3);
-    switchAdminEarnSubTab('rewards');
-    scrollAdminPageToTop('adminPageRewards');
-}
-
-async function deleteReward(id) {
-    if (!isSuperAdmin()) return;
-    if (await showCustomConfirm({ icon: '🗑️', title: 'Confirm Delete', message: "Delete this unlockable reward?", confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
-        try {
-            await deleteDoc(doc(db, "rewards", id));
-        } catch (err) {
-            console.error("Error deleting reward:", err);
-        }
-    }
-}
-
-function resetRewardForm() {
-    const form = document.getElementById('rewardForm');
-    if (form) form.reset();
-    document.getElementById('rewEditId').value = '';
-    selectAdminTitleColor('rew', 'rewTitleColor', 'rewTitle', '');
-    if (document.getElementById('setAdTitle')) {
-        document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
-    }
-    if (document.getElementById('setAdPoints')) {
-        document.getElementById('setAdPoints').value = storeSettings.adPoints || 10;
-    }
-    if (document.getElementById('setAdMediaUrl')) {
-        document.getElementById('setAdMediaUrl').value = storeSettings.adMediaUrl || '';
-            if (document.getElementById('setAdScriptCode')) {
-                document.getElementById('setAdScriptCode').value = storeSettings.adScriptCode || '';
-            if (document.getElementById('setAdCooldown')) document.getElementById('setAdCooldown').value = storeSettings.adCooldownSec || 30;
-            if (document.getElementById('setAdDailyLimit')) document.getElementById('setAdDailyLimit').value = storeSettings.adDailyLimit || 25;
-            if (document.getElementById('setSocialBarEnabled')) document.getElementById('setSocialBarEnabled').checked = Boolean(storeSettings.socialBarEnabled);
-            if (document.getElementById('setSocialBarScript')) document.getElementById('setSocialBarScript').value = storeSettings.socialBarScript || '';
-            updateAdRotationCountUI();
-            }
-    }
-    document.getElementById('rewardFormTitle').textContent = "Add Reward";
-    document.getElementById('rewSubmitBtn').textContent = "Publish Reward";
-    document.getElementById('rewCancelBtn').classList.add('hidden');
-}
 
 // ================= ADMIN: 1-CLICK DATABASE BACKUP & RESTORE =================
 function setupBackupAndRestore() {
@@ -7467,26 +4516,18 @@ function setupBackupAndRestore() {
     if (btnExport) {
         btnExport.addEventListener('click', () => {
             if (!isSuperAdmin()) return;
-
             const backupPayload = {
                 exportedAt: Date.now(),
                 storeSettings,
-                products,
-                limitedOffers,
-                giveaways,
                 tournaments,
                 tourneyRulesDoc,
-                rewards,
                 socialLinks
             };
-
-            const jsonString = JSON.stringify(backupPayload, null, 2);
-            const blob = new Blob([jsonString], { type: 'application/json' });
+            const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
-
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'az_carrom_backup.json';
+            a.download = 'az_arena_backup.json';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -7497,111 +4538,43 @@ function setupBackupAndRestore() {
     if (btnImport && fileInput) {
         btnImport.addEventListener('click', async () => {
             if (!isSuperAdmin()) return;
-
             const file = fileInput.files && fileInput.files[0];
-            if (!file) {
-                showCustomAlert("Please select a backup .json file first!");
-                return;
-            }
-
+            if (!file) { showCustomAlert("Please select a backup .json file first!"); return; }
             const reader = new FileReader();
             reader.onload = async (event) => {
                 if (!isSuperAdmin()) return;
                 try {
                     const backupData = JSON.parse(event.target.result);
                     btnImport.disabled = true;
-                    btnImport.textContent = "⏳ Restoring Database...";
-
-                    if (backupData.storeSettings && typeof backupData.storeSettings === 'object') {
-                        await setDoc(doc(db, "settings", "global"), {
-                            ...storeSettings,
-                            ...backupData.storeSettings
-                        });
-                    }
-
-                    if (Array.isArray(backupData.products)) {
-                        for (const item of backupData.products) {
-                            const { id, ...data } = item;
-                            const payload = { ...data, createdAt: data.createdAt || Date.now() };
-                            if (id) {
-                                await setDoc(doc(db, "products", String(id)), payload);
-                            } else {
-                                await addDoc(collection(db, "products"), payload);
-                            }
-                        }
-                    }
-
-                    if (Array.isArray(backupData.limitedOffers)) {
-                        for (const item of backupData.limitedOffers) {
-                            const { id, ...data } = item;
-                            const payload = { ...data, createdAt: data.createdAt || Date.now() };
-                            if (id) await setDoc(doc(db, "offers", String(id)), payload);
-                            else await addDoc(collection(db, "offers"), payload);
-                        }
-                    }
-
-                    if (Array.isArray(backupData.giveaways)) {
-                        for (const item of backupData.giveaways) {
-                            const { id, ...data } = item;
-                            const payload = { ...data, createdAt: data.createdAt || Date.now() };
-                            if (id) {
-                                await setDoc(doc(db, "giveaways", String(id)), payload);
-                            } else {
-                                await addDoc(collection(db, "giveaways"), payload);
-                            }
-                        }
-                    }
-
-                    if (Array.isArray(backupData.rewards)) {
-                        for (const item of backupData.rewards) {
-                            const { id, ...data } = item;
-                            const payload = { ...data, createdAt: data.createdAt || Date.now() };
-                            if (id) {
-                                await setDoc(doc(db, "rewards", String(id)), payload);
-                            } else {
-                                await addDoc(collection(db, "rewards"), payload);
-                            }
-                        }
-                    }
-
+                    btnImport.textContent = "⏳ Restoring...";
                     if (Array.isArray(backupData.socialLinks)) {
                         for (const item of backupData.socialLinks) {
                             const { id, ...data } = item;
-                            if (id) {
-                                await setDoc(doc(db, "socials", String(id)), data);
-                            } else {
-                                await addDoc(collection(db, "socials"), data);
-                            }
+                            if (id) await setDoc(doc(db, "socials", String(id)), data);
+                            else await addDoc(collection(db, "socials"), data);
                         }
                     }
-
                     if (Array.isArray(backupData.tournaments)) {
                         for (const item of backupData.tournaments) {
                             const { id, ...data } = item;
                             const payload = { ...data, createdAt: data.createdAt || Date.now() };
-                            if (id) {
-                                await setDoc(doc(db, "tournaments", String(id)), payload);
-                            } else {
-                                await addDoc(collection(db, "tournaments"), payload);
-                            }
+                            if (id) await setDoc(doc(db, "tournaments", String(id)), payload);
+                            else await addDoc(collection(db, "tournaments"), payload);
                         }
                     }
-
                     if (backupData.tourneyRulesDoc && typeof backupData.tourneyRulesDoc === 'object') {
                         await setDoc(doc(db, "settings", "tournamentRules"), backupData.tourneyRulesDoc);
                     }
-
                     fileInput.value = '';
                     if (statusMsg) {
-                        statusMsg.textContent = "Database Restored Successfully!";
+                        statusMsg.textContent = "Arena Backup Restored!";
                         statusMsg.style.color = "var(--accent-emerald)";
                         statusMsg.classList.remove('hidden');
-                        setTimeout(() => statusMsg.classList.add('hidden'), 4000);
+                        setTimeout(() => statusMsg.classList.add('hidden'), 3500);
                     }
                 } catch (err) {
-                    console.error("Error restoring database from backup:", err);
                     if (statusMsg) {
-                        statusMsg.textContent = "Failed to restore backup. Invalid JSON or permission error.";
+                        statusMsg.textContent = "Failed to restore backup JSON.";
                         statusMsg.style.color = "var(--accent-red)";
                         statusMsg.classList.remove('hidden');
                     }
@@ -8105,7 +5078,7 @@ function editSocialLink(id) {
     document.getElementById('socialFormTitle').textContent = "Edit Link";
     document.getElementById('socSubmitBtn').textContent = "Update Link";
     document.getElementById('socCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(4);
+    goToAdminSwipePage(1);
     scrollAdminPageToTop('adminPageMore');
 }
 
@@ -8129,841 +5102,42 @@ function resetSocialForm() {
 }
 
 // ================= ADMIN: PRODUCTS TAB (WITH NAME COLOR PICKER) =================
-function selectAdminProductColor(colorVal) {
-    const safeColor = getSafeNameColor(colorVal);
-    const hiddenInput = document.getElementById('prodNameColor');
-    const labelEl = document.getElementById('prodColorLabel');
-    const nameInput = document.getElementById('prodName');
-    if (hiddenInput) hiddenInput.value = safeColor;
 
-    let matchedLabel = 'Default';
-    document.querySelectorAll('#prodColorSlider .prod-color-swatch').forEach((btn) => {
-        const isMatch = (btn.dataset.color || '') === safeColor;
-        btn.classList.toggle('active', isMatch);
-        if (isMatch) matchedLabel = btn.dataset.label || 'Default';
-    });
 
-    if (labelEl) {
-        labelEl.textContent = matchedLabel;
-        labelEl.style.color = safeColor || 'var(--text-secondary)';
-    }
-    if (nameInput) {
-        nameInput.style.color = safeColor || '';
-    }
-}
 
-function renderAdminProducts() {
-    const list = document.getElementById('adminProductList');
-    const countEl = document.getElementById('admProdCount');
-    if (countEl) countEl.textContent = String(products.length);
-    if (!list) return;
-    if (productsLoadError) {
-        const code = escapeHtml(productsLoadError.code || "unknown");
-        list.innerHTML = '<div class="adm-empty-note" style="color:var(--accent-red);">Load error (' + code + ')</div>';
-        return;
-    }
-    list.innerHTML = '';
 
-    if (products.length === 0) {
-        list.innerHTML = '<div class="adm-empty-note">No products</div>';
-        return;
-    }
 
-    products.forEach(prod => {
-        const tierCount = Array.isArray(prod.tiers) ? prod.tiers.length : 0;
-        const firstPrice = tierCount > 0 ? prod.tiers[0].price : '---';
-        const customCol = getSafeNameColor(prod.nameColor);
-        const titleStyle = customCol ? ' style="color:' + customCol + ';"' : '';
 
-        const div = document.createElement('div');
-        div.className = 'adm-item-card';
-        div.innerHTML =
-            '<img src="' + escapeHtml(prod.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=AZ\'">' +
-            '<div class="adm-item-info">' +
-                '<div class="adm-item-title"' + titleStyle + '>' + escapeHtml(prod.name || 'Item') + '</div>' +
-                '<div class="adm-item-sub">' + escapeHtml(firstPrice) + ' • ' + tierCount + ' Plans</div>' +
-            '</div>' +
-            '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editProduct(\'' + prod.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteProduct(\'' + prod.id + '\')" class="adm-mini-btn del">Del</button>' +
-            '</div>';
-        list.appendChild(div);
-    });
-}
 
-function appendAdminTierRow(dur = '', pri = '') {
-    const container = document.getElementById('adminTiersContainer');
-    if (!container) return;
-    const row = document.createElement('div');
-    row.className = 'adm-tier-row';
-    row.innerHTML =
-        '<input type="text" class="cyber-input adm-input admin-tier-dur" placeholder="7 Days" value="' + escapeHtml(dur) + '" required>' +
-        '<input type="text" class="cyber-input adm-input admin-tier-pri" placeholder="₹199" value="' + escapeHtml(pri) + '" required>' +
-        '<button type="button" class="remove-tier-btn" onclick="this.parentElement.remove()" title="Remove">&times;</button>';
-    container.appendChild(row);
-}
 
-function setupProductForm() {
-    const addTierBtn = document.getElementById('addTierBtn');
-    if (addTierBtn) addTierBtn.addEventListener('click', () => appendAdminTierRow());
 
-    const colorSlider = document.getElementById('prodColorSlider');
-    if (colorSlider) {
-        colorSlider.querySelectorAll('.prod-color-swatch').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                selectAdminProductColor(btn.dataset.color || '');
-            });
-        });
-        // Prevent horizontal swipe conflict with 4-page Admin Pager
-        colorSlider.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-        colorSlider.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
-    }
 
-    const form = document.getElementById('productForm');
-    if (!form) return;
 
-    if (document.getElementById('adminTiersContainer') && document.getElementById('adminTiersContainer').children.length === 0) {
-        appendAdminTierRow();
-    }
 
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const imgUrl = document.getElementById('prodImageUrl').value;
-        await saveProductData(imgUrl);
-    });
 
-    const cancelBtn = document.getElementById('prodCancelBtn');
-    if (cancelBtn) cancelBtn.addEventListener('click', resetProductForm);
-}
 
-async function saveProductData(imgUrl) {
-    if (!isSuperAdmin()) return;
 
-    const editId = document.getElementById('prodEditId').value;
-    const tierRows = document.querySelectorAll('#adminTiersContainer .adm-tier-row, #adminTiersContainer .tier-row');
-    const extractedTiers = [];
-
-    tierRows.forEach(row => {
-        const dur = row.querySelector('.admin-tier-dur').value.trim();
-        const pri = row.querySelector('.admin-tier-pri').value.trim();
-        extractedTiers.push({ duration: dur, price: pri });
-    });
-
-    const prodData = {
-        name: document.getElementById('prodName').value.trim(),
-        nameColor: getSafeNameColor(document.getElementById('prodNameColor')?.value || ''),
-        desc: document.getElementById('prodDesc').value.trim(),
-        updateLink: document.getElementById('productUpdateLink').value.trim(),
-        tiers: extractedTiers,
-        img: imgUrl || ''
-    };
-
-    try {
-        if (editId) {
-            let existing = products.find(p => p.id === editId);
-            prodData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
-            await updateDoc(doc(db, "products", editId), prodData);
-        } else {
-            prodData.createdAt = Date.now();
-            await addDoc(collection(db, "products"), prodData);
-            dispatchNewPostEmailAlert("Product", prodData.name, prodData.desc);
-        }
-        resetProductForm();
-    } catch (error) {
-        console.error("Error saving product:", error);
-    }
-}
-
-function editProduct(id) {
-    const prod = products.find(p => p.id === id);
-    if (!prod) return;
-
-    document.getElementById('prodEditId').value = prod.id;
-    document.getElementById('prodName').value = prod.name || '';
-    document.getElementById('prodDesc').value = prod.desc || '';
-    document.getElementById('productUpdateLink').value = prod.updateLink || '';
-    document.getElementById('prodImageUrl').value = prod.img || '';
-    selectAdminProductColor(prod.nameColor || '');
-
-    const container = document.getElementById('adminTiersContainer');
-    container.innerHTML = '';
-    if (prod.tiers && prod.tiers.length > 0) {
-        prod.tiers.forEach(t => appendAdminTierRow(t.duration, t.price));
-    } else {
-        appendAdminTierRow();
-    }
-
-    document.getElementById('productFormTitle').textContent = "Edit Product";
-    document.getElementById('prodSubmitBtn').textContent = "Update Product";
-    document.getElementById('prodCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(0);
-    scrollAdminPageToTop('adminPageProducts');
-}
-
-async function deleteProduct(id) {
-    if (!isSuperAdmin()) return;
-
-    if (await showCustomConfirm({ icon: '🗑️', title: 'Confirm Delete', message: "Delete this product from catalog?", confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
-        try {
-            await deleteDoc(doc(db, "products", id));
-        } catch (error) {
-            console.error("Error deleting product:", error);
-        }
-    }
-}
-
-function resetProductForm() {
-    document.getElementById('productForm').reset();
-    document.getElementById('prodEditId').value = '';
-    selectAdminProductColor('');
-    document.getElementById('adminTiersContainer').innerHTML = '';
-    appendAdminTierRow();
-    document.getElementById('productFormTitle').textContent = "Add Product";
-    document.getElementById('prodSubmitBtn').textContent = "Save Product";
-    document.getElementById('prodCancelBtn').classList.add('hidden');
-}
 
 // ================= ADMIN: GIVEAWAYS TAB =================
-function renderAdminGiveaways() {
-    const list = document.getElementById('adminGiveawayList');
-    const countEl = document.getElementById('admGiveCount');
-    if (countEl) countEl.textContent = String(giveaways.length);
-    if (!list) return;
-    list.innerHTML = '';
 
-    if (giveaways.length === 0) {
-        list.innerHTML = '<div class="adm-empty-note">No drops</div>';
-        return;
-    }
 
-    giveaways.forEach(give => {
-        const div = document.createElement('div');
-        div.className = 'adm-item-card';
-        div.innerHTML =
-            '<img src="' + escapeHtml(give.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=DROP\'">' +
-            '<div class="adm-item-info">' +
-                ((() => { const gc = getSafeNameColor(give.titleColor); return '<div class="adm-item-title"' + (gc ? ' style="color:' + gc + ';"' : '') + '>' + escapeHtml(give.title || 'Drop') + '</div>'; })()) +
-                '<div class="adm-item-sub">' + escapeHtml((give.desc || '').slice(0, 40)) + '</div>' +
-            '</div>' +
-            '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editGiveaway(\'' + give.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteGiveaway(\'' + give.id + '\')" class="adm-mini-btn del">Del</button>' +
-            '</div>';
-        list.appendChild(div);
-    });
-}
 
-function setupGiveawayForm() {
-    bindColorSlider('give', 'giveTitleColor', 'giveTitle');
-    const form = document.getElementById('giveawayForm');
-    if (!form) return;
 
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const imgUrl = document.getElementById('giveImageUrl').value;
-        await saveGiveawayData(imgUrl);
-    });
-    
-    const cancelBtn = document.getElementById('giveCancelBtn');
-    if (cancelBtn) cancelBtn.addEventListener('click', resetGiveawayForm);
-}
 
-async function saveGiveawayData(imgUrl) {
-    if (!isSuperAdmin()) return;
 
-    const editId = document.getElementById('giveEditId').value;
-    const giveData = {
-        title: document.getElementById('giveTitle').value.trim(),
-        titleColor: getSafeNameColor(document.getElementById('giveTitleColor')?.value || ''),
-        desc: document.getElementById('giveDesc').value.trim(),
-        link: document.getElementById('giveLink').value.trim(),
-        img: imgUrl || ''
-    };
 
-    try {
-        if (editId) {
-            let existing = giveaways.find(g => g.id === editId);
-            giveData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
-            await updateDoc(doc(db, "giveaways", editId), giveData);
-        } else {
-            giveData.createdAt = Date.now();
-            await addDoc(collection(db, "giveaways"), giveData);
-            dispatchNewPostEmailAlert("Giveaway Drop", giveData.title, giveData.desc);
-        }
-        resetGiveawayForm();
-    } catch (error) {
-        console.error("Error saving giveaway:", error);
-    }
-}
 
-function editGiveaway(id) {
-    const give = giveaways.find(g => g.id === id);
-    if (!give) return;
-    document.getElementById('giveEditId').value = give.id;
-    document.getElementById('giveTitle').value = give.title;
-    selectAdminTitleColor('give', 'giveTitleColor', 'giveTitle', give.titleColor || '');
-    document.getElementById('giveDesc').value = give.desc;
-    document.getElementById('giveLink').value = give.link;
-    document.getElementById('giveImageUrl').value = give.img || '';
-    
-    document.getElementById('giveawayFormTitle').textContent = "Edit Drop";
-    document.getElementById('giveSubmitBtn').textContent = "Update Drop";
-    document.getElementById('giveCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(2);
-    scrollAdminPageToTop('adminPageGiveaways');
-}
 
-async function deleteGiveaway(id) {
-    if (!isSuperAdmin()) return;
 
-    if (await showCustomConfirm({ icon: '🗑️', title: 'Confirm Delete', message: "Delete this giveaway drop?", confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
-        try {
-            await deleteDoc(doc(db, "giveaways", id));
-        } catch (error) {
-            console.error("Error deleting giveaway:", error);
-        }
-    }
-}
 
-function resetGiveawayForm() {
-    document.getElementById('giveawayForm').reset();
-    document.getElementById('giveEditId').value = '';
-    selectAdminTitleColor('give', 'giveTitleColor', 'giveTitle', '');
-    document.getElementById('giveawayFormTitle').textContent = "Add Drop";
-    document.getElementById('giveSubmitBtn').textContent = "Publish Drop";
-    document.getElementById('giveCancelBtn').classList.add('hidden');
-}
 
-/* AZ_TASKS_ENGINE_V13_5_START */
-function getStartedTaskIdsSet() {
-    const arr = loadCache('az_started_tasks');
-    return new Set(Array.isArray(arr) ? arr.map(String) : []);
-}
 
-function markTaskStartedLocal(taskId) {
-    const set = getStartedTaskIdsSet();
-    set.add(String(taskId));
-    saveCache('az_started_tasks', Array.from(set).slice(-100));
-}
-
-function getLocalTaskSubsMap() {
-    const obj = loadCache('az_my_task_subs');
-    return (obj && typeof obj === 'object') ? obj : {};
-}
-
-function saveLocalTaskSub(taskId, subObj) {
-    const map = getLocalTaskSubsMap();
-    map[String(taskId)] = subObj;
-    saveCache('az_my_task_subs', map);
-}
-
-function getUserSubForTask(taskId) {
-    const live = myTaskSubs.find(s => s.taskId === taskId);
-    if (live) return live;
-    const localMap = getLocalTaskSubsMap();
-    return localMap[String(taskId)] || null;
-}
-
-function setupEarnSubTabs() {
-    const tabTasks = document.getElementById('earnTabTasks');
-    const tabRewards = document.getElementById('earnTabRewards');
-    const panelTasks = document.getElementById('earnTasksPanel');
-    const panelRewards = document.getElementById('earnRewardsPanel');
-    if (!tabTasks || !tabRewards || !panelTasks || !panelRewards) return;
-
-    const activate = (mode) => {
-        const isTasks = (mode === 'tasks');
-        tabTasks.classList.toggle('active', isTasks);
-        tabRewards.classList.toggle('active', !isTasks);
-        panelTasks.classList.toggle('hidden', !isTasks);
-        panelRewards.classList.toggle('hidden', isTasks);
-    };
-
-    tabTasks.onclick = () => activate('tasks');
-    tabRewards.onclick = () => activate('rewards');
-}
-
-function renderEarnTasks() {
-    const list = document.getElementById('earnTasksList');
-    const countBadge = document.getElementById('earnTasksCountBadge');
-    if (countBadge) {
-        if (tasks.length > 0) {
-            countBadge.textContent = String(tasks.length);
-            countBadge.classList.remove('hidden');
-        } else {
-            countBadge.classList.add('hidden');
-        }
-    }
-    if (!list) return;
-    list.innerHTML = '';
-
-    if (tasks.length === 0) {
-        list.innerHTML =
-            '<div class="glass-panel" style="padding: 28px 18px; text-align: center; border-radius: 18px;">' +
-                '<p style="color: var(--title-accent); font-weight: 700; font-size: 0.94rem;">No Tasks Yet</p>' +
-                '<p style="color: var(--text-muted); font-size: 0.78rem; margin-top: 4px;">Check back soon for new tasks.</p>' +
-            '</div>';
-        return;
-    }
-
-    const startedSet = getStartedTaskIdsSet();
-
-    tasks.forEach((task) => {
-        const sub = getUserSubForTask(task.id);
-        const st = sub ? (sub.status || 'pending') : (startedSet.has(task.id) ? 'started' : 'new');
-        const safeCol = getSafeNameColor(task.titleColor);
-        const newTag = isItemNew(task.createdAt) ? '<span class="ecc-new-tag">NEW</span>' : '';
-        const ptsText = Number(task.points) > 0 ? (' + ' + Number(task.points) + ' Pts') : '';
-
-        let btnLabel = 'Start →';
-        let btnCls = 'watch-ad';
-        if (st === 'started') { btnLabel = '📩 Submit'; btnCls = 'claim-ready'; }
-        else if (st === 'pending') { btnLabel = '⏳ Pending'; btnCls = 'task-pending'; }
-        else if (st === 'approved') { btnLabel = '✅ Done'; btnCls = 'claim-ready'; }
-        else if (st === 'rejected') { btnLabel = '↻ Retry'; btnCls = 'task-retry'; }
-
-        const card = document.createElement('div');
-        card.className = 'earn-compact-card task-compact-card' + (st === 'approved' ? ' unlocked' : '');
-        card.innerHTML =
-            '<div class="ecc-top-row">' +
-                '<img src="' + escapeHtml(task.img || 'images/Logo.png') + '" class="ecc-thumb" alt="' + escapeHtml(task.title) + '" onerror="this.src=\'https://placehold.co/96x96/0d1428/00f3ff?text=TASK\'">' +
-                '<div class="ecc-info">' +
-                    '<div class="ecc-title-row">' +
-                        '<h3 class="ecc-title' + (safeCol ? ' has-custom-color' : '') + '"' + (safeCol ? ' style="--prod-name-color:' + safeCol + ';"' : '') + '>' + escapeHtml(task.title || 'Task') + '</h3>' +
-                        newTag +
-                    '</div>' +
-                    '<div class="tcc-desc-preview">' + escapeHtml((task.desc || '').slice(0, 68)) + '</div>' +
-                '</div>' +
-            '</div>' +
-            '<div class="ecc-bottom-row">' +
-                '<span class="tcc-reward-pill">💵 ' + escapeHtml(task.reward || '₹0') + ptsText + '</span>' +
-                '<button type="button" class="cyber-btn ecc-action-btn ' + btnCls + '">' + btnLabel + '</button>' +
-            '</div>';
-
-        card.addEventListener('click', () => openTaskDetailModal(task));
-        list.appendChild(card);
-    });
-}
-
-function openTaskDetailModal(task) {
-    if (!auth.currentUser || !currentUserProfile) {
-        openUniversalLoginModal();
-        return;
-    }
-
-    const modal = document.getElementById('taskDetailModal');
-    if (!modal) return;
-
-    const mainWrap = document.getElementById('tdMainWrap');
-    const successWrap = document.getElementById('tdSuccessWrap');
-    const imgEl = document.getElementById('tdImg');
-    const titleEl = document.getElementById('tdTitle');
-    const rewardEl = document.getElementById('tdRewardPill');
-    const descEl = document.getElementById('tdDesc');
-    const startWrap = document.getElementById('tdStartWrap');
-    const submitWrap = document.getElementById('tdSubmitWrap');
-    const startBtn = document.getElementById('tdStartBtn');
-    const reopenBtn = document.getElementById('tdReopenBtn');
-    const noteInput = document.getElementById('tdNoteInput');
-    const submitBtn = document.getElementById('tdSubmitBtn');
-    const successSub = document.getElementById('tdSuccessSub');
-    const waBtn = document.getElementById('tdWaBtn');
-    const tgBtn = document.getElementById('tdTgBtn');
-    const doneBtn = document.getElementById('tdDoneBtn');
-    const closeBtn = document.getElementById('tdCloseBtn');
-
-    const closeModal = () => modal.classList.add('hidden');
-    if (closeBtn) closeBtn.onclick = closeModal;
-    if (doneBtn) doneBtn.onclick = closeModal;
-    modal.onclick = (e) => { if (e.target === modal) closeModal(); };
-
-    const bindContactButtons = (noteStr) => {
-        const uName = currentUserProfile.name || 'Player';
-        const uHandle = currentUserProfile.username || '@player';
-        const uEmail = currentUserProfile.email || (auth.currentUser && auth.currentUser.email) || '';
-        const msg = 'Hello AZ Carrom Store! I completed a task ✅\nTask: *' + (task.title || 'Task') + '* (' + (task.reward || '') + ')\nUsername: *' + uHandle + '* (' + uName + ')\nEmail: ' + uEmail + (noteStr ? ('\nNote: ' + noteStr) : '');
-        const encoded = encodeURIComponent(msg);
-
-        if (waBtn) {
-            waBtn.onclick = () => {
-                const cleanPhone = (storeSettings.whatsapp || '').toString().trim().replace(/[^0-9]/g, '');
-                window.open('https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + encoded, '_blank');
-            };
-        }
-        if (tgBtn) {
-            tgBtn.onclick = () => {
-                const tgUser = extractTelegramUsername(storeSettings.telegram);
-                window.open('https://t.me/' + tgUser + '?text=' + encoded, '_blank');
-            };
-        }
-    };
-
-    const existingSub = getUserSubForTask(task.id);
-    if (existingSub && (existingSub.status === 'pending' || existingSub.status === 'approved')) {
-        if (mainWrap) mainWrap.classList.add('hidden');
-        if (successWrap) successWrap.classList.remove('hidden');
-        if (successSub) {
-            successSub.textContent = existingSub.status === 'approved'
-                ? 'Verified ✓ This task has been approved by Admin.'
-                : 'Your details were sent to Admin automatically. Message Admin for fast verification.';
-        }
-        bindContactButtons(existingSub.note || '');
-        modal.classList.remove('hidden');
-        return;
-    }
-
-    if (mainWrap) mainWrap.classList.remove('hidden');
-    if (successWrap) successWrap.classList.add('hidden');
-
-    if (imgEl) {
-        if (task.img && task.img.trim()) {
-            imgEl.src = task.img;
-            imgEl.classList.remove('hidden');
-        } else {
-            imgEl.src = '';
-            imgEl.classList.add('hidden');
-        }
-    }
-    if (titleEl) {
-        titleEl.textContent = task.title || 'Task';
-        const c = getSafeNameColor(task.titleColor);
-        if (c) {
-            titleEl.style.setProperty('--prod-name-color', c);
-            titleEl.classList.add('has-custom-color');
-        } else {
-            titleEl.style.removeProperty('--prod-name-color');
-            titleEl.classList.remove('has-custom-color');
-        }
-    }
-    if (rewardEl) {
-        const ptsTxt = Number(task.points) > 0 ? (' + ' + Number(task.points) + ' Pts') : '';
-        rewardEl.textContent = (task.reward || '₹0') + ptsTxt;
-    }
-    if (descEl) descEl.textContent = task.desc || 'Complete the task and tap Submit.';
-    if (noteInput) noteInput.value = '';
-
-    const startedAlready = getStartedTaskIdsSet().has(task.id);
-    if (startWrap) startWrap.classList.toggle('hidden', startedAlready);
-    if (submitWrap) submitWrap.classList.toggle('hidden', !startedAlready);
-
-    const launchTaskUrl = () => {
-        markTaskStartedLocal(task.id);
-        if (startWrap) startWrap.classList.add('hidden');
-        if (submitWrap) submitWrap.classList.remove('hidden');
-        renderEarnTasks();
-        if (task.link) window.open(task.link, '_blank', 'noopener,noreferrer');
-    };
-
-    if (startBtn) startBtn.onclick = launchTaskUrl;
-    if (reopenBtn) reopenBtn.onclick = () => { if (task.link) window.open(task.link, '_blank', 'noopener,noreferrer'); };
-
-    if (submitBtn) {
-        submitBtn.onclick = async () => {
-            const noteStr = (noteInput ? noteInput.value : '').trim().slice(0, 300);
-            const uName = currentUserProfile.name || 'Player';
-            const uHandle = currentUserProfile.username || '@player';
-            const uEmail = currentUserProfile.email || (auth.currentUser && auth.currentUser.email) || '';
-
-            const subPayload = {
-                taskId: task.id,
-                taskTitle: task.title || 'Task',
-                taskReward: task.reward || '',
-                taskPoints: Number(task.points) || 0,
-                taskLink: task.link || '',
-                uid: auth.currentUser.uid,
-                userName: uName,
-                username: uHandle,
-                userEmail: uEmail,
-                note: noteStr,
-                status: 'pending',
-                createdAt: Date.now()
-            };
-
-            submitBtn.disabled = true;
-            submitBtn.textContent = '⏳ Sending...';
-
-            try {
-                await addDoc(collection(db, "taskSubmissions"), subPayload);
-            } catch (err) {
-                console.warn('Firestore taskSubmissions write warning:', err.code || err.message);
-            }
-
-            saveLocalTaskSub(task.id, subPayload);
-
-            // Auto-send details to Admin Email via configured Email Webhook
-            triggerEmailWebhook({
-                type: 'TASK_SUBMITTED',
-                taskId: task.id,
-                taskTitle: subPayload.taskTitle,
-                taskReward: subPayload.taskReward,
-                taskLink: subPayload.taskLink,
-                userName: uName,
-                username: uHandle,
-                userEmail: uEmail,
-                note: noteStr,
-                subject: '✅ Task Completed: ' + subPayload.taskTitle + ' by ' + uHandle,
-                message: 'Task: ' + subPayload.taskTitle + ' (' + subPayload.taskReward + ')\nTask Link: ' + subPayload.taskLink + '\nUser: ' + uName + ' (' + uHandle + ')\nEmail: ' + uEmail + (noteStr ? ('\nUser Note: ' + noteStr) : '')
-            });
-
-            submitBtn.disabled = false;
-            submitBtn.textContent = '📩 Submit Task';
-
-            if (mainWrap) mainWrap.classList.add('hidden');
-            if (successWrap) successWrap.classList.remove('hidden');
-            if (successSub) {
-                successSub.textContent = 'Your details were sent to Admin automatically. Message Admin for fast verification.';
-            }
-            bindContactButtons(noteStr);
-            renderEarnTasks();
-        };
-    }
-
-    modal.classList.remove('hidden');
-}
-
-// ================= ADMIN: TASKS & SUBMISSIONS MANAGER =================
-function switchAdminEarnSubTab(tabKey) {
-    const map = {
-        tasks:   { btn: 'admSubTabTasks',   panel: 'admSubPanelTasks' },
-        subs:    { btn: 'admSubTabSubs',    panel: 'admSubPanelSubs' },
-        rewards: { btn: 'admSubTabRewards', panel: 'admSubPanelRewards' }
-    };
-    Object.entries(map).forEach(([k, ids]) => {
-        document.getElementById(ids.btn)?.classList.toggle('active', k === tabKey);
-        document.getElementById(ids.panel)?.classList.toggle('hidden', k !== tabKey);
-    });
-}
-
-function setupTaskForm() {
-    bindColorSlider('task', 'taskTitleColor', 'taskTitle');
-
-    const subTabsWrap = document.getElementById('admEarnSubTabs');
-    if (subTabsWrap) {
-        subTabsWrap.querySelectorAll('.adm-sub-tab-btn').forEach((btn) => {
-            btn.addEventListener('click', () => switchAdminEarnSubTab(btn.dataset.subtab || 'tasks'));
-        });
-    }
-
-    const form = document.getElementById('taskForm');
-    if (form) {
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            await saveTaskData();
-        });
-    }
-
-    const cancelBtn = document.getElementById('taskCancelBtn');
-    if (cancelBtn) cancelBtn.addEventListener('click', resetTaskForm);
-}
-
-async function saveTaskData() {
-    if (!isSuperAdmin()) return;
-
-    const editId = document.getElementById('taskEditId')?.value || '';
-    const taskData = {
-        title: (document.getElementById('taskTitle')?.value || '').trim(),
-        titleColor: getSafeNameColor(document.getElementById('taskTitleColor')?.value || ''),
-        reward: (document.getElementById('taskReward')?.value || '').trim(),
-        points: Math.max(0, Number(document.getElementById('taskPoints')?.value) || 0),
-        img: (document.getElementById('taskImageUrl')?.value || '').trim(),
-        link: (document.getElementById('taskLink')?.value || '').trim(),
-        desc: (document.getElementById('taskDesc')?.value || '').trim()
-    };
-
-    try {
-        if (editId) {
-            const existing = tasks.find(t => t.id === editId);
-            taskData.createdAt = (existing && existing.createdAt) ? existing.createdAt : Date.now();
-            await updateDoc(doc(db, "tasks", editId), taskData);
-        } else {
-            taskData.createdAt = Date.now();
-            await addDoc(collection(db, "tasks"), taskData);
-            dispatchNewPostEmailAlert("Task (" + taskData.reward + ")", taskData.title, taskData.desc);
-        }
-        const okEl = document.getElementById('taskSaveSuccess');
-        if (okEl) {
-            okEl.classList.remove('hidden');
-            setTimeout(() => okEl.classList.add('hidden'), 2600);
-        }
-        resetTaskForm();
-    } catch (err) {
-        console.error('Error saving task:', err);
-        showCustomAlert('Could not save task. Verify Firebase Rules for tasks collection.');
-    }
-}
-
-function renderAdminTasks() {
-    const list = document.getElementById('adminTaskList');
-    const countEl = document.getElementById('admTaskCount');
-    if (countEl) countEl.textContent = String(tasks.length);
-    if (!list) return;
-    list.innerHTML = '';
-
-    if (tasks.length === 0) {
-        list.innerHTML = '<div class="adm-empty-note">No tasks</div>';
-        return;
-    }
-
-    tasks.forEach((t) => {
-        const col = getSafeNameColor(t.titleColor);
-        const ptsTxt = Number(t.points) > 0 ? (' • +' + Number(t.points) + ' Pts') : '';
-        const div = document.createElement('div');
-        div.className = 'adm-item-card';
-        div.innerHTML =
-            '<img src="' + escapeHtml(t.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'https://placehold.co/80x80/0d1428/00f3ff?text=TASK\'">' +
-            '<div class="adm-item-info">' +
-                '<div class="adm-item-title"' + (col ? ' style="color:' + col + ';"' : '') + '>' + escapeHtml(t.title || 'Task') + '</div>' +
-                '<div class="adm-item-sub">💵 ' + escapeHtml(t.reward || '₹0') + ptsTxt + '</div>' +
-            '</div>' +
-            '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editTask(\'' + t.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteTask(\'' + t.id + '\')" class="adm-mini-btn del">Del</button>' +
-            '</div>';
-        list.appendChild(div);
-    });
-}
-
-function editTask(id) {
-    const t = tasks.find(x => x.id === id);
-    if (!t) return;
-
-    document.getElementById('taskEditId').value = t.id;
-    document.getElementById('taskTitle').value = t.title || '';
-    selectAdminTitleColor('task', 'taskTitleColor', 'taskTitle', t.titleColor || '');
-    document.getElementById('taskReward').value = t.reward || '';
-    document.getElementById('taskPoints').value = Number(t.points) || 0;
-    document.getElementById('taskImageUrl').value = t.img || '';
-    document.getElementById('taskLink').value = t.link || '';
-    document.getElementById('taskDesc').value = t.desc || '';
-
-    document.getElementById('taskFormTitle').textContent = 'Edit Task';
-    document.getElementById('taskSubmitBtn').textContent = 'Update Task';
-    document.getElementById('taskCancelBtn').classList.remove('hidden');
-    goToAdminSwipePage(3);
-    switchAdminEarnSubTab('tasks');
-    scrollAdminPageToTop('adminPageRewards');
-}
-
-async function deleteTask(id) {
-    if (!isSuperAdmin()) return;
-    if (await showCustomConfirm({ icon: '🗑️', title: 'Delete Task', message: 'Delete this task?', confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
-        try {
-            await deleteDoc(doc(db, "tasks", id));
-        } catch (err) {
-            console.error('Error deleting task:', err);
-        }
-    }
-}
-
-function resetTaskForm() {
-    const f = document.getElementById('taskForm');
-    if (f) f.reset();
-    document.getElementById('taskEditId').value = '';
-    selectAdminTitleColor('task', 'taskTitleColor', 'taskTitle', '');
-    document.getElementById('taskPoints').value = '0';
-    document.getElementById('taskFormTitle').textContent = 'Add Task';
-    document.getElementById('taskSubmitBtn').textContent = 'Publish Task';
-    document.getElementById('taskCancelBtn').classList.add('hidden');
-}
-
-function renderAdminTaskSubs() {
-    const list = document.getElementById('adminTaskSubList');
-    const countEl = document.getElementById('admTaskSubCount');
-    const pendingDot = document.getElementById('admSubBadgePending');
-    const pendingCount = adminTaskSubs.filter(s => (s.status || 'pending') === 'pending').length;
-
-    if (countEl) countEl.textContent = String(adminTaskSubs.length);
-    if (pendingDot) {
-        if (pendingCount > 0) {
-            pendingDot.textContent = String(pendingCount);
-            pendingDot.classList.remove('hidden');
-        } else {
-            pendingDot.classList.add('hidden');
-        }
-    }
-    if (!list) return;
-
-    if (adminTaskSubs.length === 0) {
-        list.innerHTML = '<div class="adm-empty-note">No submissions yet</div>';
-        return;
-    }
-
-    list.innerHTML = '';
-    adminTaskSubs.slice(0, 40).forEach((s) => {
-        const st = s.status || 'pending';
-        const div = document.createElement('div');
-        div.className = 'adm-order-card';
-        div.innerHTML =
-            '<div class="adm-order-top">' +
-                '<span class="adm-order-id">' + escapeHtml(s.username || '@user') + ' • ' + escapeHtml(s.taskReward || '') + '</span>' +
-                '<span class="adm-order-status ' + escapeHtml(st) + '">' + escapeHtml(st) + '</span>' +
-            '</div>' +
-            '<div class="adm-item-title">' + escapeHtml(s.taskTitle || 'Task') + '</div>' +
-            '<div class="adm-item-sub">' + escapeHtml(s.userName || 'Player') + (s.userEmail ? (' • ' + escapeHtml(s.userEmail)) : '') + '</div>' +
-            (s.note ? ('<div class="adm-item-sub" style="color:var(--accent-cyan);">Note: ' + escapeHtml(s.note) + '</div>') : '') +
-            '<div class="adm-order-actions">' +
-                (st === 'pending'
-                    ? '<button type="button" onclick="updateAdminTaskSubStatus(\'' + s.id + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
-                      '<button type="button" onclick="updateAdminTaskSubStatus(\'' + s.id + '\', \'rejected\')" class="adm-mini-btn del">Reject</button>'
-                    : '') +
-                '<button type="button" onclick="deleteAdminTaskSub(\'' + s.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Del</button>' +
-            '</div>';
-        list.appendChild(div);
-    });
-}
-
-async function updateAdminTaskSubStatus(subId, newStatus) {
-    if (!isSuperAdmin()) return;
-    const sub = adminTaskSubs.find(x => x.id === subId);
-    if (!sub) return;
-
-    try {
-        await updateDoc(doc(db, "taskSubmissions", subId), {
-            status: newStatus,
-            reviewedAt: Date.now()
-        });
-        if (newStatus === 'approved' && Number(sub.taskPoints) > 0 && sub.uid) {
-            await updateDoc(doc(db, "users", sub.uid), {
-                points: increment(Number(sub.taskPoints))
-            }).catch(() => {});
-        }
-    } catch (err) {
-        console.error('Error updating task submission:', err);
-        showCustomAlert('Could not update submission.');
-    }
-}
-
-async function deleteAdminTaskSub(subId) {
-    if (!isSuperAdmin()) return;
-    const ok = await showCustomConfirm({ icon: '🗑️', title: 'Delete Submission', message: 'Delete this task submission?', confirmText: 'Delete', cancelText: 'Cancel', danger: true });
-    if (!ok) return;
-    try {
-        await deleteDoc(doc(db, "taskSubmissions", subId));
-    } catch (err) {
-        console.error('Error deleting task submission:', err);
-    }
-}
-/* AZ_TASKS_ENGINE_V13_5_END */
 
 // =========================================================================
 // MODULE COMPATIBILITY LAYER
 // =========================================================================
 window.editSocialLink = editSocialLink;
 window.deleteSocialLink = deleteSocialLink;
-window.editProduct = editProduct;
-window.deleteProduct = deleteProduct;
-window.editGiveaway = editGiveaway;
-window.deleteGiveaway = deleteGiveaway;
-window.editReward = editReward;
-window.deleteReward = deleteReward;
-window.updateAdminOrderStatus = updateAdminOrderStatus;
-window.deleteKeyStockItem = deleteKeyStockItem;
-window.deleteAdminOrder = deleteAdminOrder;
-window.editTask = editTask;
-window.deleteTask = deleteTask;
-window.updateAdminTaskSubStatus = updateAdminTaskSubStatus;
-window.deleteAdminTaskSub = deleteAdminTaskSub;
-
 /* AZ_TOURNAMENT_HUB_V14_3_START */
 let tournaments = [];
 let tourneyRulesDoc = { version: 0, rules: [], lastChangeSummary: '', updatedAt: 0 };
@@ -9543,7 +5717,7 @@ function renderTournamentHub() {
                         '<span class="ec-prize-value">' + escapeHtml(topPrize.reward || 'TBA') + '</span>' +
                     '</div>' +
                     '<div class="ec-entry-box">' +
-                        '<span class="ec-spot-label">Entry Fee</span>' +
+                        '<span class="ec-spot-label">Entry</span>' +
                         '<span class="ec-entry-val' + (fee.isFree ? ' free' : '') + '">' + escapeHtml(fee.display) + '</span>' +
                     '</div>' +
                 '</div>' +
@@ -9603,8 +5777,8 @@ function buildJoinDmMessage(t, req) {
     return 'Hello Admin! 🏆 I sent a Join Request for *' + (t.title || 'Tournament') + '*\n' +
         '👤 Name: *' + (req.name || '') + '*\n' +
         '🎯 Carrom UID: *' + (req.carromUid || '') + '*\n' +
-        '💳 Entry Fee: *' + fee.display + '*' +
-        (req.utr ? ('\n🧾 UTR: *' + req.utr + '*') : '') +
+        '🏆 Entry: *' + fee.display + '*' +
+        
         '\n\nPlease approve my slot in the Bracket!';
 }
 
@@ -9619,7 +5793,7 @@ function openJoinRequestSentView(t, req) {
     if (subEl) {
         subEl.textContent = fee.isFree
             ? 'Your join request (' + req.carromUid + ') has been sent to Admin. Message Admin for fast approval into the Bracket!'
-            : 'Entry Fee: ' + fee.display + ' • UID: ' + req.carromUid + '. Message Admin to confirm payment—once approved, your Logo, Name & UID will sit in the Bracket!';
+            : 'Entry: ' + fee.display + ' • UID: ' + req.carromUid + '. Message Admin to confirm payment—once approved, your Logo, Name & UID will sit in the Bracket!';
     }
 
     const msg = buildJoinDmMessage(t, req);
@@ -9814,7 +5988,7 @@ function openJoinTournamentModal(t) {
     const aiStatsEl = document.getElementById('tjAiStatsPreview');
     const dmPlatSel = document.getElementById('tjDmPlatform');
     const dmInput = document.getElementById('tjDmContactInput');
-    const utrInput = document.getElementById('tjUtrInput');
+    
     const confirmBtn = document.getElementById('tjConfirmBtn');
 
     const defaultLogo = resolveUserAvatar(currentUserProfile);
@@ -9865,11 +6039,11 @@ function openJoinTournamentModal(t) {
     }
     if (dmPlatSel) dmPlatSel.value = currentUserProfile.dmPlatform || 'whatsapp';
     if (dmInput) dmInput.value = currentUserProfile.dmContactRaw || '';
-    if (utrInput) utrInput.value = '';
+    
 
     const syncSubmitLockState = () => {
         if (!confirmBtn) return;
-        const utrClean = (utrInput ? utrInput.value : '').trim().replace(/\s+/g, '');
+        
         if (!uploadedShotData) {
             confirmBtn.disabled = true;
             confirmBtn.textContent = '📷 Upload Carrom Profile Screenshot First';
@@ -9885,11 +6059,7 @@ function openJoinTournamentModal(t) {
             confirmBtn.textContent = aiRejectedImage ? '❌ Invalid Screenshot — Upload Carrom Profile' : '⚠️ AI Verification Required (Retry)';
             return;
         }
-        if (!fee.isFree && utrClean.length < 10) {
-            confirmBtn.disabled = true;
-            confirmBtn.textContent = '🔒 Pay ' + fee.display + ' & Enter UTR to Submit';
-            return;
-        }
+        
         confirmBtn.disabled = false;
         confirmBtn.textContent = fee.isFree ? '⚡ Join & Seat Instantly' : ('✅ Submit Paid Registration (' + fee.display + ')');
     };
@@ -9982,7 +6152,7 @@ function openJoinTournamentModal(t) {
         }
     };
 
-    const submitRegistrationNow = async (triggeredByAutoUtr = false) => {
+    const submitRegistrationNow = async (autoMode = false) => {
         if (isSubmittingNow || aiScanningNow) return;
         const ign = (ignInput?.value || '').trim();
         let cuid = (uidInput?.value || '').trim();
@@ -9993,14 +6163,14 @@ function openJoinTournamentModal(t) {
         const dmPlat = (dmPlatSel?.value || 'whatsapp');
         const dmRaw = (dmInput?.value || '').trim();
         const dmLink = normalizeDmContactLink(dmPlat, dmRaw);
-        const utr = (utrInput?.value || '').trim().replace(/\s+/g, '');
+        
 
         if (!uploadedShotData) {
-            if (!triggeredByAutoUtr) showCustomAlert('Please upload your Game ID Screenshot first.');
+            if (!autoMode) showCustomAlert('Please upload your Game ID Screenshot first.');
             return;
         }
         if (!aiVerifiedOk || !scannedAiProfile || !scannedAiProfile.isCarromProfile) {
-            if (!triggeredByAutoUtr) {
+            if (!autoMode) {
                 showCustomAlert({
                     icon: '🤖',
                     title: 'AI Verification Required',
@@ -10010,17 +6180,14 @@ function openJoinTournamentModal(t) {
             return;
         }
         if (!ign || !cuid) {
-            if (!triggeredByAutoUtr) showCustomAlert('Please enter your Player Name and Game UID.');
+            if (!autoMode) showCustomAlert('Please enter your Player Name and Game UID.');
             return;
         }
         if (!dmLink) {
-            if (!triggeredByAutoUtr) showCustomAlert('Please enter a valid WhatsApp link/number or Telegram link/@username for match DM.');
+            if (!autoMode) showCustomAlert('Please enter a valid WhatsApp link/number or Telegram link/@username for match DM.');
             return;
         }
-        if (!fee.isFree && utr.length < 10) {
-            if (!triggeredByAutoUtr) showCustomAlert('Payment Required! Complete ' + fee.display + ' UPI payment and enter your 12-digit UTR to submit.');
-            return;
-        }
+        
 
         const latest = tournaments.find(x => x.id === t.id) || t;
         const curPlayers = Array.isArray(latest.players) ? latest.players : [];
@@ -10166,8 +6333,8 @@ function openJoinTournamentModal(t) {
                     dmLink: dmLink,
                     aiProfile: aiObj,
                     feeDisplay: fee.display,
-                    paidVerified: utr.length >= 10,
-                    utr: utr,
+                    paidVerified: false,
+                    
                     createdAt: Date.now()
                 };
                 const nextReqs = curReqs.filter(r => r.uid !== auth.currentUser.uid);
@@ -10205,77 +6372,7 @@ function openJoinTournamentModal(t) {
         };
     }
 
-    const paySection = document.getElementById('tjPaySection');
-    const payAmtEl = document.getElementById('tjPayAmountText');
-    const autoPayBtn = document.getElementById('tjAutoPayBtn');
-    const upiMiniBox = document.getElementById('tjUpiMiniBox');
-
-    if (paySection) paySection.classList.toggle('hidden', fee.isFree);
-    if (!fee.isFree) {
-        if (payAmtEl) payAmtEl.textContent = fee.display;
-        const autoOn = Boolean(storeSettings.autoPayEnabled && String(storeSettings.autoPayApiUrl || '').trim());
-        const upiOn = Boolean(storeSettings.upiEnabled && String(storeSettings.upiId || '').trim());
-
-        if (autoPayBtn) {
-            autoPayBtn.classList.toggle('hidden', !autoOn);
-            autoPayBtn.onclick = () => {
-                const rawApiUrl = String(storeSettings.autoPayApiUrl || '').trim();
-                const orderId = 'T' + Date.now().toString().slice(-7);
-                if (rawApiUrl.includes('{amount}') || rawApiUrl.includes('{order_id}')) {
-                    const resolved = rawApiUrl
-                        .replace(/\{amount\}/g, encodeURIComponent(String(fee.amount)))
-                        .replace(/\{order_id\}/g, encodeURIComponent(orderId))
-                        .replace(/\{product\}/g, encodeURIComponent(t.title || 'Tournament'))
-                        .replace(/\{plan\}/g, 'Entry')
-                        .replace(/\{email\}/g, encodeURIComponent(currentUserProfile.email || ''));
-                    window.open(resolved, '_blank');
-                } else {
-                    window.open(rawApiUrl, '_blank');
-                }
-            };
-        }
-
-        if (upiMiniBox) {
-            upiMiniBox.classList.toggle('hidden', !upiOn);
-            if (upiOn) {
-                const upiId = String(storeSettings.upiId || '').trim();
-                const upiName = String(storeSettings.upiName || 'AZ Carrom Store').trim();
-                const upiParams = new URLSearchParams({ pa: upiId, pn: upiName, cu: 'INR', am: String(fee.amount), tn: (t.title || 'Tournament').slice(0, 35) });
-                const upiLink = 'upi://pay?' + upiParams.toString();
-                const qrUrl = String(storeSettings.upiQrUrl || '').trim() || ('https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(upiLink));
-                const qrImg = document.getElementById('tjUpiQrImg');
-                const idTxt = document.getElementById('tjUpiIdText');
-                const appBtn = document.getElementById('tjOpenUpiAppBtn');
-                const cpyBtn = document.getElementById('tjCopyUpiBtn');
-                if (qrImg) qrImg.src = qrUrl;
-                if (idTxt) idTxt.textContent = upiId;
-                if (appBtn) appBtn.href = upiLink;
-                if (cpyBtn) {
-                    cpyBtn.onclick = () => {
-                        navigator.clipboard.writeText(upiId).catch(() => {});
-                        cpyBtn.textContent = 'Copied ✓';
-                        setTimeout(() => { cpyBtn.textContent = 'Copy'; }, 1400);
-                    };
-                }
-            }
-        }
-
-        if (utrInput) {
-            utrInput.oninput = () => {
-                syncSubmitLockState();
-                const cleanUtr = utrInput.value.trim().replace(/\s+/g, '');
-                if (/^\d{12}$/.test(cleanUtr) && uploadedShotData && aiVerifiedOk && !aiScanningNow) {
-                    const hasName = Boolean((ignInput?.value || '').trim());
-                    const hasUid = Boolean((uidInput?.value || '').trim() || (scannedAiProfile && scannedAiProfile.gameUid));
-                    const hasDm = Boolean(normalizeDmContactLink(dmPlatSel?.value || 'whatsapp', dmInput?.value || ''));
-                    if (hasName && hasUid && hasDm) {
-                        submitRegistrationNow(true);
-                    }
-                }
-            };
-        }
-    }
-
+    // Strictly Free-Entry Tournament Registration (Play Store Compliant)
     if (confirmBtn) {
         confirmBtn.onclick = () => submitRegistrationNow(false);
     }
@@ -10696,7 +6793,7 @@ function appendTourneyPrizeRow(rankVal = '', rewardVal = '') {
     row.className = 'adm-tier-row';
     row.innerHTML =
         '<input type="text" class="cyber-input adm-input t-prize-rank-in" placeholder="' + getOrdinalLabel(nextNum) + '" value="' + escapeHtml(rankVal || getOrdinalLabel(nextNum)) + '" required>' +
-        '<input type="text" class="cyber-input adm-input t-prize-val-in" placeholder="e.g. Carrom Pass / ₹200" value="' + escapeHtml(rewardVal) + '" required>' +
+        '<input type="text" class="cyber-input adm-input t-prize-val-in" placeholder="e.g. Champion Trophy / VIP Crown" value="' + escapeHtml(rewardVal) + '" required>' +
         '<button type="button" class="remove-tier-btn" onclick="this.parentElement.remove()" title="Remove">&times;</button>';
     container.appendChild(row);
 }
@@ -10934,13 +7031,13 @@ function renderAdminJoinRequests() {
         div.innerHTML =
             '<div class="adm-order-top">' +
                 '<span class="adm-order-id">' + escapeHtml(tourney.title || 'Cup') + ' • ' + escapeHtml(req.feeDisplay || 'Free') + '</span>' +
-                '<span class="adm-order-status pending">' + (req.utr ? 'Paid ✓' : 'Pending') + '</span>' +
+                '<span class="adm-order-status pending">' + 'Pending' + '</span>' +
             '</div>' +
             '<div class="adm-req-proof-row">' +
                 '<img src="' + escapeHtml(shotSrc) + '" class="adm-req-shot-thumb" alt="ID Proof" title="Tap to zoom" onerror="this.src=\'images/Logo.png\'">' +
                 '<div style="min-width:0; flex:1;">' +
                     '<div class="adm-item-title">' + escapeHtml(req.name || 'Player') + '</div>' +
-                    '<div class="adm-item-sub" style="color:var(--accent-cyan);">🎯 UID: ' + escapeHtml(req.carromUid || '') + (req.utr ? (' • UTR: ' + escapeHtml(req.utr)) : '') + '</div>' +
+                    '<div class="adm-item-sub" style="color:var(--accent-cyan);">🎯 UID: ' + escapeHtml(req.carromUid || '')  + '</div>' +
                     aiChipsHtml +
                 '</div>' +
             '</div>' +
@@ -12558,414 +8655,7 @@ window.__azOnNativeRecPrefsChanged = function(jsonStr) {
 /* AZ_NATIVE_PREFS_SYNC_V16_0_END */
 
 
-/* AZ_LIMITED_OFFERS_V1_0_START */
-let limitedOffers = [];
-let __azOfferTimerInterval = null;
 
-function syncWebApkDownloadBanner() {
-    const banner = document.getElementById('webApkDownloadBanner');
-    if (!banner) return;
-    const isStandalonePwa = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-    const hideBanner = isNativeAndroidApp() || isStandalonePwa;
-    banner.classList.toggle('hidden', hideBanner);
-}
-
-function getOfferDisplayTag(offer) {
-    if (!offer) return '';
-    if (offer.tag !== undefined && offer.tag !== null) {
-        return String(offer.tag).trim();
-    }
-    if (offer.category === 'trail') return 'Trail';
-    if (offer.category === 'striker') return 'Striker';
-    return '';
-}
-
-function formatOfferCountdown(expiresAt) {
-    const diffMs = Math.max(0, Number(expiresAt) - Date.now());
-    if (diffMs <= 0) return { expired: true, urgent: false, text: 'Expired' };
-    const totalSec = Math.floor(diffMs / 1000);
-    const days = Math.floor(totalSec / 86400);
-    const hrs = Math.floor((totalSec % 86400) / 3600);
-    const mins = Math.floor((totalSec % 3600) / 60);
-    const secs = totalSec % 60;
-    const pad = (n) => String(n).padStart(2, '0');
-    const text = days > 0
-        ? (days + 'd ' + pad(hrs) + 'h ' + pad(mins) + 'm ' + pad(secs) + 's')
-        : (pad(hrs) + 'h ' + pad(mins) + 'm ' + pad(secs) + 's');
-    return { expired: false, urgent: totalSec < 21600, text };
-}
-
-function calcDiscountPercent(origStr, offerStr) {
-    const orig = Number(extractNumericAmount(origStr)) || 0;
-    const curr = Number(extractNumericAmount(offerStr)) || 0;
-    if (orig > 0 && curr > 0 && orig > curr) {
-        return Math.round(((orig - curr) / orig) * 100);
-    }
-    return 0;
-}
-
-function startOfferCountdownTicker() {
-    if (__azOfferTimerInterval) return;
-    __azOfferTimerInterval = setInterval(() => {
-        const nodes = document.querySelectorAll('[data-offer-exp]');
-        if (nodes.length === 0) return;
-        let needRerenderHome = false;
-        nodes.forEach(el => {
-            const exp = Number(el.dataset.offerExp) || 0;
-            const st = formatOfferCountdown(exp);
-            if (st.expired) {
-                el.textContent = 'Expired';
-                if (el.dataset.offerScope === 'home') needRerenderHome = true;
-            } else {
-                el.textContent = '⏱️ ' + st.text;
-                el.classList.toggle('urgent', st.urgent);
-            }
-        });
-        if (needRerenderHome) {
-            renderLimitedOffersHome();
-            if (isSuperAdmin() && document.getElementById('adminOfferList')) renderAdminOffers();
-        }
-    }, 1000);
-}
-
-function initOffersFirestoreListener() {
-    const cached = loadCache('az_cache_offers');
-    if (Array.isArray(cached)) {
-        limitedOffers = cached;
-        renderLimitedOffersHome();
-    }
-    startOfferCountdownTicker();
-
-    onSnapshot(collection(db, "offers"), (snap) => {
-        const loaded = [];
-        snap.forEach(d => loaded.push({ id: d.id, ...d.data() }));
-        limitedOffers = loaded.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        saveCache('az_cache_offers', limitedOffers);
-        renderLimitedOffersHome();
-        if (document.getElementById('adminOfferList')) renderAdminOffers();
-        evaluateNotificationsAndFeed();
-    }, (err) => console.warn('Offers listener warning:', err.code || err.message));
-}
-
-function openLimitedOfferModal(offer) {
-    const tagLabel = getOfferDisplayTag(offer) || 'Limited Offer';
-    const rem = formatOfferCountdown(offer.expiresAt);
-    const pct = calcDiscountPercent(offer.originalPrice, offer.price);
-    const headerNote =
-        '[' + tagLabel.toUpperCase() + (pct > 0 ? (' • ' + pct + '% OFF') : '') + ' | Ends in ' + rem.text + ']\n\n' +
-        (offer.desc || 'Time-limited Carrom offer.');
-
-    openProductModal({
-        id: 'offer_' + offer.id,
-        isLimitedOffer: true,
-        name: offer.name || 'Limited Offer',
-        nameColor: offer.nameColor || '',
-        img: offer.img || 'images/Logo.png',
-        desc: headerNote,
-        tiers: [{
-            duration: tagLabel + (pct > 0 ? (' (' + pct + '% OFF)') : ''),
-            price: offer.price || 'View'
-        }]
-    });
-}
-
-function renderLimitedOffersHome() {
-    const sec = document.getElementById('limitedOffersSection');
-    const list = document.getElementById('limitedOffersList');
-    const countPill = document.getElementById('limitedOffersCountPill');
-    if (!sec || !list) return;
-
-    const now = Date.now();
-    const q = currentSearchQuery.trim().toLowerCase();
-    const active = limitedOffers.filter(o => {
-        if ((Number(o.expiresAt) || 0) <= now) return false;
-        if (currentStoreFilter !== 'all' && currentStoreFilter !== 'offers') return false;
-        if (!q) return true;
-        return String(o.name || '').toLowerCase().includes(q)
-            || getOfferDisplayTag(o).toLowerCase().includes(q)
-            || String(o.desc || '').toLowerCase().includes(q);
-    });
-
-    if (active.length === 0) {
-        if (currentStoreFilter === 'offers') {
-            sec.classList.remove('hidden');
-            if (countPill) countPill.textContent = '0 Live';
-            list.innerHTML =
-                '<div class="glass-panel" style="grid-column: 1 / -1; padding: 32px 18px; text-align: center; border-radius: 18px;">' +
-                    '<p style="color: var(--title-accent); font-weight: 800;">No Active Limited Offers</p>' +
-                    '<p style="color: var(--text-muted); font-size: 0.78rem; margin-top: 4px;">New Carrom Pass, Striker &amp; Event offers drop soon!</p>' +
-                '</div>';
-        } else {
-            sec.classList.add('hidden');
-        }
-        return;
-    }
-
-    sec.classList.remove('hidden');
-    if (countPill) countPill.textContent = active.length + ' Live';
-    list.innerHTML = '';
-
-    const arrowSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>';
-
-    active.forEach(offer => {
-        const tagText = getOfferDisplayTag(offer);
-        const pct = calcDiscountPercent(offer.originalPrice, offer.price);
-        const customCol = getSafeNameColor(offer.nameColor);
-        const rem = formatOfferCountdown(offer.expiresAt);
-
-        const card = document.createElement('div');
-        card.className = 'home-prod-card limited-offer-card' + (customCol ? ' has-offer-theme' : '');
-        if (customCol) card.style.setProperty('--offer-theme', customCol);
-        card.setAttribute('role', 'button');
-        card.setAttribute('tabindex', '0');
-
-        const tagBadgeHtml = tagText
-            ? '<span class="lo-cat-badge lo-custom-tag">' + escapeHtml(tagText) + '</span>'
-            : '';
-
-        card.innerHTML =
-            tagBadgeHtml +
-            (pct > 0 ? '<span class="lo-off-badge">' + pct + '% OFF</span>' : '') +
-            '<div class="hpc-thumb-wrap">' +
-                '<img src="' + escapeHtml(offer.img || 'images/Logo.png') + '" class="hpc-thumb" alt="' + escapeHtml(offer.name || 'Offer') + '" onerror="this.src=\'https://placehold.co/120x120/0d1428/00f3ff?text=OFFER\'">' +
-            '</div>' +
-            '<div class="hpc-body">' +
-                '<h3 class="hpc-title' + (customCol ? ' has-custom-color' : '') + '"' + (customCol ? ' style="--prod-name-color:' + customCol + ';"' : '') + '>' + escapeHtml(offer.name || 'Limited Offer') + '</h3>' +
-                '<div class="lo-timer-pill' + (rem.urgent ? ' urgent' : '') + '" data-offer-scope="home" data-offer-exp="' + Number(offer.expiresAt) + '">⏱️ ' + escapeHtml(rem.text) + '</div>' +
-                '<div class="hpc-footer">' +
-                    '<div class="lo-price-stack">' +
-                        '<span class="hpc-price">' + escapeHtml(offer.price || 'View') + '</span>' +
-                        (pct > 0 ? '<span class="lo-orig-price">' + escapeHtml(offer.originalPrice) + '</span>' : '') +
-                    '</div>' +
-                    '<span class="hpc-arrow" aria-hidden="true">' + arrowSvg + '</span>' +
-                '</div>' +
-            '</div>';
-
-        card.addEventListener('click', () => openLimitedOfferModal(offer));
-        card.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                openLimitedOfferModal(offer);
-            }
-        });
-        list.appendChild(card);
-    });
-}
-
-function selectOfferThemeColor(colorVal) {
-    const safeColor = getSafeNameColor(colorVal);
-    const hiddenEl = document.getElementById('offerNameColor');
-    const labelEl = document.getElementById('offerColorLabel');
-    const nameInput = document.getElementById('offerName');
-    const customSwatch = document.getElementById('offerCustomSwatch');
-    const customDot = document.getElementById('offerCustomDot');
-    const customInput = document.getElementById('offerCustomColorInput');
-    if (hiddenEl) hiddenEl.value = safeColor;
-
-    let matchedPreset = false;
-    let matchedLabel = 'Default';
-    document.querySelectorAll('#offerColorSlider button.prod-color-swatch').forEach((btn) => {
-        const isMatch = (btn.dataset.color || '').toLowerCase() === safeColor.toLowerCase();
-        btn.classList.toggle('active', isMatch);
-        if (isMatch) {
-            matchedPreset = true;
-            matchedLabel = btn.dataset.label || 'Default';
-        }
-    });
-
-    if (customSwatch) {
-        const isCustom = Boolean(safeColor && !matchedPreset);
-        customSwatch.classList.toggle('active', isCustom);
-        if (isCustom) {
-            matchedLabel = safeColor.toUpperCase();
-            if (customDot) customDot.style.background = safeColor;
-            if (customInput) customInput.value = safeColor;
-        } else if (customDot) {
-            customDot.style.background = '';
-        }
-    }
-
-    if (labelEl) {
-        labelEl.textContent = matchedLabel;
-        labelEl.style.color = safeColor || 'var(--text-secondary)';
-    }
-    if (nameInput) {
-        nameInput.style.color = safeColor || '';
-    }
-}
-
-function setupOfferForm() {
-    const slider = document.getElementById('offerColorSlider');
-    if (slider) {
-        slider.querySelectorAll('button.prod-color-swatch').forEach((btn) => {
-            btn.addEventListener('click', () => selectOfferThemeColor(btn.dataset.color || ''));
-        });
-        slider.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-        slider.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
-    }
-
-    const customInput = document.getElementById('offerCustomColorInput');
-    if (customInput) {
-        customInput.addEventListener('input', () => selectOfferThemeColor(customInput.value));
-        customInput.addEventListener('change', () => selectOfferThemeColor(customInput.value));
-    }
-
-    const presetsWrap = document.getElementById('offerTagPresets');
-    const tagInput = document.getElementById('offerTag');
-    if (presetsWrap && tagInput) {
-        presetsWrap.querySelectorAll('.offer-tag-chip').forEach((chip) => {
-            chip.addEventListener('click', () => {
-                tagInput.value = chip.dataset.tag || '';
-                presetsWrap.querySelectorAll('.offer-tag-chip').forEach(c => c.classList.toggle('active', c === chip));
-            });
-        });
-        tagInput.addEventListener('input', () => {
-            const cur = tagInput.value.trim().toLowerCase();
-            presetsWrap.querySelectorAll('.offer-tag-chip').forEach(c => {
-                c.classList.toggle('active', (c.dataset.tag || '').toLowerCase() === cur);
-            });
-        });
-        presetsWrap.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
-        presetsWrap.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
-    }
-
-    const form = document.getElementById('offerForm');
-    if (form) {
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (!isSuperAdmin()) return;
-
-            const editId = (document.getElementById('offerEditId')?.value || '').trim();
-            const tag = (document.getElementById('offerTag')?.value || '').trim();
-            const days = Math.max(0, Number(document.getElementById('offerDays')?.value) || 0);
-            const hours = Math.max(0, Number(document.getElementById('offerHours')?.value) || 0);
-            const totalDurationMs = ((days * 24) + hours) * 3600 * 1000;
-            if (totalDurationMs <= 0) {
-                showCustomAlert('Please set at least 1 hour or 1 day for the offer timer.');
-                return;
-            }
-
-            const payload = {
-                tag,
-                name: (document.getElementById('offerName')?.value || '').trim(),
-                nameColor: getSafeNameColor(document.getElementById('offerNameColor')?.value || ''),
-                img: (document.getElementById('offerImageUrl')?.value || '').trim(),
-                price: (document.getElementById('offerPrice')?.value || '').trim(),
-                originalPrice: (document.getElementById('offerOriginalPrice')?.value || '').trim(),
-                durationDays: days,
-                durationHours: hours,
-                expiresAt: Date.now() + totalDurationMs,
-                desc: (document.getElementById('offerDesc')?.value || '').trim()
-            };
-
-            try {
-                if (editId) {
-                    const ex = limitedOffers.find(x => x.id === editId);
-                    payload.createdAt = (ex && ex.createdAt) ? ex.createdAt : Date.now();
-                    await updateDoc(doc(db, "offers", editId), payload);
-                } else {
-                    payload.createdAt = Date.now();
-                    await addDoc(collection(db, "offers"), payload);
-                    dispatchNewPostEmailAlert("Limited Offer", payload.name, payload.desc);
-                }
-                const toast = document.getElementById('offerSaveToast');
-                if (toast) { toast.classList.remove('hidden'); setTimeout(() => toast.classList.add('hidden'), 2600); }
-                resetOfferForm();
-            } catch (err) {
-                console.error('Error saving offer:', err);
-                showCustomAlert('Could not save offer. Please make sure the "offers" collection rule is published in Firebase Firestore Rules.');
-            }
-        });
-    }
-
-    document.getElementById('offerCancelBtn')?.addEventListener('click', resetOfferForm);
-}
-
-function resetOfferForm() {
-    document.getElementById('offerForm')?.reset();
-    if (document.getElementById('offerEditId')) document.getElementById('offerEditId').value = '';
-    if (document.getElementById('offerDays')) document.getElementById('offerDays').value = '3';
-    if (document.getElementById('offerHours')) document.getElementById('offerHours').value = '0';
-    selectOfferThemeColor('');
-    document.querySelectorAll('#offerTagPresets .offer-tag-chip').forEach(c => c.classList.remove('active'));
-    if (document.getElementById('offerFormTitle')) document.getElementById('offerFormTitle').textContent = 'Add Limited Offer';
-    if (document.getElementById('offerSubmitBtn')) document.getElementById('offerSubmitBtn').textContent = '🔥 Publish Limited Offer';
-    document.getElementById('offerCancelBtn')?.classList.add('hidden');
-}
-
-function renderAdminOffers() {
-    const list = document.getElementById('adminOfferList');
-    const countEl = document.getElementById('admOfferCount');
-    if (countEl) countEl.textContent = String(limitedOffers.length);
-    if (!list) return;
-
-    if (limitedOffers.length === 0) {
-        list.innerHTML = '<div class="adm-empty-note">No limited offers yet</div>';
-        return;
-    }
-
-    list.innerHTML = '';
-    limitedOffers.forEach(o => {
-        const rem = formatOfferCountdown(o.expiresAt);
-        const col = getSafeNameColor(o.nameColor);
-        const tagLabel = getOfferDisplayTag(o) || 'Limited Offer';
-        const div = document.createElement('div');
-        div.className = 'adm-order-card';
-        div.innerHTML =
-            '<div class="adm-order-top">' +
-                '<span class="adm-order-id">' + escapeHtml(tagLabel) + ' • ' + escapeHtml(o.price || '') + '</span>' +
-                '<span class="adm-order-status ' + (rem.expired ? 'rejected' : 'approved') + '" data-offer-exp="' + Number(o.expiresAt) + '">' + (rem.expired ? 'Expired' : ('⏱️ ' + rem.text)) + '</span>' +
-            '</div>' +
-            '<div style="display:flex; align-items:center; gap:9px; margin:4px 0;">' +
-                '<img src="' + escapeHtml(o.img || 'images/Logo.png') + '" class="adm-item-thumb" alt="" onerror="this.src=\'images/Logo.png\'">' +
-                '<div class="adm-item-info">' +
-                    '<div class="adm-item-title"' + (col ? ' style="color:' + col + ';"' : '') + '>' + escapeHtml(o.name || 'Offer') + '</div>' +
-                    '<div class="adm-item-sub">' + escapeHtml((o.desc || '').slice(0, 52)) + '</div>' +
-                '</div>' +
-            '</div>' +
-            '<div class="adm-order-actions">' +
-                '<button type="button" onclick="editLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
-            '</div>';
-        list.appendChild(div);
-    });
-}
-
-function editLimitedOffer(id) {
-    const o = limitedOffers.find(x => x.id === id);
-    if (!o) return;
-    document.getElementById('offerEditId').value = o.id;
-    const tagEl = document.getElementById('offerTag');
-    if (tagEl) {
-        tagEl.value = getOfferDisplayTag(o);
-        tagEl.dispatchEvent(new Event('input'));
-    }
-    document.getElementById('offerName').value = o.name || '';
-    selectOfferThemeColor(o.nameColor || '');
-    document.getElementById('offerImageUrl').value = o.img || '';
-    document.getElementById('offerPrice').value = o.price || '';
-    document.getElementById('offerOriginalPrice').value = o.originalPrice || '';
-    document.getElementById('offerDays').value = String(Number(o.durationDays) || 3);
-    document.getElementById('offerHours').value = String(Number(o.durationHours) || 0);
-    document.getElementById('offerDesc').value = o.desc || '';
-
-    document.getElementById('offerFormTitle').textContent = 'Edit Limited Offer';
-    document.getElementById('offerSubmitBtn').textContent = 'Update Offer & Reset Timer';
-    document.getElementById('offerCancelBtn')?.classList.remove('hidden');
-    goToAdminSwipePage(1);
-    scrollAdminPageToTop('adminPageOffers');
-}
-
-async function deleteLimitedOffer(id) {
-    if (!isSuperAdmin()) return;
-    if (await showCustomConfirm({ icon: '🗑️', title: 'Delete Offer', message: 'Permanently delete this limited-time offer?', confirmText: 'Delete', cancelText: 'Cancel', danger: true })) {
-        await deleteDoc(doc(db, "offers", id)).catch(() => {});
-    }
-}
-
-window.editLimitedOffer = editLimitedOffer;
-window.deleteLimitedOffer = deleteLimitedOffer;
-/* AZ_LIMITED_OFFERS_V1_0_END */
 
 
 /* AZ_PLAY_STORE_ENGINE_V2_0_START */
@@ -13586,4 +9276,235 @@ setInterval(() => {
     }
 }, 500);
 /* AZ_PLAY_PRIZES_VAULT_V2_1_END */
+
+/* AZ_SMART_5MIN_AD_GUARD_V2_1_1_START */
+const AZ_INTERSTITIAL_INTERVAL_MS = 5 * 60 * 1000;
+const AZ_PREAD_NOTICE_SEC = 2;
+let __azAdActiveAccumMs = 0;
+let __azAdLastTickMonoMs = 0;
+let __azAdShowingNow = false;
+let __azAdNoticeRunning = false;
+let __azAdDueNow = false;
+let __azAdLastResumeTriggerMs = 0;
+
+function getNativeMonotonicMs() {
+    try {
+        if (window.AZPlayAds && typeof window.AZPlayAds.getMonotonicMs === 'function') {
+            const v = Number(window.AZPlayAds.getMonotonicMs());
+            if (Number.isFinite(v) && v > 0) return v;
+        }
+    } catch (e) {}
+    return Math.round(performance.now());
+}
+
+function isDeviceOnlineStrict() {
+    if (!navigator.onLine) return false;
+    try {
+        if (window.AZPlayAds && typeof window.AZPlayAds.isNetworkConnected === 'function') {
+            return Boolean(window.AZPlayAds.isNetworkConnected());
+        }
+    } catch (e) {}
+    return true;
+}
+
+function setAdPendingLock(isPending) {
+    __azAdDueNow = Boolean(isPending);
+    try { localStorage.setItem('az_interstitial_due', isPending ? '1' : '0'); } catch (e) {}
+    try {
+        if (window.AZPlayAds && typeof window.AZPlayAds.setPendingAdFlag === 'function') {
+            window.AZPlayAds.setPendingAdFlag(Boolean(isPending));
+        }
+    } catch (e) {}
+    if (auth.currentUser) {
+        updateDoc(doc(db, "users", auth.currentUser.uid), {
+            interstitialPending: Boolean(isPending),
+            ...(isPending ? {} : { lastInterstitialAt: Date.now() })
+        }).catch(() => {});
+    }
+}
+
+function readInitialPendingAdFlag() {
+    let nativeFlag = false;
+    try {
+        if (window.AZPlayAds && typeof window.AZPlayAds.getPendingAdFlag === 'function') {
+            nativeFlag = Boolean(window.AZPlayAds.getPendingAdFlag());
+        }
+    } catch (e) {}
+    const localFlag = localStorage.getItem('az_interstitial_due') === '1';
+    const cloudFlag = Boolean(currentUserProfile && currentUserProfile.interstitialPending === true);
+    return nativeFlag || localFlag || cloudFlag;
+}
+
+function isSafeToShowInterstitialNow() {
+    if (isCurrentUserVip() || isSuperAdmin()) return false;
+    if (__azAdShowingNow || __azAdNoticeRunning) return false;
+    if (document.hidden) return false;
+    if (!isDeviceOnlineStrict()) return false;
+    if (isEditableElement(document.activeElement)) return false;
+    const busyIds = ['tourneyJoinModal', 'tourneyMatchModal', 'azProfileEditorOverlay', 'adminDashboard', 'azRecorderSettingsModal'];
+    for (const id of busyIds) {
+        const el = document.getElementById(id);
+        if (el && !el.classList.contains('hidden')) return false;
+    }
+    return true;
+}
+
+function ensurePreAdNoticeOverlay() {
+    let ov = document.getElementById('azPreAdNoticeOverlay');
+    if (ov) return ov;
+    ov = document.createElement('div');
+    ov.id = 'azPreAdNoticeOverlay';
+    ov.className = 'az-pread-overlay hidden';
+    ov.innerHTML =
+        '<div class="az-pread-card">' +
+            '<div class="az-pread-orb">🎬</div>' +
+            '<div class="az-pread-title">Sponsor Break</div>' +
+            '<div id="azPreAdCountdownTxt" class="az-pread-sub">Ad starting in 2s...</div>' +
+            '<div class="az-pread-bar-track"><div id="azPreAdBarFill" class="az-pread-bar-fill"></div></div>' +
+            '<div class="az-pread-vip-note">👑 VIP Pass (₹29/wk) = Zero Ads</div>' +
+        '</div>';
+    document.body.appendChild(ov);
+    return ov;
+}
+
+function show2SecondNoticeThenInterstitial(isResumeRetry = false) {
+    if (!isSafeToShowInterstitialNow()) return false;
+    const hasNative = Boolean(window.AZPlayAds && typeof window.AZPlayAds.showInterstitialAd === 'function');
+    if (hasNative && typeof window.AZPlayAds.isInterstitialReady === 'function' && !window.AZPlayAds.isInterstitialReady()) {
+        try { window.AZPlayAds.preloadInterstitialIfNeeded && window.AZPlayAds.preloadInterstitialIfNeeded(); } catch (e) {}
+        return false;
+    }
+
+    __azAdNoticeRunning = true;
+    setAdPendingLock(true);
+
+    const ov = ensurePreAdNoticeOverlay();
+    const txt = document.getElementById('azPreAdCountdownTxt');
+    const bar = document.getElementById('azPreAdBarFill');
+    if (txt) txt.textContent = isResumeRetry ? 'Resuming sponsor ad in 2s...' : 'Ad starting in 2s...';
+    if (bar) {
+        bar.style.transition = 'none';
+        bar.style.width = '0%';
+    }
+    ov.classList.remove('hidden');
+    requestAnimationFrame(() => {
+        if (bar) {
+            bar.style.transition = 'width 2s linear';
+            bar.style.width = '100%';
+        }
+    });
+
+    let rem = AZ_PREAD_NOTICE_SEC;
+    const stepTimer = setInterval(() => {
+        if (document.hidden || !isDeviceOnlineStrict()) {
+            clearInterval(stepTimer);
+            ov.classList.add('hidden');
+            __azAdNoticeRunning = false;
+            return;
+        }
+        rem -= 1;
+        if (rem > 0) {
+            if (txt) txt.textContent = (isResumeRetry ? 'Resuming sponsor ad in ' : 'Ad starting in ') + rem + 's...';
+        } else {
+            clearInterval(stepTimer);
+            ov.classList.add('hidden');
+            __azAdNoticeRunning = false;
+            if (document.hidden || !isDeviceOnlineStrict()) return;
+
+            __azAdShowingNow = true;
+            if (hasNative) {
+                try {
+                    window.AZPlayAds.showInterstitialAd();
+                } catch (e) {
+                    __azAdShowingNow = false;
+                }
+            } else {
+                setTimeout(() => window.__azOnPlayInterstitialDone(true, 5000), 1200);
+            }
+        }
+    }, 1000);
+
+    return true;
+}
+
+window.__azOnPlayInterstitialDone = function(completed, elapsedMs) {
+    __azAdShowingNow = false;
+    if (completed) {
+        __azAdActiveAccumMs = 0;
+        __azAdLastTickMonoMs = getNativeMonotonicMs();
+        setAdPendingLock(false);
+    } else {
+        setAdPendingLock(true);
+    }
+};
+
+window.__azOnAppResumedForAdCheck = function() {
+    if (isCurrentUserVip() || isSuperAdmin()) {
+        setAdPendingLock(false);
+        return;
+    }
+    __azAdLastTickMonoMs = getNativeMonotonicMs();
+    const now = Date.now();
+    if (now - __azAdLastResumeTriggerMs < 3500) return;
+    if (readInitialPendingAdFlag()) {
+        __azAdLastResumeTriggerMs = now;
+        setTimeout(() => {
+            if (readInitialPendingAdFlag() && isSafeToShowInterstitialNow()) {
+                show2SecondNoticeThenInterstitial(true);
+            }
+        }, 700);
+    }
+};
+
+function initSmart5MinInterstitialGuard() {
+    __azAdLastTickMonoMs = getNativeMonotonicMs();
+    if (readInitialPendingAdFlag()) {
+        __azAdDueNow = true;
+    }
+
+    setInterval(() => {
+        if (isCurrentUserVip() || isSuperAdmin()) {
+            if (__azAdDueNow) setAdPendingLock(false);
+            __azAdActiveAccumMs = 0;
+            __azAdLastTickMonoMs = getNativeMonotonicMs();
+            return;
+        }
+        const nowMono = getNativeMonotonicMs();
+        const delta = Math.max(0, Math.min(3000, nowMono - __azAdLastTickMonoMs));
+        __azAdLastTickMonoMs = nowMono;
+
+        if (!document.hidden && isDeviceOnlineStrict() && !__azAdShowingNow && !__azAdNoticeRunning) {
+            __azAdActiveAccumMs += delta;
+            if (__azAdActiveAccumMs >= AZ_INTERSTITIAL_INTERVAL_MS && !__azAdDueNow) {
+                __azAdDueNow = true;
+                try { localStorage.setItem('az_interstitial_due', '1'); } catch (e) {}
+            }
+        }
+    }, 1000);
+
+    document.addEventListener('click', (e) => {
+        if (!__azAdDueNow && !readInitialPendingAdFlag()) return;
+        const naturalTap = e.target.closest(
+            '.tourney-mode-tabs .earn-mode-btn, .bottom-nav .nav-item, #btnOpenLeaderboard, .ec-roster-bar, .ec-btn-bracket'
+        );
+        if (!naturalTap) return;
+        setTimeout(() => {
+            if ((__azAdDueNow || readInitialPendingAdFlag()) && isSafeToShowInterstitialNow()) {
+                show2SecondNoticeThenInterstitial(false);
+            }
+        }, 280);
+    }, true);
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) window.__azOnAppResumedForAdCheck();
+    });
+    window.addEventListener('online', () => {
+        if (readInitialPendingAdFlag()) {
+            setTimeout(() => window.__azOnAppResumedForAdCheck(), 900);
+        }
+    });
+}
+
+setTimeout(initSmart5MinInterstitialGuard, 2200);
+/* AZ_SMART_5MIN_AD_GUARD_V2_1_1_END */
 

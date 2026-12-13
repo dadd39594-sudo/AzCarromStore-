@@ -12,10 +12,10 @@ on:
     inputs:
       version_name:
         description: 'Version Name'
-        default: '2.1.0'
+        default: '2.1.1'
       version_code:
         description: 'Version Code'
-        default: '2100'
+        default: '2110'
 
 permissions:
   contents: write
@@ -47,10 +47,11 @@ jobs:
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
       - name: Generate AZ Carrom Arena Android Project
         env:
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.1.0' }}
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2100' }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.1.1' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2110' }}
           PLAY_ADMOB_APP_ID: ${{ secrets.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713' }}
           PLAY_ADMOB_REWARDED_ID: ${{ secrets.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917' }}
+          PLAY_ADMOB_INTERSTITIAL_ID: ${{ secrets.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712' }}
         run: node scripts/build-play-aab.mjs
       - name: Build Slim Release AAB and APK
         working-directory: android-play-build
@@ -64,8 +65,8 @@ jobs:
       - name: Publish Direct Download to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.version_name || '2.1.0' }}
-          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.1.0' }} (Play Ready)
+          tag_name: v${{ github.event.inputs.version_name || '2.1.1' }}
+          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.1.1' }} (Play Ready)
           body: |
             Direct downloads (Slim R8 Build • Circular Adaptive Icon • Floating Prizes Vault):
             - **AZ-Carrom-Arena.apk** — Direct Android install
