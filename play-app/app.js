@@ -2130,7 +2130,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.1.2';
+const AZ_APP_VERSION = '2.1.3';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -3400,11 +3400,6 @@ function initEarnPage() {
         openLeaderboardModal(true);
     }
 
-    if (btnWatchAd) {
-        btnWatchAd.addEventListener('click', () => {
-            triggerWatchAdFlow(null);
-        });
-    }
 
     setupAdAntiAutoClickerListeners();
 }
@@ -5214,7 +5209,7 @@ function buildEmptyBracketRounds(maxPlayers, existingPlayers = []) {
         const r0 = rounds[0].matches;
         const byeCount = Math.max(0, size - list.length);
         // Smart spread Auto-BYE seeding when players < power-of-2 bracket (e.g. 48 players -> 16 Auto-BYEs in 64-tree)
-        if (byeCount > 0 && list.length >= 2 && Number(maxPlayers) === 48 || (byeCount > 0 && list.length >= Number(maxPlayers))) {
+        if (byeCount > 0 && list.length >= 2 && (Number(maxPlayers) === 48 || list.length >= Number(maxPlayers))) {
             const byPower = [...list].sort((a, b) => (typeof computePlayerPowerScore === 'function' ? computePlayerPowerScore(b) - computePlayerPowerScore(a) : 0));
             const byeSeeds = byPower.slice(0, Math.min(byeCount, r1MatchCount));
             const byeUidSet = new Set(byeSeeds.map(p => p.uid));
@@ -6422,7 +6417,7 @@ function renderTournamentBracket() {
     if (!tourney) return;
 
     const players = Array.isArray(tourney.players) ? tourney.players : [];
-    const fee = parseTourneyEntryFee(tourney.entryFee);
+    const fee = { isFree: true, amount: 0, display: 'Free', btnText: '⚡ Join Free' };
     const firstPrize = getNormalizedPrizes(tourney)[0];
 
     if (metaBar) {
@@ -7311,7 +7306,7 @@ function editTournament(id) {
     if (!t) return;
     document.getElementById('tEditId').value = t.id;
     document.getElementById('tFormTitleInput').value = t.title || '';
-    document.getElementById('tEntryFee').value = t.entryFee || 'Free';
+    if (document.getElementById('tEntryFee')) document.getElementById('tEntryFee').value = 'Free';
     document.getElementById('tMaxPlayers').value = String(t.maxPlayers || 8);
     document.getElementById('tFormat').value = t.format || 'Best of 5';
     document.getElementById('tSchedule').value = t.schedule || '';
@@ -7963,8 +7958,8 @@ function openFloatingBallStandbyOnly(matchCode = 'ARENA', tourneyId = '', rIdx =
     if (!window.AZAndroidBridge || typeof window.AZAndroidBridge.openFloatingBallStandby !== 'function') {
         showCustomAlert({
             icon: '📱',
-            title: 'APK v15.2 Required',
-            message: 'Update to APK v15.2 for the Floating Recorder Ball.'
+            title: 'Android App Required',
+            message: 'Use the AZ Carrom Arena Android app for the Floating Recorder Ball.'
         });
         return;
     }
@@ -8066,7 +8061,7 @@ function openRecorderSettingsModal() {
             '<div class="rec-perm-box">' +
                 '<div>' +
                     '<div class="rec-perm-title">🪟 Floating Ball &amp; Brush</div>' +
-                    '<div class="rec-perm-sub">' + (isApk ? (hasOverlay ? 'Permission Allowed ✓' : 'Required for floating ball &amp; Brush') : 'Available in Android APK v14.5') + '</div>' +
+                    '<div class="rec-perm-sub">' + (isApk ? (hasOverlay ? 'Permission Allowed ✓' : 'Required for floating ball &amp; Brush') : 'Available in AZ Carrom Arena App') + '</div>' +
                 '</div>' +
                 '<button type="button" id="recGrantOverlayBtn" class="upi-copy-btn" style="padding:7px 12px;">' + (hasOverlay ? 'Allowed ✓' : 'Allow') + '</button>' +
             '</div>' +
@@ -8196,7 +8191,7 @@ function openRecorderSettingsModal() {
         if (window.AZAndroidBridge && typeof window.AZAndroidBridge.requestOverlayPermission === 'function') {
             window.AZAndroidBridge.requestOverlayPermission();
         } else {
-            showCustomAlert('Overlay permission works inside Android APK v14.5.');
+            showCustomAlert('Overlay permission works inside the AZ Carrom Arena Android app.');
         }
     });
 
@@ -8353,7 +8348,7 @@ function renderAdminCheatAlerts() {
                 '<span class="adm-order-status rejected">Blocked</span>' +
             '</div>' +
             '<div class="adm-item-title">' + escapeHtml(al.playerName) + (al.carromUid ? (' (' + escapeHtml(al.carromUid) + ')') : '') + '</div>' +
-            '<div class="adm-item-sub">🕒 ' + escapeHtml(al.formattedTime || formatOrderDateTime(al.detectedAt)) + '</div>' +
+            '<div class="adm-item-sub">🕒 ' + escapeHtml(al.formattedTime || formatRelativeTime(al.detectedAt)) + '</div>' +
             (al.packageName ? '<div class="adm-item-sub" style="color:var(--text-muted);">Pkg: ' + escapeHtml(al.packageName) + '</div>' : '');
         list.appendChild(div);
     });

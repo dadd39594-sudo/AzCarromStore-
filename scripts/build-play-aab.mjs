@@ -11,8 +11,8 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.1.2').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2120').replace(/[^0-9]/g, '')) || 2120;
+const versionName = (process.env.APP_VERSION_NAME || '2.1.3').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2130').replace(/[^0-9]/g, '')) || 2130;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -982,6 +982,19 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
     private int dp(int val) { return Math.round(val * getResources().getDisplayMetrics().density); }
 
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && intent.hasExtra("open_route") && webView != null) {
+            String r = getRouteFromIntent(intent);
+            webView.evaluateJavascript(
+                "(function(){if(window.switchSpaRoute){window.switchSpaRoute(" + JSONObject.quote(r) + ",true);}else{window.location.href=" + JSONObject.quote("/" + r) + ";}})();",
+                null
+            );
+        }
+    }
+
     private String getRouteFromIntent(Intent intent) {
         if (intent != null && intent.hasExtra("open_route")) {
             String r = intent.getStringExtra("open_route");
@@ -1236,7 +1249,18 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         @JavascriptInterface public boolean hasSdCard() { return detectRemovableSdCard(); }
         @JavascriptInterface public String getSdCardFolderLabel() { return getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).getString("sd_tree_label", ""); }
         @JavascriptInterface public void pickSdCardFolder() { runOnUiThread(() -> { try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), RC_SD_TREE); } catch (Throwable ignored) {} }); }
-        @JavascriptInterface public void saveProfileAvatarForBall(String src) { if (src != null && !src.trim().isEmpty()) getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).edit().putString("ball_avatar_src", src.trim()).apply(); }
+        @JavascriptInterface public void saveProfileAvatarForBall(String src) {
+            if (src == null || src.trim().isEmpty()) return;
+            getSharedPreferences("az_recorder_prefs", MODE_PRIVATE).edit().putString("ball_avatar_src", src.trim()).apply();
+            if (ScreenRecordService.isOverlayActive) {
+                try {
+                    Intent upd = new Intent(MainActivity.this, ScreenRecordService.class);
+                    upd.setAction(ScreenRecordService.ACTION_UPDATE_AVATAR);
+                    upd.putExtra("avatarSrc", src.trim());
+                    startService(upd);
+                } catch (Throwable ignored) {}
+            }
+        }
         @JavascriptInterface public String getCacheSizeLabel() { return "0.0 MB"; }
         @JavascriptInterface public String clearAppCacheNow() { runOnUiThread(() -> { try { if (webView != null) webView.clearCache(true); } catch (Throwable ignored) {} }); return "0.0 MB"; }
         @JavascriptInterface public boolean isRecordingActive() { return ScreenRecordService.isRunning; }
