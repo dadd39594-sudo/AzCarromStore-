@@ -11227,3 +11227,151 @@ html.az-no-icon-anim .pv-hero-trophy {
 }
 /* AZ_PLAY_V2_1_1_PREAD_AND_ADM2_END */
 
+/* AZ_PLAY_CARD_V2_1_4_START */
+.ec-title.ec-title-lg {
+    font-size: 1.28rem !important;
+    font-weight: 900 !important;
+    letter-spacing: -0.02em !important;
+    margin-bottom: 11px !important;
+}
+.ec-sponsor-showcase {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 10px 13px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(0, 243, 255, 0.12) 0%, rgba(251, 191, 36, 0.08) 100%);
+    border: 1.5px solid rgba(0, 243, 255, 0.34);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.28);
+    text-decoration: none;
+    transition: transform 0.14s ease, border-color 0.18s ease;
+}
+.ec-sponsor-showcase:active {
+    transform: scale(0.985);
+}
+.ec-sp-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--accent-cyan);
+    box-shadow: 0 0 14px var(--accent-shadow);
+    background: #0b1020;
+    flex-shrink: 0;
+}
+.ec-sp-meta {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+.ec-sp-kicker {
+    display: block;
+    font-size: 0.63rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-cyan);
+    margin-bottom: 2px;
+}
+.ec-sp-name {
+    font-size: 1.02rem;
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.25;
+    word-break: break-word;
+}
+.ec-sp-ext {
+    color: var(--accent-cyan);
+    font-size: 0.9rem;
+}
+:is(body.light-mode, html.light-mode body) .ec-sponsor-showcase {
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.12) 0%, rgba(217, 119, 6, 0.08) 100%);
+    border-color: rgba(2, 132, 199, 0.38);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+:is(body.light-mode, html.light-mode body) .ec-sp-name {
+    color: #0f172a !important;
+}
+.ec-desc-wrap.ec-desc-bright {
+    padding: 13px 14px !important;
+    border-radius: 15px !important;
+    background: linear-gradient(135deg, rgba(0, 243, 255, 0.11) 0%, rgba(15, 23, 42, 0.72) 100%) !important;
+    border: 1.5px solid rgba(0, 243, 255, 0.38) !important;
+    border-left: 4px solid var(--accent-cyan) !important;
+    box-shadow: 0 0 20px rgba(0, 243, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+.ec-desc-wrap.ec-desc-bright .ec-desc-head {
+    font-size: 0.68rem !important;
+    font-weight: 900 !important;
+    color: #38bdf8 !important;
+    margin-bottom: 6px !important;
+}
+.tc-desc-body.tc-desc-bright {
+    font-size: 0.86rem !important;
+    font-weight: 500 !important;
+    color: #f8fafc !important;
+    line-height: 1.58 !important;
+}
+.tc-desc-body.tc-desc-bright.clamped {
+    -webkit-line-clamp: 5 !important;
+}
+.ec-desc-wrap.ec-desc-bright .ec-desc-toggle {
+    margin-top: 7px !important;
+    font-size: 0.78rem !important;
+    font-weight: 900 !important;
+    color: #00f3ff !important;
+}
+:is(body.light-mode, html.light-mode body) .ec-desc-wrap.ec-desc-bright {
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.10) 0%, rgba(255, 255, 255, 0.85) 100%) !important;
+    border-color: rgba(2, 132, 199, 0.38) !important;
+    box-shadow: 0 4px 14px rgba(2, 132, 199, 0.1) !important;
+}
+:is(body.light-mode, html.light-mode body) .ec-desc-wrap.ec-desc-bright .ec-desc-head,
+:is(body.light-mode, html.light-mode body) .ec-desc-wrap.ec-desc-bright .ec-desc-toggle {
+    color: #0284c7 !important;
+}
+:is(body.light-mode, html.light-mode body) .tc-desc-body.tc-desc-bright {
+    color: #0f172a !important;
+}
+.ec-actions-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 2px;
+}
+.ec-primary-full {
+    width: 100% !important;
+    padding: 12px 14px !important;
+    font-size: 0.9rem !important;
+    border-radius: 13px !important;
+}
+.ec-secondary-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.ec-btn-prizes {
+    width: 100% !important;
+    padding: 10px 8px !important;
+    font-size: 0.8rem !important;
+    font-weight: 900 !important;
+    border-radius: 12px !important;
+    color: #fef08a !important;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.24) 0%, rgba(217, 119, 6, 0.12) 100%) !important;
+    border: 1.5px solid rgba(251, 191, 36, 0.65) !important;
+    box-shadow: var(--neu-shadow-out-sm), 0 0 16px rgba(251, 191, 36, 0.2) !important;
+}
+.ec-btn-prizes:active {
+    transform: scale(0.97);
+    box-shadow: var(--neu-shadow-in) !important;
+}
+:is(body.light-mode, html.light-mode body) .ec-btn-prizes {
+    color: #92400e !important;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.26) 0%, rgba(245, 158, 11, 0.14) 100%) !important;
+    border-color: rgba(180, 83, 9, 0.55) !important;
+}
+/* AZ_PLAY_CARD_V2_1_4_END */
+

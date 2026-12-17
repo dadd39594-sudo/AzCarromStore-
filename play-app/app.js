@@ -2130,7 +2130,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.1.3';
+const AZ_APP_VERSION = '2.1.4';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -5590,6 +5590,7 @@ function renderTournamentHub() {
                 '<p style="color:var(--text-muted); font-size:0.78rem; margin-top:4px;">Next Arena Tournament is coming soon!</p>' +
             '</div>';
         renderTournamentBracket();
+        if (typeof renderTournamentPrizesVault === 'function') renderTournamentPrizesVault();
         return;
     }
 
@@ -5616,27 +5617,30 @@ function renderTournamentHub() {
         const myPendingReq = myUid ? pendingReqs.find(r => r.uid === myUid) : null;
         const isFull = players.length >= maxP;
         const rawSt = t.status || 'open';
-        // Automatic Lifecycle: Open while slots remain, Live once full, Ended when Final is done
         const st = (rawSt === 'completed') ? 'completed' : (isFull ? 'live' : 'open');
-        const fee = { isFree: true, amount: 0, display: 'Free', btnText: (typeof isCurrentUserVip === 'function' && isCurrentUserVip()) ? '👑 Join Free (VIP)' : '⚡ Join Free' };
+        const isVipNow = (typeof isCurrentUserVip === 'function' && isCurrentUserVip());
+        const joinBtnLabel = isVipNow ? '👑 Join Now (VIP)' : '⚡ Join Now';
         const prizes = getNormalizedPrizes(t);
-        const topPrize = prizes[0] || { rank: '1st Prize', reward: t.prizePool || 'TBA' };
-        const extraPrizes = prizes.slice(1);
+        const prizeBtnLabel = prizes.length > 0 ? ('🎁 Prizes (' + prizes.length + ')') : '🎁 Prizes';
         const rawDesc = String(t.desc || '').trim();
-        const isLongDesc = rawDesc.length > 135 || rawDesc.split('\n').length > 3;
+        const isLongDesc = rawDesc.length > 220 || rawDesc.split('\n').length > 5;
 
         const bannerImgUrl = String(t.bannerUrl || t.sponsorLogo || '').trim();
         const hasBanner = Boolean(bannerImgUrl);
         const cleanSponsorLink = String(t.sponsorLink || '').trim();
         const hasSponsorLink = /^https?:\/\//i.test(cleanSponsorLink);
+        const sponsorDisplayName = String(t.sponsorName || 'AZ Carrom Arena').trim() || 'AZ Carrom Arena';
+
         const sponsorInnerHtml =
-            '<img src="images/Logo.png" alt="" onerror="this.src=\'https://placehold.co/40x40/0f1526/00f3ff?text=AZ\'">' +
-            '<span>Sponsored by <strong>' + escapeHtml(t.sponsorName || 'Official Sponsor') + '</strong>' + (hasSponsorLink ? ' ↗' : '') + '</span>';
-        const sponsorInlineHtml = (t.sponsorName || hasSponsorLink)
-            ? (hasSponsorLink
-                ? '<a class="ec-sponsor-inline" href="' + escapeHtml(cleanSponsorLink) + '" target="_blank" rel="noopener noreferrer">' + sponsorInnerHtml + '</a>'
-                : '<div class="ec-sponsor-inline">' + sponsorInnerHtml + '</div>')
-            : '';
+            '<img src="images/Logo.png" class="ec-sp-avatar" alt="Sponsor" onerror="this.src=\'https://placehold.co/80x80/0f1526/00f3ff?text=AZ\'">' +
+            '<div class="ec-sp-meta">' +
+                '<span class="ec-sp-kicker">TOURNAMENT SPONSOR</span>' +
+                '<div class="ec-sp-name">' + escapeHtml(sponsorDisplayName) + (hasSponsorLink ? ' <span class="ec-sp-ext">↗</span>' : '') + '</div>' +
+            '</div>';
+        const sponsorCardHtml = hasSponsorLink
+            ? '<a class="ec-sponsor-showcase" href="' + escapeHtml(cleanSponsorLink) + '" target="_blank" rel="noopener noreferrer">' + sponsorInnerHtml + '</a>'
+            : '<div class="ec-sponsor-showcase">' + sponsorInnerHtml + '</div>';
+
         const topStatusControlsHtml =
             '<span class="ec-game-tag">🏆 AZ Arena Tournament</span>' +
             '<div class="tc-top-right">' +
@@ -5651,18 +5655,10 @@ function renderTournamentHub() {
               '</div>'
             : '';
 
-        const extraPrizesHtml = extraPrizes.length > 0
-            ? '<div class="ec-extra-prizes">' +
-                  extraPrizes.map((p, idx) =>
-                      '<span class="ec-extra-pill">' + getPrizeMedal(idx + 1) + ' ' + escapeHtml(p.rank || getOrdinalLabel(idx + 2)) + ': <strong>' + escapeHtml(p.reward || 'TBA') + '</strong></span>'
-                  ).join('') +
-              '</div>'
-            : '';
-
         const descHtml = rawDesc
-            ? '<div class="ec-desc-wrap">' +
+            ? '<div class="ec-desc-wrap ec-desc-bright">' +
                   '<div class="ec-desc-head">📋 Details &amp; Organizer Info</div>' +
-                  '<div class="tc-desc-body' + (isLongDesc ? ' clamped' : '') + '">' + escapeHtml(rawDesc) + '</div>' +
+                  '<div class="tc-desc-body tc-desc-bright' + (isLongDesc ? ' clamped' : '') + '">' + escapeHtml(rawDesc) + '</div>' +
                   (isLongDesc ? '<button type="button" class="ec-desc-toggle">Read more ▾</button>' : '') +
               '</div>'
             : '';
@@ -5683,16 +5679,16 @@ function renderTournamentHub() {
         let primaryBtn = '';
         if (st === 'open') {
             if (isJoined) {
-                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready t-open-bracket-btn" style="width:100%!important;">✅ Already Joined • Bracket</button>';
+                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready ec-primary-full t-open-bracket-btn">✅ Already Joined • Bracket</button>';
             } else if (myPendingReq) {
-                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn task-pending t-pending-dm-btn" style="width:100%!important;">⏳ Pending • DM</button>';
+                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn task-pending ec-primary-full t-pending-dm-btn">⏳ Pending • Support</button>';
             } else {
-                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn watch-ad t-join-trigger" style="width:100%!important;">' + escapeHtml(fee.btnText) + '</button>';
+                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn watch-ad ec-primary-full t-join-trigger">' + escapeHtml(joinBtnLabel) + '</button>';
             }
         } else if (st === 'live') {
-            primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready t-open-bracket-btn" style="width:100%!important;">⚔️ Play Live</button>';
+            primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready ec-primary-full t-open-bracket-btn">⚔️ Play Live</button>';
         } else {
-            primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn t-open-bracket-btn" style="width:100%!important;">🏆 Results</button>';
+            primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn ec-primary-full t-open-bracket-btn">🏆 View Results</button>';
         }
 
         const card = document.createElement('div');
@@ -5702,21 +5698,10 @@ function renderTournamentHub() {
             '<div class="ec-hero' + (hasBanner ? ' has-banner' : '') + '">' +
                 strikerRingSvg +
                 '<div class="ec-hero-top">' + topStatusControlsHtml + '</div>' +
-                '<div class="ec-title">' + escapeHtml(t.title || 'Carrom Cup') + '</div>' +
-                sponsorInlineHtml +
+                '<div class="ec-title ec-title-lg">' + escapeHtml(t.title || 'Arena Cup') + '</div>' +
+                sponsorCardHtml +
             '</div>' +
             '<div class="ec-body">' +
-                '<div class="ec-spotlight">' +
-                    '<div class="ec-prize-main">' +
-                        '<span class="ec-spot-label">🥇 ' + escapeHtml(topPrize.rank || '1st Prize') + '</span>' +
-                        '<span class="ec-prize-value">' + escapeHtml(topPrize.reward || 'TBA') + '</span>' +
-                    '</div>' +
-                    '<div class="ec-entry-box">' +
-                        '<span class="ec-spot-label">Entry</span>' +
-                        '<span class="ec-entry-val' + (fee.isFree ? ' free' : '') + '">' + escapeHtml(fee.display) + '</span>' +
-                    '</div>' +
-                '</div>' +
-                extraPrizesHtml +
                 '<div class="ec-meta-ribbon">' +
                     '<span class="ec-meta-item">⚔️ ' + escapeHtml(t.format || 'Best of 5') + '</span>' +
                     '<span class="ec-meta-sep">•</span>' +
@@ -5734,9 +5719,12 @@ function renderTournamentHub() {
                     '<div class="ecc-bar-track"><div class="ecc-bar-fill" style="width:' + filledPct + '%;"></div></div>' +
                 '</div>' +
                 champHtml +
-                '<div class="ec-actions">' +
+                '<div class="ec-actions-stack">' +
                     primaryBtn +
-                    '<button type="button" class="cyber-btn ecc-action-btn ec-btn-bracket t-view-bracket-btn" style="width:100%!important;">⚔️ Bracket</button>' +
+                    '<div class="ec-secondary-row">' +
+                        '<button type="button" class="cyber-btn ecc-action-btn ec-btn-prizes t-view-prizes-btn">' + escapeHtml(prizeBtnLabel) + '</button>' +
+                        '<button type="button" class="cyber-btn ecc-action-btn ec-btn-bracket t-view-bracket-btn" style="width:100%!important;">⚔️ Bracket</button>' +
+                    '</div>' +
                 '</div>' +
             '</div>';
 
@@ -5754,6 +5742,9 @@ function renderTournamentHub() {
         card.querySelector('.tc-slots-row')?.addEventListener('click', () => openRosterModal(t));
         card.querySelector('.t-join-trigger')?.addEventListener('click', () => openJoinTournamentModal(t));
         card.querySelector('.t-pending-dm-btn')?.addEventListener('click', () => openJoinRequestSentView(t, myPendingReq));
+        card.querySelector('.t-view-prizes-btn')?.addEventListener('click', () => {
+            if (typeof openPrizesVaultForTourney === 'function') openPrizesVaultForTourney(t.id);
+        });
         card.querySelectorAll('.t-view-bracket-btn, .t-open-bracket-btn').forEach(b => {
             b.addEventListener('click', () => {
                 __azActiveBracketTourneyId = t.id;
@@ -5765,6 +5756,7 @@ function renderTournamentHub() {
     });
 
     renderTournamentBracket();
+    if (typeof renderTournamentPrizesVault === 'function') renderTournamentPrizesVault();
 }
 
 function buildJoinDmMessage(t, req) {
@@ -6787,8 +6779,8 @@ function appendTourneyPrizeRow(rankVal = '', rewardVal = '') {
     const row = document.createElement('div');
     row.className = 'adm-tier-row';
     row.innerHTML =
-        '<input type="text" class="cyber-input adm-input t-prize-rank-in" placeholder="' + getOrdinalLabel(nextNum) + '" value="' + escapeHtml(rankVal || getOrdinalLabel(nextNum)) + '" required>' +
-        '<input type="text" class="cyber-input adm-input t-prize-val-in" placeholder="e.g. Champion Trophy / VIP Crown" value="' + escapeHtml(rewardVal) + '" required>' +
+        '<input type="text" class="cyber-input adm-input t-prize-rank-in" placeholder="' + getOrdinalLabel(nextNum) + '" value="' + escapeHtml(rankVal || getOrdinalLabel(nextNum)) + '">' +
+        '<input type="text" class="cyber-input adm-input t-prize-val-in" placeholder="e.g. Trophy Name" value="' + escapeHtml(rewardVal) + '">' +
         '<button type="button" class="remove-tier-btn" onclick="this.parentElement.remove()" title="Remove">&times;</button>';
     container.appendChild(row);
 }
@@ -6800,6 +6792,7 @@ function resetDefaultPrizeRows() {
     appendTourneyPrizeRow('1st Prize', '');
     appendTourneyPrizeRow('2nd Prize', '');
     appendTourneyPrizeRow('3rd Prize', '');
+    appendTourneyPrizeRow('4th Prize', '');
 }
 
 function switchAdminTourneySubTab(key) {
@@ -6837,12 +6830,17 @@ function setupAdminTournamentManager() {
             if (!isSuperAdmin()) return;
             const editId = document.getElementById('tEditId')?.value || '';
             const maxP = Number(document.getElementById('tMaxPlayers')?.value) || 8;
-            const prizeRows = document.querySelectorAll('#adminTourneyPrizesContainer .adm-tier-row');
+            const prizeRows = tForm.querySelectorAll('#adminTourneyPrizesContainer .adm-tier-row');
             const extractedPrizes = [];
             prizeRows.forEach((row, idx) => {
-                const rk = (row.querySelector('.t-prize-rank-in')?.value || '').trim() || getOrdinalLabel(idx + 1);
-                const rw = (row.querySelector('.t-prize-val-in')?.value || '').trim();
-                if (rw) extractedPrizes.push({ rank: rk, reward: rw });
+                const rawRk = (row.querySelector('.t-prize-rank-in')?.value || '').trim();
+                const rawRw = (row.querySelector('.t-prize-val-in')?.value || '').trim();
+                const defLbl = getOrdinalLabel(idx + 1);
+                if (rawRw) {
+                    extractedPrizes.push({ rank: rawRk || defLbl, reward: rawRw });
+                } else if (rawRk && rawRk.toLowerCase() !== defLbl.toLowerCase() && !/^\d+(st|nd|rd|th)\s+prize$/i.test(rawRk)) {
+                    extractedPrizes.push({ rank: defLbl, reward: rawRk });
+                }
             });
 
             const payload = {
@@ -6876,7 +6874,7 @@ function setupAdminTournamentManager() {
                     await addDoc(collection(db, "tournaments"), payload);
                 }
                 const toast = document.getElementById('tSaveToast');
-                if (toast) { toast.classList.remove('hidden'); setTimeout(() => toast.classList.add('hidden'), 2600); }
+                if (toast) { toast.textContent = 'Saved with ' + extractedPrizes.length + ' Prize' + (extractedPrizes.length === 1 ? '' : 's') + '! ✓'; toast.classList.remove('hidden'); setTimeout(() => toast.classList.add('hidden'), 3000); }
                 resetTourneyForm();
             } catch (err) {
                 console.error('Save tournament error:', err);
@@ -9204,7 +9202,11 @@ function renderTournamentPrizesVault() {
 
 function openPrizesVaultForTourney(tourneyId) {
     if (tourneyId) __azActivePrizesTourneyId = tourneyId;
+    if (typeof initPrizesVaultWiring === 'function') initPrizesVaultWiring();
     if (typeof window.switchTourneyTab === 'function') window.switchTourneyTab('prizes');
+    renderTournamentPrizesVault();
+    const activeView = document.querySelector('.az-spa-view[data-route="earn.html"]');
+    if (activeView) activeView.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function initPrizesVaultWiring() {
@@ -9263,7 +9265,7 @@ setInterval(() => {
     if (document.getElementById('tTabPrizes')) initPrizesVaultWiring();
     const pPanel = document.getElementById('tourneyPrizesPanel');
     if (pPanel && !pPanel.classList.contains('hidden')) {
-        const sig = tournaments.map(t => t.id + ':' + (t.players || []).length + ':' + getNormalizedPrizes(t).length).join('|');
+        const sig = tournaments.map(t => t.id + ':' + (t.players || []).length + ':' + JSON.stringify(getNormalizedPrizes(t))).join('|');
         if (pPanel.dataset.lastSig !== sig) {
             pPanel.dataset.lastSig = sig;
             renderTournamentPrizesVault();
