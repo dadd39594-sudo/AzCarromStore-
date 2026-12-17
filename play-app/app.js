@@ -2130,7 +2130,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.1.4';
+const AZ_APP_VERSION = '2.1.5';
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -4017,7 +4017,7 @@ function renderLeaderboard(checkRankUp = false) {
             const overtakenUser = sortedAll[myRankIndex + 1] || null;
             setTimeout(() => {
                 showRankUpPopup(savedRank, myRank, meUser, overtakenUser);
-            }, 350);
+            }, 1500);
         } else if (myRank > savedRank) {
             localStorage.setItem(storageKey, String(myRank));
         }
@@ -5565,6 +5565,22 @@ function openRosterModal(t) {
     modal.classList.remove('hidden');
 }
 
+function normalizeTourneyContactHref(platform, rawVal) {
+    const val = String(rawVal || '').trim();
+    if (!val) return '';
+    if (/^https?:\/\//i.test(val)) return val;
+    if (platform === 'telegram') {
+        const handle = extractTelegramUsername(val);
+        return handle ? ('https://t.me/' + handle) : '';
+    }
+    const digits = val.replace(/[^0-9]/g, '');
+    if (digits.length >= 10) {
+        const full = digits.length === 10 ? ('91' + digits) : digits;
+        return 'https://wa.me/' + full;
+    }
+    return '';
+}
+
 function renderTournamentHub() {
     warmUpAiServerSilent();
     if (__azCurrentSpaRoute === 'earn.html') scheduleMarkRouteItemsSeen('earn.html', 1400);
@@ -5625,6 +5641,11 @@ function renderTournamentHub() {
         const rawDesc = String(t.desc || '').trim();
         const isLongDesc = rawDesc.length > 220 || rawDesc.split('\n').length > 5;
 
+        const startTimeStr = String(t.startTime || t.schedule || '').trim() || 'TBA';
+        const endTimeStr = String(t.endTime || '').trim();
+        const waHref = normalizeTourneyContactHref('whatsapp', t.contactWa || '');
+        const tgHref = normalizeTourneyContactHref('telegram', t.contactTg || '');
+
         const bannerImgUrl = String(t.bannerUrl || t.sponsorLogo || '').trim();
         const hasBanner = Boolean(bannerImgUrl);
         const cleanSponsorLink = String(t.sponsorLink || '').trim();
@@ -5655,6 +5676,24 @@ function renderTournamentHub() {
               '</div>'
             : '';
 
+        const timeWindowHtml =
+            '<div class="ec-time-window-box">' +
+                '<div class="ec-time-row">' +
+                    '<div class="ec-time-cell start">' +
+                        '<span class="ec-time-lbl">🟢 START TIME</span>' +
+                        '<strong class="ec-time-val">' + escapeHtml(startTimeStr) + '</strong>' +
+                    '</div>' +
+                    '<div class="ec-time-cell end">' +
+                        '<span class="ec-time-lbl">🔴 END TIME</span>' +
+                        '<strong class="ec-time-val">' + escapeHtml(endTimeStr || 'Until Done') + '</strong>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="ec-time-foot">' +
+                    '<span>⚔️ ' + escapeHtml(t.format || 'Best of 5') + '</span>' +
+                    (endTimeStr ? '<span class="ec-walkover-tag">⚠️ Late = Opponent Win</span>' : '') +
+                '</div>' +
+            '</div>';
+
         const descHtml = rawDesc
             ? '<div class="ec-desc-wrap ec-desc-bright">' +
                   '<div class="ec-desc-head">📋 Details &amp; Organizer Info</div>' +
@@ -5676,19 +5715,30 @@ function renderTournamentHub() {
             ? '<div class="tc-champ-banner">👑 Champion: ' + escapeHtml(t.winner.name || 'Winner') + ' (' + escapeHtml(t.winner.carromUid || '') + ')</div>'
             : '';
 
-        let primaryBtn = '';
+        const buildContactRowHtml = () => {
+            if (!waHref && !tgHref) return '';
+            const cls = (waHref && tgHref) ? 'ec-contact-row two-col' : 'ec-contact-row one-col';
+            return '<div class="' + cls + '">' +
+                (waHref ? '<a href="' + escapeHtml(waHref) + '" target="_blank" rel="noopener noreferrer" class="cyber-btn ecc-action-btn ec-contact-wa">💬 WhatsApp</a>' : '') +
+                (tgHref ? '<a href="' + escapeHtml(tgHref) + '" target="_blank" rel="noopener noreferrer" class="cyber-btn ecc-action-btn ec-contact-tg">✈️ Telegram</a>' : '') +
+            '</div>';
+        };
+
+        let topActionHtml = '';
         if (st === 'open') {
             if (isJoined) {
-                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready ec-primary-full t-open-bracket-btn">✅ Already Joined • Bracket</button>';
+                topActionHtml = buildContactRowHtml();
             } else if (myPendingReq) {
-                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn task-pending ec-primary-full t-pending-dm-btn">⏳ Pending • Support</button>';
+                topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn task-pending ec-primary-full t-pending-dm-btn">⏳ Pending • Support</button>' + buildContactRowHtml();
             } else {
-                primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn watch-ad ec-primary-full t-join-trigger">' + escapeHtml(joinBtnLabel) + '</button>';
+                topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn watch-ad ec-primary-full t-join-trigger">' + escapeHtml(joinBtnLabel) + '</button>' + buildContactRowHtml();
             }
         } else if (st === 'live') {
-            primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn claim-ready ec-primary-full t-open-bracket-btn">⚔️ Play Live</button>';
+            topActionHtml = isJoined
+                ? buildContactRowHtml()
+                : ('<button type="button" class="cyber-btn ecc-action-btn claim-ready ec-primary-full t-open-bracket-btn">⚔️ Live Bracket</button>' + buildContactRowHtml());
         } else {
-            primaryBtn = '<button type="button" class="cyber-btn ecc-action-btn ec-primary-full t-open-bracket-btn">🏆 View Results</button>';
+            topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn ec-primary-full t-open-bracket-btn">🏆 View Results</button>';
         }
 
         const card = document.createElement('div');
@@ -5702,11 +5752,7 @@ function renderTournamentHub() {
                 sponsorCardHtml +
             '</div>' +
             '<div class="ec-body">' +
-                '<div class="ec-meta-ribbon">' +
-                    '<span class="ec-meta-item">⚔️ ' + escapeHtml(t.format || 'Best of 5') + '</span>' +
-                    '<span class="ec-meta-sep">•</span>' +
-                    '<span class="ec-meta-item">🕒 ' + escapeHtml(t.schedule || 'Soon') + '</span>' +
-                '</div>' +
+                timeWindowHtml +
                 descHtml +
                 '<div class="ec-roster-bar tc-slots-row" title="View Approved Players">' +
                     '<div class="ec-roster-top">' +
@@ -5720,7 +5766,7 @@ function renderTournamentHub() {
                 '</div>' +
                 champHtml +
                 '<div class="ec-actions-stack">' +
-                    primaryBtn +
+                    topActionHtml +
                     '<div class="ec-secondary-row">' +
                         '<button type="button" class="cyber-btn ecc-action-btn ec-btn-prizes t-view-prizes-btn">' + escapeHtml(prizeBtnLabel) + '</button>' +
                         '<button type="button" class="cyber-btn ecc-action-btn ec-btn-bracket t-view-bracket-btn" style="width:100%!important;">⚔️ Bracket</button>' +
@@ -6849,7 +6895,11 @@ function setupAdminTournamentManager() {
                 prizePool: extractedPrizes[0] ? extractedPrizes[0].reward : 'TBA',
                 maxPlayers: maxP,
                 format: (document.getElementById('tFormat')?.value || 'Best of 5').trim(),
-                schedule: (document.getElementById('tSchedule')?.value || '').trim(),
+                startTime: (document.getElementById('tStartTime')?.value || '').trim(),
+                endTime: (document.getElementById('tEndTime')?.value || '').trim(),
+                schedule: (document.getElementById('tStartTime')?.value || '').trim() + ((document.getElementById('tEndTime')?.value || '').trim() ? (' – ' + (document.getElementById('tEndTime')?.value || '').trim()) : ''),
+                contactWa: (document.getElementById('tContactWa')?.value || '').trim(),
+                contactTg: (document.getElementById('tContactTg')?.value || '').trim(),
                 bannerUrl: (document.getElementById('tBannerUrl')?.value || '').trim(),
                 sponsorName: (document.getElementById('tSponsorName')?.value || '').trim(),
                 entryFee: (document.getElementById('tEntryFee')?.value || 'Free').trim(),
@@ -7307,7 +7357,10 @@ function editTournament(id) {
     if (document.getElementById('tEntryFee')) document.getElementById('tEntryFee').value = 'Free';
     document.getElementById('tMaxPlayers').value = String(t.maxPlayers || 8);
     document.getElementById('tFormat').value = t.format || 'Best of 5';
-    document.getElementById('tSchedule').value = t.schedule || '';
+    if (document.getElementById('tStartTime')) document.getElementById('tStartTime').value = t.startTime || t.schedule || '';
+    if (document.getElementById('tEndTime')) document.getElementById('tEndTime').value = t.endTime || '';
+    if (document.getElementById('tContactWa')) document.getElementById('tContactWa').value = t.contactWa || '';
+    if (document.getElementById('tContactTg')) document.getElementById('tContactTg').value = t.contactTg || '';
     document.getElementById('tSponsorName').value = t.sponsorName || '';
     const bUrlEl = document.getElementById('tBannerUrl');
     if (bUrlEl) bUrlEl.value = t.bannerUrl || t.sponsorLogo || '';
@@ -8236,8 +8289,9 @@ window.__azOnSdFolderPicked = function(folderName) {
 };
 
 window.__azOnRecorderState = function(isRunning, infoText) {
+    document.documentElement.classList.toggle('az-rec-active', Boolean(isRunning));
     if (infoText) {
-        showInAppNotifToast(isRunning ? '🔴 Recording Active' : '🎬 Recorder Update', String(infoText), 'images/Logo.png', 'earn.html');
+        showInAppNotifToast(isRunning ? '🔴 Recording Active' : '🎬 Recorder', String(infoText), 'images/Logo.png', 'earn.html');
     }
 };
 
@@ -9006,7 +9060,7 @@ function initPlayStoreExtensions() {
             repBtn.onclick = () => submitPlayerReport('', pName);
             scoutCard.appendChild(repBtn);
         }
-    }, 350);
+    }, 1500);
 
     if (window.AZPlayBilling && typeof window.AZPlayBilling.queryActiveVip === 'function') {
         setTimeout(() => { try { window.AZPlayBilling.queryActiveVip(); } catch (e) {} }, 1800);
@@ -9271,7 +9325,7 @@ setInterval(() => {
             renderTournamentPrizesVault();
         }
     }
-}, 500);
+}, 2200);
 /* AZ_PLAY_PRIZES_VAULT_V2_1_END */
 
 /* AZ_SMART_5MIN_AD_GUARD_V2_1_1_START */

@@ -11375,3 +11375,113 @@ html.az-no-icon-anim .pv-hero-trophy {
 }
 /* AZ_PLAY_CARD_V2_1_4_END */
 
+/* AZ_PLAY_V2_1_5_TIME_CONTACT_PERF_START */
+.ec-time-window-box {
+    padding: 9px 10px;
+    border-radius: 15px;
+    background: var(--bg-main);
+    box-shadow: var(--neu-shadow-in);
+    border: 1px solid rgba(0, 243, 255, 0.22);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ec-time-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.ec-time-cell {
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    text-align: center;
+    min-width: 0;
+}
+.ec-time-cell.start {
+    border-color: rgba(16, 185, 129, 0.42);
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, var(--bg-surface) 100%);
+}
+.ec-time-cell.end {
+    border-color: rgba(244, 63, 94, 0.42);
+    background: linear-gradient(135deg, rgba(244, 63, 94, 0.12) 0%, var(--bg-surface) 100%);
+}
+.ec-time-lbl {
+    display: block;
+    font-size: 0.58rem;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    color: var(--text-secondary);
+    margin-bottom: 2px;
+}
+.ec-time-val {
+    display: block;
+    font-size: 0.92rem;
+    font-weight: 900;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ec-time-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: var(--text-secondary);
+    padding: 0 2px;
+    flex-wrap: wrap;
+}
+.ec-walkover-tag {
+    color: #fbbf24;
+    font-size: 0.68rem;
+    font-weight: 800;
+}
+:is(body.light-mode, html.light-mode body) .ec-walkover-tag {
+    color: #b45309 !important;
+}
+.ec-contact-row {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+}
+.ec-contact-row.one-col {
+    grid-template-columns: 1fr;
+}
+.ec-contact-row.two-col {
+    grid-template-columns: 1fr 1fr;
+}
+.ec-contact-wa {
+    width: 100% !important;
+    padding: 11px 10px !important;
+    font-size: 0.85rem !important;
+    font-weight: 900 !important;
+    border-radius: 13px !important;
+    background: linear-gradient(135deg, #22c55e 0%, #15803d 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    text-decoration: none !important;
+    box-shadow: 0 5px 16px rgba(34, 197, 94, 0.28) !important;
+}
+.ec-contact-tg {
+    width: 100% !important;
+    padding: 11px 10px !important;
+    font-size: 0.85rem !important;
+    font-weight: 900 !important;
+    border-radius: 13px !important;
+    background: linear-gradient(135deg, #38bdf8 0%, #0284c7 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    text-decoration: none !important;
+    box-shadow: 0 5px 16px rgba(2, 132, 199, 0.28) !important;
+}
+html.az-rec-active *,
+html.az-rec-active *::before,
+html.az-rec-active *::after {
+    animation-play-state: paused !important;
+}
+/* AZ_PLAY_V2_1_5_TIME_CONTACT_PERF_END */
+
