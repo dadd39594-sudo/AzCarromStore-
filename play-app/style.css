@@ -11478,10 +11478,12 @@ html.az-no-icon-anim .pv-hero-trophy {
     text-decoration: none !important;
     box-shadow: 0 5px 16px rgba(2, 132, 199, 0.28) !important;
 }
+/* AZ_V216_REC_CSS: infinite animations are paused from app.js */
 html.az-rec-active *,
 html.az-rec-active *::before,
 html.az-rec-active *::after {
-    animation-play-state: paused !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
 }
 /* AZ_PLAY_V2_1_5_TIME_CONTACT_PERF_END */
 

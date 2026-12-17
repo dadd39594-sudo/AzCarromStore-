@@ -11,8 +11,8 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.1.5').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2150').replace(/[^0-9]/g, '')) || 2150;
+const versionName = (process.env.APP_VERSION_NAME || '2.1.6').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2160').replace(/[^0-9]/g, '')) || 2160;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;

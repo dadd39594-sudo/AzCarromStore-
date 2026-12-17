@@ -1,6 +1,6 @@
 {
-  "v": "2.1.5",
+  "v": "2.1.6",
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.azcarromstore.app",
-  "notes": "AZ Carrom Arena v2.1.5: Match Start & End Time Window, Direct WhatsApp/Telegram Buttons after Join & Ultra-Smooth Lag-Free Recording!",
-  "updatedAt": 1797215000000
+  "notes": "AZ Carrom Arena v2.1.6: Fixed dark screen while recording, better audio sync and recorder stability.",
+  "updatedAt": 1797506940222
 }

@@ -8288,8 +8288,29 @@ window.__azOnSdFolderPicked = function(folderName) {
     }
 };
 
+// AZ_V216_REC_ANIM
+const azPausedAnims = new Set();
+function azPauseLoops(list) {
+    list.forEach(function(a) {
+        const t = a.effect && a.effect.getComputedTiming();
+        if (t && t.iterations === Infinity && !/spin|load/i.test(a.animationName || '')) {
+            a.pause();
+            azPausedAnims.add(a);
+        }
+    });
+}
+document.addEventListener('animationstart', function(e) {
+    if (!document.documentElement.classList.contains('az-rec-active')) return;
+    if (e.target && e.target.getAnimations) azPauseLoops(e.target.getAnimations({ subtree: true }));
+}, true);
+
 window.__azOnRecorderState = function(isRunning, infoText) {
     document.documentElement.classList.toggle('az-rec-active', Boolean(isRunning));
+    if (isRunning && document.getAnimations) azPauseLoops(document.getAnimations());
+    if (!isRunning) {
+        azPausedAnims.forEach(function(a) { if (a.playState === 'paused') a.play(); });
+        azPausedAnims.clear();
+    }
     if (infoText) {
         showInAppNotifToast(isRunning ? '🔴 Recording Active' : '🎬 Recorder', String(infoText), 'images/Logo.png', 'earn.html');
     }
