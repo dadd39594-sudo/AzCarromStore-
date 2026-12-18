@@ -11487,3 +11487,14 @@ html.az-rec-active *::after {
 }
 /* AZ_PLAY_V2_1_5_TIME_CONTACT_PERF_END */
 
+
+/* AZ_V220: low-end smoothness */
+html.az-lite *, html.az-lite *::before, html.az-lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#tourneyCardsList .tourney-card { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+/* AZ_V220: polish */
+button, .cyber-btn { touch-action: manipulation; }
+button:active:not(:disabled) { filter: brightness(0.93); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+#tourneyCardsList:empty::before { content: ""; display: block; height: 180px; border-radius: 18px; background: linear-gradient(100deg, rgba(148,163,184,.12) 30%, rgba(148,163,184,.26) 50%, rgba(148,163,184,.12) 70%); background-size: 220% 100%; animation: azSkeleton 1.3s ease-in-out infinite; }
+@keyframes azSkeleton { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.az-privacy-btn { display: block; width: 100%; margin: 10px 0; }

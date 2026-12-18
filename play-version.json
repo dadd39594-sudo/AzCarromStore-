@@ -1,6 +1,6 @@
 {
-  "v": "2.1.6",
+  "v": "2.2.0",
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.azcarromstore.app",
-  "notes": "AZ Carrom Arena v2.1.6: Fixed dark screen while recording, better audio sync and recorder stability.",
-  "updatedAt": 1797506940222
+  "notes": "AZ Carrom Arena v2.2.0: Android 16 ready, safer joining, account deletion, privacy controls and smoother performance.",
+  "updatedAt": 1797562685962
 }

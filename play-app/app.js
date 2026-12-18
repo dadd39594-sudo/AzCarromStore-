@@ -13,15 +13,32 @@ import {
     query,
     where,
     increment,
-    deleteField
+    deleteField,
+    runTransaction
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { 
     getAuth, 
     GoogleAuthProvider, signInWithCredential, 
     signInWithPopup, 
     onAuthStateChanged, 
-    signOut 
+    signOut,
+    deleteUser
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
+
+// AZ_V220
+const AZ_PLAY_APP_VERSION = '2.2.0';
+if ((navigator.deviceMemory || 8) <= 4) document.documentElement.classList.add('az-lite');
+
+async function azJoinRequestTxn(tid, reqObj) {
+    await runTransaction(db, async (tx) => {
+        const ref = doc(db, "tournaments", tid);
+        const snap = await tx.get(ref);
+        if (!snap.exists()) throw new Error('Tournament not found');
+        const list = (snap.data().pendingRequests || []).filter(r => r.uid !== reqObj.uid);
+        list.push(reqObj);
+        tx.update(ref, { pendingRequests: list });
+    });
+}
 
 // Strict Super Admin Owner Email
 const ALLOWED_ADMIN_EMAIL = "dadd39594@gmail.com";
@@ -5912,11 +5929,26 @@ async function scanCarromProfileWithAi(imageDataUrl) {
     const endpoint = isNativeAndroidApp()
         ? 'https://azcarromstore.onrender.com/api/scan-profile'
         : '/api/scan-profile';
-    const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageDataUrl })
-    });
+    let res = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 70000);
+        try {
+            res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ imageDataUrl }),
+                signal: ctl.signal
+            });
+        } catch (e) {
+            res = null;
+        } finally {
+            clearTimeout(timer);
+        }
+        if (res && res.status !== 503 && res.status !== 504) break;
+        if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 4000));
+    }
+    if (!res) throw new Error('Server is waking up. Please try again in a minute.');
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.ok || !data.profile) {
         throw new Error(data.error || ('Server HTTP ' + res.status));
@@ -6312,10 +6344,19 @@ function openJoinTournamentModal(t) {
                     joinedAt: Date.now()
                 };
                 const cleanedReqs = curReqs.filter(r => r.uid !== auth.currentUser.uid);
-                const { updates, wentLive } = buildUpdatedTournamentWithPlayer(latest, newPlayer, cleanedReqs);
+                let { wentLive } = buildUpdatedTournamentWithPlayer(latest, newPlayer, cleanedReqs);
 
                 try {
-                    await updateDoc(doc(db, "tournaments", t.id), updates);
+                    await runTransaction(db, async (tx) => {
+                        const ref = doc(db, "tournaments", t.id);
+                        const snap = await tx.get(ref);
+                        const fresh = { id: t.id, ...snap.data() };
+                        const seated = fresh.players || [];
+                        if (seated.length >= (Number(fresh.maxPlayers) || 8) && !seated.some(p => p.uid === newPlayer.uid)) throw new Error('Tournament full');
+                        const built = buildUpdatedTournamentWithPlayer(fresh, newPlayer, (fresh.pendingRequests || []).filter(r => r.uid !== newPlayer.uid));
+                        wentLive = built.wentLive;
+                        tx.update(ref, built.updates);
+                    });
                     syncUserMeta();
                     clearTempShotMemory();
                     modal.classList.add('hidden');
@@ -6347,8 +6388,7 @@ function openJoinTournamentModal(t) {
                         utr: '',
                         createdAt: Date.now()
                     };
-                    cleanedReqs.push(fallbackReq);
-                    await updateDoc(doc(db, "tournaments", t.id), { pendingRequests: cleanedReqs });
+                    await azJoinRequestTxn(t.id, fallbackReq);
                     syncUserMeta();
                     clearTempShotMemory();
                     openJoinRequestSentView(latest, fallbackReq);
@@ -6370,9 +6410,7 @@ function openJoinTournamentModal(t) {
                     
                     createdAt: Date.now()
                 };
-                const nextReqs = curReqs.filter(r => r.uid !== auth.currentUser.uid);
-                nextReqs.push(newReq);
-                await updateDoc(doc(db, "tournaments", t.id), { pendingRequests: nextReqs });
+                await azJoinRequestTxn(t.id, newReq);
                 syncUserMeta();
                 clearTempShotMemory();
                 if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
@@ -6745,14 +6783,17 @@ function openMatchRoomModal(tourney, rIdx, mIdx, match) {
                 submitBtn.disabled = true;
                 submitBtn.textContent = '⏳ Submitting...';
                 try {
-                    const fresh = tournaments.find(x => x.id === tourney.id);
-                    const roundsCopy = JSON.parse(JSON.stringify(fresh.rounds || []));
-                    const targetM = roundsCopy[rIdx].matches[mIdx];
-                    targetM.claimedWinnerUid = winSel.value;
-                    targetM.claimedBy = currentUserProfile ? currentUserProfile.name : 'Player';
-                    targetM.scoreNote = (noteInp?.value || '').trim();
-                    targetM.claimedAt = Date.now();
-                    await updateDoc(doc(db, "tournaments", tourney.id), { rounds: roundsCopy });
+                    await runTransaction(db, async (tx) => {
+                        const ref = doc(db, "tournaments", tourney.id);
+                        const snap = await tx.get(ref);
+                        const roundsCopy = JSON.parse(JSON.stringify((snap.data() || {}).rounds || []));
+                        const targetM = roundsCopy[rIdx].matches[mIdx];
+                        targetM.claimedWinnerUid = winSel.value;
+                        targetM.claimedBy = currentUserProfile ? currentUserProfile.name : 'Player';
+                        targetM.scoreNote = (noteInp?.value || '').trim();
+                        targetM.claimedAt = Date.now();
+                        tx.update(ref, { rounds: roundsCopy });
+                    });
                     modal.classList.add('hidden');
                     showCustomAlert({ icon: '✅', title: 'Result Sent!', message: 'Admin will verify Fair-Play status and advance the winner automatically.' });
                 } catch (err) {
@@ -8755,6 +8796,16 @@ function syncPlayVipAndDeleteUi() {
     if (delCard && delCard.classList.contains('hidden') !== !isSignedIn) {
         delCard.classList.toggle('hidden', !isSignedIn);
     }
+    const ads = window.AZPlayAds;
+    if (delCard && !document.getElementById('azAdPrivacyBtn') && ads && typeof ads.isPrivacyOptionsRequired === 'function' && ads.isPrivacyOptionsRequired()) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.id = 'azAdPrivacyBtn';
+        b.className = 'cyber-btn az-privacy-btn';
+        b.textContent = 'Ad Privacy Choices';
+        b.onclick = () => window.AZPlayAds.showPrivacyOptions();
+        delCard.parentNode.insertBefore(b, delCard);
+    }
 
     const vipActive = isCurrentUserVip();
     const vipBadge = document.getElementById('vipActiveBadge');
@@ -8818,7 +8869,15 @@ function requestPlayRewardedAd() {
 
 window.__azOnPlayBillingResult = async function(ok, productId, purchaseToken, errMsg) {
     if (ok && auth.currentUser) {
-        const nextVipUntil = Math.max(Date.now(), Number((currentUserProfile && currentUserProfile.vipUntil) || 0)) + (7 * 86400000);
+        if (!currentUserProfile) {
+            window.__azVipRetry = (window.__azVipRetry || 0) + 1;
+            if (window.__azVipRetry <= 10) setTimeout(() => window.__azOnPlayBillingResult(ok, productId, purchaseToken, errMsg), 1500);
+            return;
+        }
+        const vipTok = String(purchaseToken || '').slice(0, 120);
+        const curUntil = Number(currentUserProfile.vipUntil) || 0;
+        if (vipTok && currentUserProfile.vipPurchaseToken === vipTok && curUntil > Date.now()) return;
+        const nextVipUntil = Math.max(Date.now(), curUntil) + (7 * 86400000);
         try {
             await updateDoc(doc(db, "users", auth.currentUser.uid), {
                 vipPass: true,
@@ -8830,6 +8889,7 @@ window.__azOnPlayBillingResult = async function(ok, productId, purchaseToken, er
             if (currentUserProfile) {
                 currentUserProfile.vipPass = true;
                 currentUserProfile.vipUntil = nextVipUntil;
+                currentUserProfile.vipPurchaseToken = vipTok;
                 saveCache('az_cache_user_profile', currentUserProfile);
             }
             syncPlayVipAndDeleteUi();
@@ -8980,18 +9040,37 @@ async function handleDeleteMyAccountFlow() {
     });
     if (!ok) return;
 
-    const uid = auth.currentUser.uid;
-    try { await deleteDoc(doc(db, "users", uid)); } catch (e) {}
-    try {
-        localStorage.removeItem('az_cache_user_profile');
-        localStorage.removeItem('az_hdr_cache');
-        currentUserProfile = null;
+    const user = auth.currentUser;
+    const uid = user.uid;
+    const lastLogin = Date.parse((user.metadata && user.metadata.lastSignInTime) || '') || 0;
+    if (Date.now() - lastLogin > 4 * 60 * 1000) {
         await signOut(auth);
-        syncPlayVipAndDeleteUi();
-        showCustomAlert({ icon: '✅', title: 'Account Deleted', message: 'Your AZ Carrom Arena profile data has been permanently removed.' });
-    } catch (e) {
-        showCustomAlert('Could not finish sign-out. Please restart the app.');
+        showCustomAlert({ icon: '🔐', title: 'Sign In Again', message: 'For your security, sign in again and then tap Delete Account within 4 minutes. Nothing was deleted yet.' });
+        return;
     }
+    for (const t of tournaments) {
+        if (!(t.pendingRequests || []).some(r => r.uid === uid)) continue;
+        try {
+            await runTransaction(db, async (tx) => {
+                const ref = doc(db, "tournaments", t.id);
+                const snap = await tx.get(ref);
+                tx.update(ref, { pendingRequests: ((snap.data() || {}).pendingRequests || []).filter(r => r.uid !== uid) });
+            });
+        } catch (e) {}
+    }
+    try {
+        if (userProfileUnsubscribe) { userProfileUnsubscribe(); userProfileUnsubscribe = null; }
+        await deleteDoc(doc(db, "users", uid));
+        await deleteUser(user);
+    } catch (e) {
+        showCustomAlert('Account could not be fully deleted. Please sign in again and retry, or email dadd39594@gmail.com.');
+        return;
+    }
+    localStorage.removeItem('az_cache_user_profile');
+    localStorage.removeItem('az_hdr_cache');
+    currentUserProfile = null;
+    syncPlayVipAndDeleteUi();
+    showCustomAlert({ icon: '✅', title: 'Account Deleted', message: 'Your sign-in account and profile have been deleted.' });
 }
 
 async function submitPlayerReport(targetUid, targetName) {
@@ -9051,6 +9130,7 @@ function initPlayStoreExtensions() {
     let lastJoinOpen = false;
     let lastBracketKey = '';
     setInterval(() => {
+        if (document.hidden || document.documentElement.classList.contains('az-rec-active')) return;
         syncPlayVipAndDeleteUi();
 
         const jm = document.getElementById('tourneyJoinModal');
@@ -9337,6 +9417,7 @@ function initPrizesVaultWiring() {
 }
 
 setInterval(() => {
+    if (document.hidden || document.documentElement.classList.contains('az-rec-active')) return;
     if (document.getElementById('tTabPrizes')) initPrizesVaultWiring();
     const pPanel = document.getElementById('tourneyPrizesPanel');
     if (pPanel && !pPanel.classList.contains('hidden')) {

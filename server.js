@@ -408,6 +408,19 @@ function serveStaticFile(req, res, pathname) {
     try { relPath = decodeURIComponent(relPath); } catch (e) {}
     const safeRel = path.normalize(relPath).replace(/^(\.\.[/\\])+/, '').replace(/^[/\\]+/, '');
 
+    // AZ_V220: never serve source, build or private files
+    const azRel = safeRel.replace(/\\/g, '/');
+    const azLow = azRel.toLowerCase();
+    const azPublic = ['play-app/privacy.html', 'play-app/terms.html', 'play-app/delete-account.html'];
+    const azPrivate = ['scripts', 'play-app', 'android-play-build', 'android-build', 'android-keys', 'node_modules'].includes(azLow.split('/')[0]) ||
+        azLow.split('/').some(s => s.startsWith('.') && s !== '.well-known') ||
+        ['server.js', 'package.json', 'package-lock.json', 'firestore.rules'].includes(azLow);
+    if (azPrivate && !azPublic.includes(azRel)) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+    }
+
     if (
         safeRel === 'server.js' ||
         safeRel.startsWith('.git') ||
@@ -454,6 +467,24 @@ function serveStaticFile(req, res, pathname) {
     });
 }
 
+// AZ_V220: in-memory rate limit for the AI scan
+const azHits = new Map();
+let azDay = { key: '', count: 0 };
+function azAllowScan(req) {
+    const now = Date.now();
+    const today = new Date().toISOString().slice(0, 10);
+    if (azDay.key !== today) azDay = { key: today, count: 0 };
+    const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    const ip = String(req.headers['cf-connecting-ip'] || xff || req.socket.remoteAddress || '?');
+    const recent = (azHits.get(ip) || []).filter(t => now - t < 600000);
+    if (recent.length >= 8 || azDay.count >= Number(process.env.SCAN_DAILY_LIMIT || 500)) return false;
+    recent.push(now);
+    if (azHits.size > 5000) azHits.clear();
+    azHits.set(ip, recent);
+    azDay.count++;
+    return true;
+}
+
 const server = http.createServer(async (req, res) => {
     const urlObj = new URL(req.url || '/', 'http://localhost');
     const pathname = urlObj.pathname.replace(/\/+$/, '') || '/';
@@ -474,10 +505,14 @@ const server = http.createServer(async (req, res) => {
             ok: true,
             version: '1.9.1',
             aiConfigured: Boolean(key),
-            keyPrefix: key ? key.slice(0, 4) : '',
             activeModel: lastHealthyModel,
             discoveredCount: cachedDiscoveredModels.length
         });
+        return;
+    }
+
+    if ((pathname === '/api/models' || pathname === '/api/test-ai') && process.env.AZ_DIAGNOSTICS !== '1') {
+        sendJson(res, 404, { ok: false, error: 'Not found' });
         return;
     }
 
@@ -509,6 +544,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/scan-profile' && req.method === 'POST') {
+        if (!azAllowScan(req)) {
+            sendJson(res, 429, { ok: false, error: 'Too many scans. Please wait a few minutes and try again.' });
+            return;
+        }
         const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
         if (!apiKey) {
             sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing in Render' });

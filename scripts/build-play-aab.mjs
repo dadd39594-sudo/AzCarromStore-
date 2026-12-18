@@ -11,8 +11,8 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.1.6').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2160').replace(/[^0-9]/g, '')) || 2160;
+const versionName = (process.env.APP_VERSION_NAME || '2.2.0').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2200').replace(/[^0-9]/g, '')) || 2200;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -66,7 +66,7 @@ include ':app'
 `, 'utf8');
 
 fs.writeFileSync(`${OUT}/build.gradle`, `plugins {
-    id 'com.android.application' version '8.5.2' apply false
+    id 'com.android.application' version '8.9.1' apply false
 }
 `, 'utf8');
 
@@ -80,12 +80,12 @@ fs.writeFileSync(`${OUT}/app/build.gradle`, `plugins {
 }
 android {
     namespace '${APP_ID}'
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId '${APP_ID}'
         minSdk 23
-        targetSdk 35
+        targetSdk 36
         versionCode ${versionCode}
         versionName '${versionName}'
         resourceConfigurations += ['en']
@@ -125,7 +125,8 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
     implementation 'com.google.android.gms:play-services-ads:23.3.0'
-    implementation 'com.android.billingclient:billing:7.1.1'
+    implementation 'com.android.billingclient:billing:8.3.0'
+    implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
 }
 `, 'utf8');
 
@@ -168,7 +169,6 @@ fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0"
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <queries>
@@ -183,6 +183,7 @@ fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0"
         android:label="@string/app_name"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
+        android:enableOnBackInvokedCallback="true"
         android:theme="@style/AppTheme">
 
         <meta-data
@@ -213,7 +214,7 @@ fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0"
         <service
             android:name=".ScreenRecordService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection|microphone|specialUse">
+            android:foregroundServiceType="mediaProjection|specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="floating_recorder_controls" />
@@ -289,6 +290,10 @@ import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
 import com.android.billingclient.api.PurchasesUpdatedListener;
 import com.android.billingclient.api.QueryProductDetailsParams;
+import com.android.billingclient.api.QueryProductDetailsResult;
+import com.google.android.ump.ConsentInformation;
+import com.google.android.ump.ConsentRequestParameters;
+import com.google.android.ump.UserMessagingPlatform;
 import com.android.billingclient.api.QueryPurchasesParams;
 import com.google.android.gms.ads.AdError;
 import com.google.android.gms.ads.AdRequest;
@@ -367,6 +372,10 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         activeActivityRef = new WeakReference<>(this);
+        if (Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> handleAzBack());
+        }
 
         Window win = getWindow();
         win.setStatusBarColor(Color.parseColor("#0b1020"));
@@ -553,9 +562,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
 
     // ================= ADMOB REWARDED ADS & GOOGLE PLAY BILLING v7 =================
     private void initAdMobAndBilling() {
-        try {
-            MobileAds.initialize(this, status -> runOnUiThread(() -> { preloadRewardedAd(); preloadInterstitialAd(); }));
-        } catch (Throwable ignored) {}
+        gatherConsentThenStartAds();
 
         try {
             billingClient = BillingClient.newBuilder(this)
@@ -566,7 +573,30 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         } catch (Throwable ignored) {}
     }
 
+    private boolean adsStarted = false;
+    private ConsentInformation consentInfo;
+
+    private void gatherConsentThenStartAds() {
+        try {
+            consentInfo = UserMessagingPlatform.getConsentInformation(this);
+            ConsentRequestParameters params = new ConsentRequestParameters.Builder().build();
+            consentInfo.requestConsentInfoUpdate(this, params,
+                () -> UserMessagingPlatform.loadAndShowConsentFormIfRequired(this, formError -> startAdsIfAllowed()),
+                requestError -> startAdsIfAllowed());
+            startAdsIfAllowed();
+        } catch (Throwable ignored) {}
+    }
+
+    private void startAdsIfAllowed() {
+        if (adsStarted || consentInfo == null || !consentInfo.canRequestAds()) return;
+        adsStarted = true;
+        try {
+            MobileAds.initialize(this, status -> runOnUiThread(() -> { preloadRewardedAd(); preloadInterstitialAd(); }));
+        } catch (Throwable ignored) {}
+    }
+
     private void preloadRewardedAd() {
+        if (!adsStarted) return;
         if (isLoadingAd || loadedRewardedAd != null) return;
         isLoadingAd = true;
         AdRequest req = new AdRequest.Builder().build();
@@ -585,6 +615,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     private void preloadInterstitialAd() {
+        if (!adsStarted) return;
         if (isLoadingInterstitial || loadedInterstitialAd != null) return;
         isLoadingInterstitial = true;
         AdRequest req = new AdRequest.Builder().build();
@@ -704,7 +735,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             QueryProductDetailsParams qParams = QueryProductDetailsParams.newBuilder()
                 .setProductList(Collections.singletonList(prod))
                 .build();
-            billingClient.queryProductDetailsAsync(qParams, (br, list) -> {
+            billingClient.queryProductDetailsAsync(qParams, (br, pdResult) -> {
+                List<ProductDetails> list = pdResult.getProductDetailsList();
                 if (br.getResponseCode() != BillingClient.BillingResponseCode.OK || list == null || list.isEmpty()) {
                     deliverBillingResultToJs(false, VIP_SUB_ID, "", "VIP Pass subscription (" + VIP_SUB_ID + ") is not live on Play Console yet.");
                     return;
@@ -1122,15 +1154,17 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         act.runOnUiThread(() -> { if (act.webView != null) act.webView.evaluateJavascript("if(window.__azOnRecorderState)window.__azOnRecorderState(" + running + "," + JSONObject.quote(msg != null ? msg : "") + ");", null); });
     }
 
+    private void handleAzBack() {
+        if (webView == null) { moveTaskToBack(true); return; }
+        webView.evaluateJavascript("(function(){try{return window.__azHandleHardwareBack?window.__azHandleHardwareBack():false;}catch(e){return false;}})()", val -> {
+            if (!"true".equals(val)) moveTaskToBack(true);
+        });
+    }
+
+    @SuppressWarnings("deprecation")
     @Override
     public void onBackPressed() {
-        if (webView != null) {
-            webView.evaluateJavascript("(function(){try{return window.__azHandleHardwareBack?window.__azHandleHardwareBack():false;}catch(e){return false;}})()", val -> {
-                if (!"true".equals(val)) runOnUiThread(() -> MainActivity.super.onBackPressed());
-            });
-            return;
-        }
-        super.onBackPressed();
+        handleAzBack();
     }
 
     private void createNotificationChannel() {
@@ -1147,6 +1181,18 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     }
 
     public class PlayAdsBridge {
+        @JavascriptInterface
+        public void showPrivacyOptions() {
+            runOnUiThread(() -> UserMessagingPlatform.showPrivacyOptionsForm(MainActivity.this, formError -> {
+                if (formError != null) Toast.makeText(MainActivity.this, "Privacy options are not available right now", Toast.LENGTH_SHORT).show();
+            }));
+        }
+
+        @JavascriptInterface
+        public boolean isPrivacyOptionsRequired() {
+            return consentInfo != null && consentInfo.getPrivacyOptionsRequirementStatus() == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;
+        }
+
         @JavascriptInterface
         public boolean isRewardedAdReady() { return loadedRewardedAd != null; }
 
