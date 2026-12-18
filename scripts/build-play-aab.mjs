@@ -11,8 +11,8 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.2.0').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2200').replace(/[^0-9]/g, '')) || 2200;
+const versionName = (process.env.APP_VERSION_NAME || '2.2.1').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2210').replace(/[^0-9]/g, '')) || 2210;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -31,6 +31,10 @@ for (const d of dirs) fs.mkdirSync(d, { recursive: true });
 
 if (fs.existsSync('android-keys/release.keystore')) {
   fs.copyFileSync('android-keys/release.keystore', `${OUT}/app/release.keystore`);
+}
+if (process.env.GITHUB_ACTIONS === 'true' && (!fs.existsSync('android-keys/release.keystore') || !process.env.AZ_KEYSTORE_PASSWORD || !process.env.AZ_KEY_ALIAS || !process.env.AZ_KEY_PASSWORD)) {
+  console.error('Signing secrets missing. Add AZ_KEYSTORE_BASE64, AZ_KEYSTORE_PASSWORD, AZ_KEY_ALIAS and AZ_KEY_PASSWORD in GitHub > Settings > Secrets and variables > Actions.');
+  process.exit(1);
 }
 
 const icon512 = fs.existsSync('play-app/icon-512.png') ? 'play-app/icon-512.png'
@@ -94,9 +98,9 @@ android {
     signingConfigs {
         release {
             storeFile file('release.keystore')
-            storePassword 'azcarromstorekey'
-            keyAlias 'azcarrom'
-            keyPassword 'azcarromstorekey'
+            storePassword System.getenv('AZ_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('AZ_KEY_ALIAS')
+            keyPassword System.getenv('AZ_KEY_PASSWORD')
         }
     }
 

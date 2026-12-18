@@ -26,7 +26,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
 
 // AZ_V220
-const AZ_PLAY_APP_VERSION = '2.2.0';
+const AZ_PLAY_APP_VERSION = '2.2.1';
 if ((navigator.deviceMemory || 8) <= 4) document.documentElement.classList.add('az-lite');
 
 async function azJoinRequestTxn(tid, reqObj) {
@@ -38,6 +38,44 @@ async function azJoinRequestTxn(tid, reqObj) {
         list.push(reqObj);
         tx.update(ref, { pendingRequests: list });
     });
+}
+
+// AZ_V221
+class AzUserError extends Error {}
+async function azServerCall(path, body, opts) {
+    opts = opts || {};
+    const base = (typeof isNativeAndroidApp === 'function' && isNativeAndroidApp()) ? 'https://azcarromstore.onrender.com' : '';
+    for (let attempt = 1; attempt <= 4; attempt++) {
+        if (!auth.currentUser) throw new AzUserError('Please sign in first.');
+        const slowTimer = opts.onSlow ? setTimeout(opts.onSlow, 6000) : null;
+        const ctl = new AbortController();
+        const abortTimer = setTimeout(() => ctl.abort(), 75000);
+        let res = null;
+        let data = {};
+        try {
+            const idToken = await auth.currentUser.getIdToken(attempt > 1);
+            res = await fetch(base + path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+                body: JSON.stringify(body || {}),
+                signal: ctl.signal
+            });
+            data = await res.json().catch(() => ({}));
+        } catch (e) {
+            res = null;
+        } finally {
+            clearTimeout(abortTimer);
+            if (slowTimer) clearTimeout(slowTimer);
+        }
+        if (res && res.ok && data && data.ok) return data;
+        if (res && data && data.error) {
+            const err = new AzUserError(String(data.error));
+            err.status = res.status;
+            throw err;
+        }
+        if (attempt < 4) await new Promise(r => setTimeout(r, attempt * 3500));
+    }
+    throw new AzUserError('Server is waking up or offline. Please try again in a minute.');
 }
 
 // Strict Super Admin Owner Email
@@ -427,29 +465,15 @@ async function ensureUserProfileInFirestore(user) {
                 createdAt: Date.now()
             };
 
-            // Check if referred by another user via ?ref=USERNAME
+            // AZ_V221: the referral is only recorded here; the server verifies and credits it
             const referredByUsername = localStorage.getItem('az_referred_by');
             if (referredByUsername && referredByUsername.toLowerCase() !== generatedUsername.toLowerCase()) {
-                try {
-                    const q = query(collection(db, "users"), where("username", "==", referredByUsername));
-                    const refSnap = await getDocs(q);
-                    if (!refSnap.empty) {
-                        const referrerDoc = refSnap.docs[0];
-                        if (referrerDoc.id !== user.uid) {
-                            await updateDoc(doc(db, "users", referrerDoc.id), {
-                                points: increment(20),
-                                referralsCount: increment(1)
-                            });
-                            newProfile.referredBy = referredByUsername;
-                        }
-                    }
-                } catch (refErr) {
-                    console.warn("Referral credit check skipped:", refErr);
-                }
-                localStorage.removeItem('az_referred_by');
+                newProfile.referredBy = referredByUsername;
             }
+            if (referredByUsername) localStorage.removeItem('az_referred_by');
 
             await setDoc(userRef, newProfile);
+            if (newProfile.referredBy) azServerCall('/api/play/referral', {}).catch(() => {});
             currentUserProfile = newProfile;
             saveCache('az_cache_user_profile', currentUserProfile);
         } else {
@@ -6347,16 +6371,19 @@ function openJoinTournamentModal(t) {
                 let { wentLive } = buildUpdatedTournamentWithPlayer(latest, newPlayer, cleanedReqs);
 
                 try {
-                    await runTransaction(db, async (tx) => {
-                        const ref = doc(db, "tournaments", t.id);
-                        const snap = await tx.get(ref);
-                        const fresh = { id: t.id, ...snap.data() };
-                        const seated = fresh.players || [];
-                        if (seated.length >= (Number(fresh.maxPlayers) || 8) && !seated.some(p => p.uid === newPlayer.uid)) throw new Error('Tournament full');
-                        const built = buildUpdatedTournamentWithPlayer(fresh, newPlayer, (fresh.pendingRequests || []).filter(r => r.uid !== newPlayer.uid));
-                        wentLive = built.wentLive;
-                        tx.update(ref, built.updates);
+                    const joinRes = await azServerCall('/api/play/join', {
+                        tourneyId: t.id,
+                        name: ign,
+                        carromUid: cuid,
+                        dmPlatform: dmPlat,
+                        dmContactRaw: dmRaw,
+                        dmLink: dmLink,
+                        aiProfile: aiObj,
+                        logo: defaultLogo
+                    }, {
+                        onSlow: () => { if (confirmBtn) confirmBtn.textContent = '⏳ Server is waking up, please wait...'; }
                     });
+                    wentLive = Boolean(joinRes.wentLive);
                     syncUserMeta();
                     clearTempShotMemory();
                     modal.classList.add('hidden');
@@ -6418,7 +6445,7 @@ function openJoinTournamentModal(t) {
             }
         } catch (err) {
             console.error('Join tournament error:', err);
-            showCustomAlert('Could not complete registration. Please try again.');
+            showCustomAlert((err instanceof AzUserError && err.message) ? err.message : 'Could not complete registration. Please try again.');
         } finally {
             isSubmittingNow = false;
             syncSubmitLockState();
@@ -8868,43 +8895,41 @@ function requestPlayRewardedAd() {
 }
 
 window.__azOnPlayBillingResult = async function(ok, productId, purchaseToken, errMsg) {
+    if (ok && auth.currentUser && !currentUserProfile) {
+        window.__azVipRetry = (window.__azVipRetry || 0) + 1;
+        if (window.__azVipRetry <= 10) setTimeout(() => window.__azOnPlayBillingResult(ok, productId, purchaseToken, errMsg), 1500);
+        return;
+    }
+    const cb = __azPendingBillingCallback;
+    __azPendingBillingCallback = null;
+    let verified = false;
     if (ok && auth.currentUser) {
-        if (!currentUserProfile) {
-            window.__azVipRetry = (window.__azVipRetry || 0) + 1;
-            if (window.__azVipRetry <= 10) setTimeout(() => window.__azOnPlayBillingResult(ok, productId, purchaseToken, errMsg), 1500);
-            return;
-        }
-        const vipTok = String(purchaseToken || '').slice(0, 120);
-        const curUntil = Number(currentUserProfile.vipUntil) || 0;
-        if (vipTok && currentUserProfile.vipPurchaseToken === vipTok && curUntil > Date.now()) return;
-        const nextVipUntil = Math.max(Date.now(), curUntil) + (7 * 86400000);
-        try {
-            await updateDoc(doc(db, "users", auth.currentUser.uid), {
-                vipPass: true,
-                vipPlan: 'weekly',
-                vipUntil: nextVipUntil,
-                vipPurchaseToken: String(purchaseToken || '').slice(0, 120),
-                vipUpdatedAt: Date.now()
-            });
-            if (currentUserProfile) {
+        const tokShort = String(purchaseToken || '').slice(0, 120);
+        const stillActive = tokShort && currentUserProfile.vipPurchaseToken === tokShort && (Number(currentUserProfile.vipUntil) || 0) > Date.now();
+        if (stillActive) {
+            verified = true;
+        } else {
+            try {
+                const res = await azServerCall('/api/play/vip', { purchaseToken: String(purchaseToken || '') });
                 currentUserProfile.vipPass = true;
-                currentUserProfile.vipUntil = nextVipUntil;
-                currentUserProfile.vipPurchaseToken = vipTok;
+                currentUserProfile.vipUntil = res.vipUntil;
+                currentUserProfile.vipPurchaseToken = tokShort;
                 saveCache('az_cache_user_profile', currentUserProfile);
+                syncPlayVipAndDeleteUi();
+                syncJoinModalPlayGateUi();
+                verified = true;
+                if (cb) {
+                    if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
+                    showCustomAlert({ icon: '👑', title: 'VIP Pass Activated!', message: 'You now have Zero-Ad instant tournament entry. Thank you for supporting AZ Carrom Arena!' });
+                }
+            } catch (e) {
+                if (cb) showCustomAlert({ icon: '💳', title: 'VIP Verification', message: (e && e.message) || 'Could not verify your purchase. Please reopen the app to retry.' });
             }
-            syncPlayVipAndDeleteUi();
-            syncJoinModalPlayGateUi();
-            if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
-            showCustomAlert({ icon: '👑', title: 'VIP Pass Activated!', message: 'You now have Zero-Ad instant tournament entry for 7 days!' });
-        } catch (e) {
-            showCustomAlert('Purchase verified! Restart app if VIP badge does not appear immediately.');
         }
     } else if (errMsg) {
         showCustomAlert({ icon: '💳', title: 'Google Play Billing', message: String(errMsg) });
     }
-    const cb = __azPendingBillingCallback;
-    __azPendingBillingCallback = null;
-    if (cb) cb(Boolean(ok));
+    if (cb) cb(Boolean(ok && verified));
 };
 
 function startVipWeeklyPurchase() {
@@ -9033,42 +9058,24 @@ async function handleDeleteMyAccountFlow() {
     const ok = await showCustomConfirm({
         icon: '⚠️',
         title: 'Delete Account Permanently?',
-        message: 'This will permanently delete your profile, stats, and account data from AZ Carrom Arena. This action cannot be undone.',
+        message: 'This will permanently delete your sign-in account, profile, and stats from AZ Carrom Arena. This action cannot be undone.',
         confirmText: 'Delete Forever',
         cancelText: 'Cancel',
         danger: true
     });
     if (!ok) return;
-
-    const user = auth.currentUser;
-    const uid = user.uid;
-    const lastLogin = Date.parse((user.metadata && user.metadata.lastSignInTime) || '') || 0;
-    if (Date.now() - lastLogin > 4 * 60 * 1000) {
-        await signOut(auth);
-        showCustomAlert({ icon: '🔐', title: 'Sign In Again', message: 'For your security, sign in again and then tap Delete Account within 4 minutes. Nothing was deleted yet.' });
-        return;
-    }
-    for (const t of tournaments) {
-        if (!(t.pendingRequests || []).some(r => r.uid === uid)) continue;
-        try {
-            await runTransaction(db, async (tx) => {
-                const ref = doc(db, "tournaments", t.id);
-                const snap = await tx.get(ref);
-                tx.update(ref, { pendingRequests: ((snap.data() || {}).pendingRequests || []).filter(r => r.uid !== uid) });
-            });
-        } catch (e) {}
-    }
+    showInAppNotifToast('🗑️ Deleting account...', 'Please wait, this can take up to a minute.', '', '');
     try {
-        if (userProfileUnsubscribe) { userProfileUnsubscribe(); userProfileUnsubscribe = null; }
-        await deleteDoc(doc(db, "users", uid));
-        await deleteUser(user);
+        await azServerCall('/api/play/delete-account', {});
     } catch (e) {
-        showCustomAlert('Account could not be fully deleted. Please sign in again and retry, or email dadd39594@gmail.com.');
+        showCustomAlert((e && e.message) || 'Account could not be deleted. Please try again.');
         return;
     }
+    if (userProfileUnsubscribe) { userProfileUnsubscribe(); userProfileUnsubscribe = null; }
     localStorage.removeItem('az_cache_user_profile');
     localStorage.removeItem('az_hdr_cache');
     currentUserProfile = null;
+    try { await signOut(auth); } catch (e) {}
     syncPlayVipAndDeleteUi();
     showCustomAlert({ icon: '✅', title: 'Account Deleted', message: 'Your sign-in account and profile have been deleted.' });
 }

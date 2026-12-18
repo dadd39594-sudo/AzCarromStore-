@@ -46,7 +46,7 @@ const deadModelsUntil = new Map();
 function setCorsHeaders(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 }
 
 function sendJson(res, statusCode, payload) {
@@ -62,13 +62,13 @@ function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function readJsonBody(req) {
+function readJsonBody(req, maxBytes = MAX_BODY_BYTES) {
     return new Promise((resolve, reject) => {
         const chunks = [];
         let total = 0;
         req.on('data', (chunk) => {
             total += chunk.length;
-            if (total > MAX_BODY_BYTES) {
+            if (total > maxBytes) {
                 reject(new Error('Image payload too large'));
                 req.destroy();
                 return;
@@ -485,6 +485,613 @@ function azAllowScan(req) {
     return true;
 }
 
+// ===== AZ_V221: secure Play-app API (zero extra npm packages) =====
+const azCrypto = require('crypto');
+const AZ_PLAY_PACKAGE = (process.env.PLAY_PACKAGE_NAME || 'com.azcarromstore.app').trim();
+const AZ_VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
+const AZ_URL = {
+    token: process.env.AZ_TOKEN_URL || '',
+    firestore: process.env.AZ_FIRESTORE_BASE || 'https://firestore.googleapis.com/v1',
+    certs: process.env.AZ_CERTS_URL || 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+    idtk: process.env.AZ_IDTK_BASE || 'https://identitytoolkit.googleapis.com/v1',
+    play: process.env.AZ_PLAY_BASE || 'https://androidpublisher.googleapis.com/androidpublisher/v3'
+};
+
+function getBracketCapacityForPlayers(maxPlayers) {
+    const n = Number(maxPlayers) || 8;
+    if (n <= 4) return 4;
+    if (n <= 8) return 8;
+    if (n <= 16) return 16;
+    if (n <= 32) return 32;
+    return 64;
+}
+
+function buildEmptyBracketRounds(maxPlayers, existingPlayers = []) {
+    const size = getBracketCapacityForPlayers(maxPlayers);
+    const totalRounds = Math.round(Math.log2(size));
+    const r1MatchCount = size / 2;
+    const list = Array.isArray(existingPlayers) ? existingPlayers.filter(Boolean) : [];
+    const rounds = [];
+
+    for (let r = 0; r < totalRounds; r++) {
+        const matchCount = size / Math.pow(2, r + 1);
+        const matches = [];
+        for (let m = 0; m < matchCount; m++) {
+            matches.push({ id: 'r' + r + '_m' + m, p1: null, p2: null, winnerUid: '', antiCheat: {} });
+        }
+        rounds.push({ matches });
+    }
+
+    if (list.length > 0 && rounds.length > 0) {
+        const r0 = rounds[0].matches;
+        const byeCount = Math.max(0, size - list.length);
+        // Smart spread Auto-BYE seeding when players < power-of-2 bracket (e.g. 48 players -> 16 Auto-BYEs in 64-tree)
+        if (byeCount > 0 && list.length >= 2 && (Number(maxPlayers) === 48 || list.length >= Number(maxPlayers))) {
+            const byPower = [...list].sort((a, b) => (typeof computePlayerPowerScore === 'function' ? computePlayerPowerScore(b) - computePlayerPowerScore(a) : 0));
+            const byeSeeds = byPower.slice(0, Math.min(byeCount, r1MatchCount));
+            const byeUidSet = new Set(byeSeeds.map(p => p.uid));
+            const activePool = list.filter(p => !byeUidSet.has(p.uid));
+
+            // Evenly distribute BYE indices across Round 1 matches
+            const byeIdxSet = new Set();
+            for (let k = 0; k < byeSeeds.length; k++) {
+                const pos = Math.min(r1MatchCount - 1, Math.floor((k * r1MatchCount) / byeSeeds.length));
+                let slot = pos;
+                while (byeIdxSet.has(slot) && slot < r1MatchCount - 1) slot++;
+                byeIdxSet.add(slot);
+            }
+
+            let bPtr = 0;
+            let aPtr = 0;
+            for (let m = 0; m < r1MatchCount; m++) {
+                if (byeIdxSet.has(m) && bPtr < byeSeeds.length) {
+                    const seed = byeSeeds[bPtr++];
+                    r0[m].p1 = seed;
+                    r0[m].p2 = null;
+                    r0[m].isBye = true;
+                } else {
+                    if (aPtr < activePool.length) r0[m].p1 = activePool[aPtr++];
+                    if (aPtr < activePool.length) r0[m].p2 = activePool[aPtr++];
+                }
+            }
+        } else {
+            for (let m = 0; m < r1MatchCount; m++) {
+                r0[m].p1 = list[m * 2] || null;
+                r0[m].p2 = list[m * 2 + 1] || null;
+            }
+        }
+    }
+    return rounds;
+}
+
+function seatPlayerIntoRounds(roundsInput, maxPlayers, playerObj) {
+    const rounds = (Array.isArray(roundsInput) && roundsInput.length > 0)
+        ? JSON.parse(JSON.stringify(roundsInput))
+        : buildEmptyBracketRounds(maxPlayers, []);
+    const r0 = rounds[0].matches;
+    // Avoid duplicates
+    for (const m of r0) {
+        if ((m.p1 && m.p1.uid === playerObj.uid) || (m.p2 && m.p2.uid === playerObj.uid)) return rounds;
+    }
+    for (const m of r0) {
+        if (!m.p1) { m.p1 = { ...playerObj, promotedAt: Date.now() }; return rounds; }
+        if (!m.p2) { m.p2 = { ...playerObj, promotedAt: Date.now() }; return rounds; }
+    }
+    return rounds;
+}
+
+function computePlayerPowerScore(p) {
+    const ai = (p && p.aiProfile) || {};
+    const rankScore = Math.max(1, Math.min(10, Number(ai.rankTierScore) || 1));
+    const level = Math.max(0, Number(ai.level) || 0);
+    const winnings = Math.max(0, Number(ai.totalWinningsNumeric) || 0);
+    const normRank = (rankScore / 10) * 50;
+    const normLevel = (Math.min(level, 150) / 150) * 25;
+    const normWin = (Math.min(Math.log10(Math.max(1, winnings)), 11) / 11) * 25;
+    return normRank + normLevel + normWin;
+}
+
+function buildSkillMatchedRound1Order(playersList) {
+    const groups = new Map();
+    const fallbackPool = [];
+
+    playersList.forEach(p => {
+        const ai = p && p.aiProfile;
+        const rName = ai && ai.rankName ? String(ai.rankName).trim().toLowerCase() : '';
+        if (rName && rName !== 'unranked') {
+            if (!groups.has(rName)) groups.set(rName, []);
+            groups.get(rName).push(p);
+        } else {
+            fallbackPool.push(p);
+        }
+    });
+
+    const ordered = [];
+    let sameRankPairs = 0;
+    let skillMatchedPairs = 0;
+
+    groups.forEach((arr) => {
+        arr.sort((a, b) => computePlayerPowerScore(b) - computePlayerPowerScore(a));
+        while (arr.length >= 2) {
+            ordered.push(arr.shift(), arr.shift());
+            sameRankPairs++;
+        }
+        if (arr.length === 1) {
+            fallbackPool.push(arr[0]);
+        }
+    });
+
+    fallbackPool.sort((a, b) => computePlayerPowerScore(b) - computePlayerPowerScore(a));
+    while (fallbackPool.length >= 2) {
+        ordered.push(fallbackPool.shift(), fallbackPool.shift());
+        skillMatchedPairs++;
+    }
+    if (fallbackPool.length === 1) {
+        ordered.push(fallbackPool[0]);
+    }
+
+    return { ordered, sameRankPairs, skillMatchedPairs };
+}
+
+function buildUpdatedTournamentWithPlayer(tourney, playerObj, nextPendingReqs = null) {
+    const players = Array.isArray(tourney.players) ? [...tourney.players] : [];
+    const maxP = Number(tourney.maxPlayers) || 8;
+    if (!players.some(p => p.uid === playerObj.uid)) {
+        players.push(playerObj);
+    }
+
+    const updates = { players };
+    if (Array.isArray(nextPendingReqs)) {
+        updates.pendingRequests = nextPendingReqs;
+    }
+
+    if (players.length >= maxP) {
+        const { ordered } = buildSkillMatchedRound1Order(players);
+        const rounds = buildEmptyBracketRounds(maxP, ordered);
+        if (rounds.length > 1) {
+            rounds[0].matches.forEach((m, idx) => {
+                if (m.p1 && !m.p2) {
+                    m.isBye = true;
+                    m.winnerUid = m.p1.uid;
+                    const nextM = rounds[1].matches[Math.floor(idx / 2)];
+                    if (idx % 2 === 0) nextM.p1 = { ...m.p1, promotedAt: Date.now() };
+                    else nextM.p2 = { ...m.p1, promotedAt: Date.now() };
+                }
+            });
+        }
+        updates.rounds = rounds;
+        updates.status = 'live';
+        updates.startedAt = Date.now();
+        updates.matchmakingMode = 'ai_auto_v2_0';
+        return { updates, wentLive: true };
+    }
+
+    updates.rounds = seatPlayerIntoRounds(tourney.rounds, maxP, playerObj);
+    updates.status = 'open';
+    return { updates, wentLive: false };
+}
+
+
+class AzHttpError extends Error {
+    constructor(status, message) { super(message); this.status = status; }
+}
+
+let azSaCache = null;
+function azServiceAccount() {
+    if (azSaCache) return azSaCache;
+    const raw = String(process.env.FIREBASE_SERVICE_ACCOUNT || '').trim();
+    if (!raw) throw new AzHttpError(503, 'Server is not configured yet.');
+    let sa = null;
+    try { sa = JSON.parse(raw); } catch (e) {
+        try { sa = JSON.parse(Buffer.from(raw, 'base64').toString('utf8')); } catch (e2) { sa = null; }
+    }
+    if (!sa || !sa.client_email || !sa.private_key) throw new AzHttpError(503, 'Server is not configured correctly.');
+    sa.private_key = String(sa.private_key).replace(/\\n/g, '\n');
+    azSaCache = sa;
+    return sa;
+}
+function azProjectId() { return azServiceAccount().project_id || 'az-carrom-store'; }
+function azB64u(buf) { return Buffer.from(buf).toString('base64').replace(/=+$/g, '').replace(/\+/g, '-').replace(/\//g, '_'); }
+
+const azTokenCache = new Map();
+async function azGoogleToken(scope) {
+    const hit = azTokenCache.get(scope);
+    if (hit && hit.exp > Date.now() + 120000) return hit.token;
+    const sa = azServiceAccount();
+    const now = Math.floor(Date.now() / 1000);
+    const uri = AZ_URL.token || sa.token_uri || 'https://oauth2.googleapis.com/token';
+    const head = azB64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+    const claim = azB64u(JSON.stringify({ iss: sa.client_email, scope, aud: uri, iat: now, exp: now + 3600 }));
+    const sig = azB64u(azCrypto.createSign('RSA-SHA256').update(head + '.' + claim).sign(sa.private_key));
+    const resp = await fetch(uri, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') + '&assertion=' + head + '.' + claim + '.' + sig
+    });
+    const j = await resp.json().catch(() => ({}));
+    if (!resp.ok || !j.access_token) throw new AzHttpError(503, 'Server could not sign in to Google.');
+    azTokenCache.set(scope, { token: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3000) * 1000 });
+    return j.access_token;
+}
+const AZ_SCOPE_CLOUD = 'https://www.googleapis.com/auth/cloud-platform';
+const AZ_SCOPE_PLAY = 'https://www.googleapis.com/auth/androidpublisher';
+
+// ---- Firestore REST helpers ----
+function azToFs(v) {
+    if (v === null || v === undefined) return { nullValue: null };
+    if (typeof v === 'boolean') return { booleanValue: v };
+    if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+    if (typeof v === 'string') return { stringValue: v };
+    if (Array.isArray(v)) return { arrayValue: { values: v.map(azToFs) } };
+    if (typeof v === 'object') {
+        if (v.__azTs) return { timestampValue: v.__azTs };
+        if (v.__azRaw) return v.__azRaw;
+        const fields = {};
+        Object.keys(v).forEach((k) => { if (v[k] !== undefined) fields[k] = azToFs(v[k]); });
+        return { mapValue: { fields } };
+    }
+    return { nullValue: null };
+}
+function azFromFs(f) {
+    if (!f || typeof f !== 'object') return null;
+    if ('nullValue' in f) return null;
+    if ('booleanValue' in f) return f.booleanValue;
+    if ('integerValue' in f) return Number(f.integerValue);
+    if ('doubleValue' in f) return Number(f.doubleValue);
+    if ('stringValue' in f) return f.stringValue;
+    if ('arrayValue' in f) return ((f.arrayValue && f.arrayValue.values) || []).map(azFromFs);
+    if ('mapValue' in f) {
+        const out = {};
+        const fields = (f.mapValue && f.mapValue.fields) || {};
+        Object.keys(fields).forEach((k) => { out[k] = azFromFs(fields[k]); });
+        return out;
+    }
+    if ('timestampValue' in f) return { __azTs: f.timestampValue };
+    return { __azRaw: f };
+}
+function azFromDoc(doc) {
+    const out = {};
+    const fields = (doc && doc.fields) || {};
+    Object.keys(fields).forEach((k) => { out[k] = azFromFs(fields[k]); });
+    return { data: out, updateTime: doc && doc.updateTime, name: doc && doc.name };
+}
+function azDocName(p) { return 'projects/' + azProjectId() + '/databases/(default)/documents/' + p; }
+
+async function azFsFetch(suffix, method, body) {
+    const token = await azGoogleToken(AZ_SCOPE_CLOUD);
+    const resp = await fetch(AZ_URL.firestore + '/' + suffix, {
+        method,
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined
+    });
+    const j = await resp.json().catch(() => ({}));
+    return { status: resp.status, json: j };
+}
+async function azFsGet(p) {
+    const r = await azFsFetch(azDocName(p), 'GET');
+    if (r.status === 404) return null;
+    if (r.status !== 200) throw new AzHttpError(502, 'Database read failed.');
+    return azFromDoc(r.json);
+}
+async function azFsList(collectionPath) {
+    const out = [];
+    let pageToken = '';
+    for (let i = 0; i < 20; i++) {
+        const r = await azFsFetch(azDocName(collectionPath) + '?pageSize=200' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''), 'GET');
+        if (r.status !== 200) throw new AzHttpError(502, 'Database list failed.');
+        (r.json.documents || []).forEach((d) => {
+            const x = azFromDoc(d);
+            x.id = String(d.name || '').split('/').pop();
+            out.push(x);
+        });
+        pageToken = r.json.nextPageToken || '';
+        if (!pageToken) break;
+    }
+    return out;
+}
+async function azFsQueryEq(collectionId, field, value, limit) {
+    const parent = 'projects/' + azProjectId() + '/databases/(default)/documents';
+    const r = await azFsFetch(parent + ':runQuery', 'POST', {
+        structuredQuery: {
+            from: [{ collectionId }],
+            where: { fieldFilter: { field: { fieldPath: field }, op: 'EQUAL', value: azToFs(value) } },
+            limit: limit || 5
+        }
+    });
+    if (r.status !== 200 || !Array.isArray(r.json)) throw new AzHttpError(502, 'Database query failed.');
+    return r.json.filter((x) => x.document).map((x) => {
+        const d = azFromDoc(x.document);
+        d.id = String(x.document.name || '').split('/').pop();
+        return d;
+    });
+}
+function azBuildWrite(p, fieldsObj, precond) {
+    const keys = Object.keys(fieldsObj).filter((k) => fieldsObj[k] !== undefined);
+    const fields = {};
+    keys.forEach((k) => { fields[k] = azToFs(fieldsObj[k]); });
+    const w = { update: { name: azDocName(p), fields }, updateMask: { fieldPaths: keys } };
+    if (precond) w.currentDocument = precond;
+    return w;
+}
+async function azFsCommit(writes) {
+    const parent = 'projects/' + azProjectId() + '/databases/(default)/documents';
+    const r = await azFsFetch(parent + ':commit', 'POST', { writes });
+    if (r.status === 200) return true;
+    const st = r.json && r.json.error && r.json.error.status;
+    if (r.status === 409 || st === 'ABORTED' || st === 'FAILED_PRECONDITION') return false;
+    throw new AzHttpError(502, 'Database write failed.');
+}
+async function azFsDelete(p) {
+    const r = await azFsFetch(azDocName(p), 'DELETE');
+    if (r.status !== 200 && r.status !== 404) throw new AzHttpError(502, 'Database delete failed.');
+}
+// Read-modify-write with an updateTime precondition (same safety as a transaction)
+async function azFsUpdateSafe(p, mutator) {
+    for (let attempt = 0; attempt < 6; attempt++) {
+        const cur = await azFsGet(p);
+        const changes = await mutator(cur ? cur.data : null);
+        if (!changes || !Object.keys(changes).length) return { changed: false };
+        const ok = await azFsCommit([azBuildWrite(p, changes, cur ? { updateTime: cur.updateTime } : { exists: false })]);
+        if (ok) return { changed: true, changes };
+        await new Promise((r) => setTimeout(r, 120 * (attempt + 1)));
+    }
+    throw new AzHttpError(409, 'Busy. Please try again.');
+}
+
+// ---- Firebase ID token verification ----
+let azCertCache = { certs: null, exp: 0 };
+async function azGetCerts() {
+    if (azCertCache.certs && azCertCache.exp > Date.now()) return azCertCache.certs;
+    const resp = await fetch(AZ_URL.certs);
+    if (!resp.ok) throw new AzHttpError(503, 'Could not load Google certificates.');
+    const maxAge = Number(((resp.headers.get('cache-control') || '').match(/max-age=(\d+)/) || [])[1]) || 3600;
+    const certs = await resp.json();
+    azCertCache = { certs, exp: Date.now() + Math.min(maxAge, 21600) * 1000 };
+    return certs;
+}
+async function azVerifyIdToken(tok) {
+    const parts = String(tok || '').split('.');
+    if (parts.length !== 3) throw new AzHttpError(401, 'Please sign in again.');
+    let header, payload;
+    try {
+        header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8'));
+        payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    } catch (e) { throw new AzHttpError(401, 'Please sign in again.'); }
+    if (header.alg !== 'RS256' || !header.kid) throw new AzHttpError(401, 'Please sign in again.');
+    const certs = await azGetCerts();
+    const cert = certs[header.kid];
+    if (!cert) throw new AzHttpError(401, 'Please sign in again.');
+    const okSig = azCrypto.createVerify('RSA-SHA256').update(parts[0] + '.' + parts[1]).verify(cert, Buffer.from(parts[2], 'base64url'));
+    const pid = azProjectId();
+    const now = Math.floor(Date.now() / 1000);
+    if (!okSig || payload.aud !== pid || payload.iss !== 'https://securetoken.google.com/' + pid ||
+        !payload.sub || typeof payload.sub !== 'string' || payload.sub.length > 128 ||
+        !(payload.exp > now) || !(payload.iat <= now + 300)) {
+        throw new AzHttpError(401, 'Please sign in again.');
+    }
+    return payload;
+}
+
+// ---- small rate limiter for signed-in actions ----
+const azUserHits = new Map();
+function azUserAllowed(uid, action, limit, windowMs) {
+    const key = action + ':' + uid;
+    const now = Date.now();
+    const recent = (azUserHits.get(key) || []).filter((t) => now - t < windowMs);
+    if (recent.length >= limit) return false;
+    recent.push(now);
+    if (azUserHits.size > 5000) azUserHits.clear();
+    azUserHits.set(key, recent);
+    return true;
+}
+
+function azStr(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max); }
+function azNumOrNull(v) { return v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v); }
+
+function azSanitizeAi(a) {
+    const x = a && typeof a === 'object' ? a : {};
+    return {
+        rankName: azStr(x.rankName || 'Unranked', 40),
+        rankTierScore: Math.max(1, Math.min(10, Number(x.rankTierScore) || 1)),
+        level: Math.max(0, Math.min(1000, Number(x.level) || 0)),
+        totalWinningsRaw: azStr(x.totalWinningsRaw, 20),
+        totalWinningsNumeric: Math.max(0, Math.min(1e13, Number(x.totalWinningsNumeric) || 0)),
+        gamesWon: azNumOrNull(x.gamesWon),
+        gamesPlayed: azNumOrNull(x.gamesPlayed),
+        winPercentage: azNumOrNull(x.winPercentage),
+        currentWinStreak: azNumOrNull(x.currentWinStreak),
+        bestWinStreak: azNumOrNull(x.bestWinStreak),
+        worldRankRecord: x.worldRankRecord ? azStr(x.worldRankRecord, 40) : null,
+        countryRankRecord: x.countryRankRecord ? azStr(x.countryRankRecord, 40) : null,
+        scannedUid: x.scannedUid ? azStr(x.scannedUid, 30) : null,
+        uidMismatch: Boolean(x.uidMismatch)
+    };
+}
+
+async function azPlayJoin(uid, body) {
+    const tid = azStr(body.tourneyId, 100);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(tid)) throw new AzHttpError(400, 'Invalid tournament.');
+    const user = await azFsGet('users/' + uid);
+    if (!user) throw new AzHttpError(400, 'Please finish creating your profile first.');
+    const cuid = azStr(body.carromUid, 30);
+    const name = azStr(body.name, 30);
+    if (!cuid || !name) throw new AzHttpError(400, 'Please enter your Player Name and Game UID.');
+    const dmLink = azStr(body.dmLink, 200);
+    if (!/^https:\/\/(wa\.me|t\.me)\//i.test(dmLink)) throw new AzHttpError(400, 'Please enter a valid WhatsApp or Telegram contact.');
+    const logo = azStr(body.logo, 2000);
+    const player = {
+        uid,
+        name,
+        username: azStr(user.data.username || '@player', 40),
+        carromUid: cuid,
+        logo: /^(https:\/\/|data:image\/|images\/)/i.test(logo) ? logo : '',
+        dmLink,
+        dmPlatform: body.dmPlatform === 'telegram' ? 'telegram' : 'whatsapp',
+        dmContactRaw: azStr(body.dmContactRaw, 80),
+        aiProfile: azSanitizeAi(body.aiProfile),
+        joinedAt: Date.now()
+    };
+    let result = { ok: true, already: false, wentLive: false };
+    await azFsUpdateSafe('tournaments/' + tid, async (t) => {
+        if (!t) throw new AzHttpError(404, 'Tournament not found.');
+        const status = String(t.status || '').toLowerCase();
+        if (['live', 'completed', 'finished', 'ended', 'closed', 'cancelled', 'canceled'].includes(status)) {
+            throw new AzHttpError(409, 'Sorry! All slots are full and the tournament is already LIVE.');
+        }
+        const players = Array.isArray(t.players) ? t.players : [];
+        if (players.some((p) => p && p.uid === uid)) { result = { ok: true, already: true, wentLive: false }; return null; }
+        if (players.some((p) => p && String(p.carromUid || '').trim().toLowerCase() === cuid.toLowerCase())) {
+            throw new AzHttpError(409, 'This Game UID is already registered in this tournament.');
+        }
+        const maxP = Number(t.maxPlayers) || 8;
+        if (players.length >= maxP) throw new AzHttpError(409, 'Sorry! All slots are full and the tournament is already LIVE.');
+        const reqs = (Array.isArray(t.pendingRequests) ? t.pendingRequests : []).filter((r) => r && r.uid !== uid);
+        const built = buildUpdatedTournamentWithPlayer(t, player, reqs);
+        result = { ok: true, already: false, wentLive: Boolean(built.wentLive) };
+        return built.updates;
+    });
+    return result;
+}
+
+async function azPlayVip(uid, body) {
+    const token = String(body.purchaseToken || '');
+    if (token.length < 20 || token.length > 4000) throw new AzHttpError(400, 'Invalid purchase.');
+    const hash = azCrypto.createHash('sha256').update(token).digest('hex');
+    const used = await azFsGet('vipTokens/' + hash);
+    if (used && used.data.uid && used.data.uid !== uid) throw new AzHttpError(409, 'This purchase belongs to another account.');
+    const playTok = await azGoogleToken(AZ_SCOPE_PLAY);
+    const resp = await fetch(AZ_URL.play + '/applications/' + encodeURIComponent(AZ_PLAY_PACKAGE) + '/purchases/subscriptionsv2/tokens/' + encodeURIComponent(token), {
+        headers: { Authorization: 'Bearer ' + playTok }
+    });
+    if (resp.status === 401 || resp.status === 403) throw new AzHttpError(503, 'VIP verification is not set up on the server yet.');
+    if (!resp.ok) throw new AzHttpError(400, 'Purchase could not be verified.');
+    const sub = await resp.json().catch(() => ({}));
+    const okStates = ['SUBSCRIPTION_STATE_ACTIVE', 'SUBSCRIPTION_STATE_IN_GRACE_PERIOD', 'SUBSCRIPTION_STATE_CANCELED'];
+    const line = (Array.isArray(sub.lineItems) ? sub.lineItems : []).find((li) => li && li.productId === AZ_VIP_SUB_ID);
+    const expiry = line ? Date.parse(line.expiryTime || '') : 0;
+    if (!okStates.includes(sub.subscriptionState) || !expiry || expiry <= Date.now()) {
+        throw new AzHttpError(402, 'This subscription is not active.');
+    }
+    await azFsUpdateSafe('users/' + uid, async (u) => {
+        if (!u) throw new AzHttpError(400, 'Profile not found.');
+        return { vipPass: true, vipPlan: 'weekly', vipUntil: expiry, vipPurchaseToken: token.slice(0, 120), vipUpdatedAt: Date.now() };
+    });
+    if (!used) {
+        await azFsCommit([azBuildWrite('vipTokens/' + hash, { uid, productId: AZ_VIP_SUB_ID, createdAt: Date.now() }, { exists: false })]);
+    }
+    return { ok: true, vipUntil: expiry };
+}
+
+async function azPlayReferral(uid) {
+    const me = await azFsGet('users/' + uid);
+    if (!me) throw new AzHttpError(400, 'Profile not found.');
+    const refName = azStr(me.data.referredBy, 60);
+    if (!refName || me.data.referralCredited === true) return { ok: true, credited: false };
+    if (!(Date.now() - (Number(me.data.createdAt) || 0) < 48 * 3600 * 1000)) return { ok: true, credited: false };
+    const marked = await azFsCommit([azBuildWrite('users/' + uid, { referralCredited: true }, { updateTime: me.updateTime })]);
+    if (!marked) return { ok: true, credited: false };
+    const found = await azFsQueryEq('users', 'username', refName, 2);
+    const ref = found.find((d) => d.id !== uid);
+    if (!ref) return { ok: true, credited: false };
+    await azFsUpdateSafe('users/' + ref.id, async (u) => {
+        if (!u) return null;
+        return { points: (Number(u.points) || 0) + 20, referralsCount: (Number(u.referralsCount) || 0) + 1 };
+    });
+    return { ok: true, credited: true };
+}
+
+function azScrubPlayer(node, uid) {
+    if (Array.isArray(node)) return node.map((x) => azScrubPlayer(x, uid));
+    if (node && typeof node === 'object' && !node.__azTs && !node.__azRaw) {
+        const out = {};
+        Object.keys(node).forEach((k) => { out[k] = azScrubPlayer(node[k], uid); });
+        if (out.uid === uid) {
+            out.name = 'Deleted Player'; out.username = ''; out.logo = ''; out.dmContactRaw = ''; out.dmLink = ''; out.carromUid = '';
+            out.aiProfile = null;
+        }
+        return out;
+    }
+    return node;
+}
+function azHasUid(node, uid) {
+    if (Array.isArray(node)) return node.some((x) => azHasUid(x, uid));
+    if (node && typeof node === 'object') {
+        if (node.uid === uid) return true;
+        return Object.keys(node).some((k) => azHasUid(node[k], uid));
+    }
+    return false;
+}
+
+async function azPlayDeleteAccount(uid) {
+    const list = await azFsList('tournaments');
+    for (const t of list) {
+        if (!azHasUid(t.data.players, uid) && !azHasUid(t.data.pendingRequests, uid) && !azHasUid(t.data.rounds, uid)) continue;
+        await azFsUpdateSafe('tournaments/' + t.id, async (cur) => {
+            if (!cur) return null;
+            const ch = {};
+            if (azHasUid(cur.pendingRequests, uid)) ch.pendingRequests = (cur.pendingRequests || []).filter((r) => !(r && r.uid === uid));
+            const started = ['live', 'completed', 'finished', 'ended'].includes(String(cur.status || '').toLowerCase());
+            if (azHasUid(cur.players, uid)) {
+                ch.players = started ? azScrubPlayer(cur.players, uid) : (cur.players || []).filter((p) => !(p && p.uid === uid));
+            }
+            if (azHasUid(cur.rounds, uid)) {
+                if (started) ch.rounds = azScrubPlayer(cur.rounds, uid);
+                else {
+                    const rounds = JSON.parse(JSON.stringify(cur.rounds));
+                    rounds.forEach((rd) => (rd.matches || []).forEach((m) => {
+                        if (m.p1 && m.p1.uid === uid) m.p1 = null;
+                        if (m.p2 && m.p2.uid === uid) m.p2 = null;
+                    }));
+                    ch.rounds = rounds;
+                }
+            }
+            return ch;
+        });
+    }
+    await azFsDelete('users/' + uid);
+    const toks = await azFsQueryEq('vipTokens', 'uid', uid, 20);
+    for (const d of toks) await azFsDelete('vipTokens/' + d.id);
+    const tk = await azGoogleToken(AZ_SCOPE_CLOUD);
+    const resp = await fetch(AZ_URL.idtk + '/projects/' + encodeURIComponent(azProjectId()) + '/accounts:delete', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + tk, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ localId: uid })
+    });
+    if (!resp.ok) {
+        const j = await resp.json().catch(() => ({}));
+        const msg = j && j.error && j.error.message;
+        if (!(msg && String(msg).includes('USER_NOT_FOUND'))) throw new AzHttpError(502, 'Could not remove the sign-in account. Please try again.');
+    }
+    return { ok: true };
+}
+
+async function azHandlePlayApi(req, res, pathname) {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return; }
+    try {
+        const auth = String(req.headers.authorization || '');
+        const m = auth.match(/^Bearer\s+(\S+)$/i);
+        if (!m) throw new AzHttpError(401, 'Please sign in first.');
+        const claims = await azVerifyIdToken(m[1]);
+        const uid = claims.sub;
+        const body = await readJsonBody(req, 64 * 1024).catch(() => { throw new AzHttpError(400, 'Invalid request.'); });
+        const limits = { '/api/play/join': [20, 60000], '/api/play/vip': [10, 60000], '/api/play/referral': [5, 60000], '/api/play/delete-account': [3, 300000] };
+        const lim = limits[pathname];
+        if (!lim) throw new AzHttpError(404, 'Not found');
+        if (!azUserAllowed(uid, pathname, lim[0], lim[1])) throw new AzHttpError(429, 'Too many requests. Please wait a moment.');
+        let out;
+        if (pathname === '/api/play/join') out = await azPlayJoin(uid, body);
+        else if (pathname === '/api/play/vip') out = await azPlayVip(uid, body);
+        else if (pathname === '/api/play/referral') out = await azPlayReferral(uid);
+        else out = await azPlayDeleteAccount(uid);
+        sendJson(res, 200, out);
+    } catch (e) {
+        const status = e instanceof AzHttpError ? e.status : 500;
+        if (!(e instanceof AzHttpError)) console.error('play api error:', e && e.message);
+        sendJson(res, status, { ok: false, error: e instanceof AzHttpError ? e.message : 'Server error. Please try again.' });
+    }
+}
+// ===== end AZ_V221 =====
+
 const server = http.createServer(async (req, res) => {
     const urlObj = new URL(req.url || '/', 'http://localhost');
     const pathname = urlObj.pathname.replace(/\/+$/, '') || '/';
@@ -540,6 +1147,11 @@ const server = http.createServer(async (req, res) => {
         } catch (err) {
             sendJson(res, 502, { ok: false, ms: Date.now() - t0, error: err.message, details: (err.allErrors || []).slice(0, 5) });
         }
+        return;
+    }
+
+    if (pathname.startsWith('/api/play/')) {
+        await azHandlePlayApi(req, res, pathname);
         return;
     }
 
