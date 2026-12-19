@@ -1,6 +1,6 @@
 {
-  "v": "2.2.2",
+  "v": "2.2.3",
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.azcarromstore.app",
-  "notes": "AZ Carrom Arena v2.2.2: instant launch with skeleton + cache, snappier swipe navigation, smoother scrolling, Google sign-in progress, and full-screen recording on Android 14+.",
-  "updatedAt": 1797648734338
+  "notes": "AZ Carrom Arena v2.2.3: smoother tournament cards (no more flicker), native Back bar on legal pages, reliable Back button, billing and security fixes.",
+  "updatedAt": 1797653353581
 }

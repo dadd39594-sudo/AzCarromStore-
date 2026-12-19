@@ -11490,7 +11490,7 @@ html.az-rec-active *::after {
 
 /* AZ_V220: low-end smoothness */
 html.az-lite *, html.az-lite *::before, html.az-lite *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-#tourneyCardsList .tourney-card { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+/* AZ_V223: content-visibility removed from .tourney-card (blank-card flicker inside the WebView pager) */
 /* AZ_V220: polish */
 button, .cyber-btn { touch-action: manipulation; }
 button:active:not(:disabled) { filter: brightness(0.93); }

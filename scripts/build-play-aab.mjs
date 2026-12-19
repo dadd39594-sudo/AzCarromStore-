@@ -11,8 +11,8 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.2.2').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2220').replace(/[^0-9]/g, '')) || 2220;
+const versionName = (process.env.APP_VERSION_NAME || '2.2.3').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2230').replace(/[^0-9]/g, '')) || 2230;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -181,7 +181,7 @@ fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0"
     </queries>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -452,12 +452,12 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
-        ws.setAllowFileAccess(true);
+        ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(true);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
         ws.setSupportMultipleWindows(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
         String cleanUa = ws.getUserAgentString().replace("; wv", "").replace("Version/4.0 ", "");
         ws.setUserAgentString(cleanUa);
@@ -535,6 +535,9 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                     }
                 });
                 popupDialog.setContentView(popupWeb);
+                popupDialog.setOnDismissListener(azPopupIgnored -> {
+                    try { popupWeb.stopLoading(); popupWeb.destroy(); } catch (Exception ignored) {}
+                });
                 popupDialog.show();
                 WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
                 transport.setWebView(popupWeb);
@@ -707,6 +710,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             @Override
             public void onBillingServiceDisconnected() {
                 isBillingConnected = false;
+                if (webView != null) webView.postDelayed(() -> { try { connectBillingClient(null); } catch (Throwable ignored) {} }, 4000L);
             }
         });
     }
@@ -769,6 +773,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             for (Purchase p : purchases) {
                 if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
                     acknowledgeAndNotifyPurchase(p);
+                } else if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
+                    deliverBillingResultToJs(false, VIP_SUB_ID, "", "Payment is pending. VIP unlocks automatically once Google Play confirms it.");
                 }
             }
         } else if (res.getResponseCode() != BillingClient.BillingResponseCode.USER_CANCELED) {
@@ -781,7 +787,14 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             AcknowledgePurchaseParams ack = AcknowledgePurchaseParams.newBuilder()
                 .setPurchaseToken(p.getPurchaseToken())
                 .build();
-            billingClient.acknowledgePurchase(ack, br -> {});
+            billingClient.acknowledgePurchase(ack, br -> {
+                if (br.getResponseCode() == BillingClient.BillingResponseCode.OK) {
+                    deliverBillingResultToJs(true, VIP_SUB_ID, p.getPurchaseToken(), "");
+                } else {
+                    deliverBillingResultToJs(false, VIP_SUB_ID, "", "Could not confirm the purchase with Google Play. Reopen the app to retry.");
+                }
+            });
+            return;
         }
         deliverBillingResultToJs(true, VIP_SUB_ID, p.getPurchaseToken(), "");
     }
@@ -1044,7 +1057,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.US) : "";
         String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.US) : "";
         if (VIRTUAL_HOST.equals(host)) return false;
-        if (host.contains("accounts.google.com") || host.contains("firebaseapp.com") || host.contains("googleapis.com")) return false;
+        if (host.equals("accounts.google.com") || host.equals("firebaseapp.com") || host.endsWith(".firebaseapp.com") || host.equals("googleapis.com") || host.endsWith(".googleapis.com")) return false;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
@@ -1161,7 +1174,22 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private void handleAzBack() {
         if (webView == null) { moveTaskToBack(true); return; }
         webView.evaluateJavascript("(function(){try{return window.__azHandleHardwareBack?window.__azHandleHardwareBack():false;}catch(e){return false;}})()", val -> {
-            if (!"true".equals(val)) moveTaskToBack(true);
+            if ("true".equals(val)) return;
+            // AZ_V223: legal pages have no JS back handler - navigate back instead of minimizing the app
+            String azUrl = webView != null ? webView.getUrl() : null;
+            String azPath = "";
+            try {
+                if (azUrl != null) {
+                    String azPp = Uri.parse(azUrl).getPath();
+                    if (azPp != null) azPath = azPp;
+                }
+            } catch (Exception ignored) {}
+            if (webView != null && (azPath.endsWith("/privacy.html") || azPath.endsWith("/terms.html") || azPath.endsWith("/delete-account.html"))) {
+                if (webView.canGoBack()) webView.goBack();
+                else webView.loadUrl("https://" + VIRTUAL_HOST + "/earn.html");
+                return;
+            }
+            moveTaskToBack(true);
         });
     }
 

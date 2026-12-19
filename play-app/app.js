@@ -27,7 +27,7 @@ import {
 
 // AZ_V220
 // AZ_V222
-const AZ_PLAY_APP_VERSION = '2.2.2';
+const AZ_PLAY_APP_VERSION = '2.2.3';
 if ((navigator.deviceMemory || 8) <= 4) document.documentElement.classList.add('az-lite');
 
 async function azJoinRequestTxn(tid, reqObj) {
@@ -2270,7 +2270,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.1.5';
+const AZ_APP_VERSION = '2.2.3'; // AZ_V223
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -2311,7 +2311,7 @@ function isAnyBlockingModalOpen() {
         'azRecorderSettingsModal', 'tourneyMatchModal', 'tourneyJoinModal',
         'tourneyRosterModal', 'azProfileEditorOverlay', 'azPlayerProfileOverlay',
         'azCustomDialogOverlay', 'azAvatarLightbox', 'azScreenshotLightbox', 'azPlayerScoutModal', 'refShareSheet', 'loginGateModal',
-        'azUniversalLoginOverlay', 'azRecLaunchCountdownOverlay'
+        'azUniversalLoginOverlay', 'azRecLaunchCountdownOverlay', 'azRankUpOverlay', 'azPreAdNoticeOverlay'
     ];
     for (const id of ids) {
         const el = document.getElementById(id);
@@ -5289,13 +5289,23 @@ let arenaAnnouncementDoc = { message: '', version: 0, updatedAt: 0 };
 let __azTourneyInitHydrated = false;
 // AZ_V222: instant launch (skeleton + cached cards)
 let __azTourneyServerLoaded = false;
+// AZ_V223: server-confirmed flag + last cached JSON (no redundant localStorage writes)
+let __azTourneyServerConfirmed = false;
+let __azTourneyCacheJson = '';
 function azTourneySkeletonHtml() {
     return "<div class=\"az-tsk-card\" aria-hidden=\"true\"><div class=\"az-tsk-banner\"></div><div class=\"az-tsk-body\"><div class=\"az-tsk-line lg w60\"></div><div class=\"az-tsk-line w40\"></div><div class=\"az-tsk-row\"><div class=\"az-tsk-box\"></div><div class=\"az-tsk-box\"></div></div><div class=\"az-tsk-line bar w100\"></div><div class=\"az-tsk-btn\"></div></div></div>";
 }
+let __azTourneyHtmlSaveTimer = 0;
 function azSaveTourneyHtmlCache(listEl, uid) {
-    try {
-        localStorage.setItem('az_cache_tournaments_html_v2', JSON.stringify({ uid: uid || '', at: Date.now(), html: listEl.innerHTML }));
-    } catch (e) {}
+    // AZ_V223: debounced; never cache a skeleton / empty list
+    if (__azTourneyHtmlSaveTimer) clearTimeout(__azTourneyHtmlSaveTimer);
+    __azTourneyHtmlSaveTimer = setTimeout(() => {
+        __azTourneyHtmlSaveTimer = 0;
+        try {
+            if (!listEl || !listEl.querySelector('.tourney-card')) return;
+            localStorage.setItem('az_cache_tournaments_html_v2', JSON.stringify({ uid: uid || '', at: Date.now(), html: listEl.innerHTML }));
+        } catch (e) {}
+    }, 1200);
 }
 let __azRulesInitHydrated = false;
 let __azAnnounceInitHydrated = false;
@@ -5460,15 +5470,27 @@ function initTournamentFirestoreListeners() {
     onSnapshot(collection(db, "tournaments"), (snap) => {
         const list = [];
         snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+        // AZ_V223: an empty snapshot served from the offline cache must never wipe real tournaments
+        const __azFromCache = Boolean(snap.metadata && snap.metadata.fromCache);
+        if (__azFromCache && list.length === 0 && tournaments.length > 0) return;
         const prevMap = new Map(tournaments.map(t => [t.id, t]));
         const myUid = auth.currentUser ? auth.currentUser.uid : '';
         tournaments = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        __azTourneyServerLoaded = true;
-        saveCache('az_cache_tournaments_v2', tournaments);
+        if (!__azFromCache || list.length > 0) __azTourneyServerLoaded = true;
+        if (!__azFromCache) __azTourneyServerConfirmed = true;
+        if (!__azFromCache || list.length > 0) {
+            try {
+                const __azTJson = JSON.stringify(tournaments);
+                if (__azTJson !== __azTourneyCacheJson) {
+                    __azTourneyCacheJson = __azTJson;
+                    localStorage.setItem('az_cache_tournaments_v2', __azTJson);
+                }
+            } catch (e) { console.warn('Unable to save az_cache_tournaments_v2 cache:', e); }
+        }
         try { localStorage.removeItem('az_cache_tournaments'); } catch (e) {}
 
         if (!__azTourneyInitHydrated) {
-            __azTourneyInitHydrated = true;
+            if (!__azFromCache) __azTourneyInitHydrated = true;
         } else {
             tournaments.forEach(t => {
                 const old = prevMap.get(t.id);
@@ -5772,7 +5794,7 @@ function renderTournamentHub() {
     }
     if (tournaments.length === 0) {
         listEl.classList.remove('az-t-prehydrate');
-        try { localStorage.removeItem('az_cache_tournaments_html_v2'); } catch (e) {}
+        if (__azTourneyServerConfirmed) { try { localStorage.removeItem('az_cache_tournaments_html_v2'); } catch (e) {} }
         listEl.innerHTML =
             '<div class="glass-panel" style="padding:32px 18px; text-align:center; border-radius:18px;">' +
                 '<div style="font-size:2rem; margin-bottom:6px;">🏆</div>' +
@@ -5796,9 +5818,20 @@ function renderTournamentHub() {
             '<line x1="94" y1="60" x2="116" y2="60"/>' +
         '</svg>';
 
+    // AZ_V223: skip identical rebuilds (users/profile/auth snapshots no longer repaint every card)
+    let __azSig = '';
+    try { __azSig = JSON.stringify([tournaments, myUid, (typeof isCurrentUserVip === 'function' && isCurrentUserVip()) ? 1 : 0]); } catch (e) { __azSig = ''; }
+    if (__azSig && listEl.dataset.azSig === __azSig && listEl.querySelector('.tourney-card')) {
+        listEl.classList.remove('az-t-prehydrate');
+        renderTournamentBracket();
+        if (typeof renderTournamentPrizesVault === 'function') renderTournamentPrizesVault();
+        return;
+    }
+
     listEl.innerHTML = '';
 
     tournaments.forEach((t) => {
+      try {
         const players = Array.isArray(t.players) ? t.players : [];
         const pendingReqs = Array.isArray(t.pendingRequests) ? t.pendingRequests : [];
         const maxP = Number(t.maxPlayers) || 8;
@@ -5978,8 +6011,12 @@ function renderTournamentHub() {
         });
 
         listEl.appendChild(card);
+      } catch (cardErr) {
+        console.warn('Tournament card skipped:', cardErr && cardErr.message ? cardErr.message : cardErr);
+      }
     });
 
+    listEl.dataset.azSig = listEl.querySelector('.tourney-card') ? __azSig : '';
     listEl.classList.remove('az-t-prehydrate');
     azSaveTourneyHtmlCache(listEl, myUid);
     renderTournamentBracket();
@@ -8769,8 +8806,12 @@ window.__azCloseTopSheetOnly = function() {
         'tourneyJoinModal',
         'tourneyRosterModal',
         'refShareSheet',
-        'loginGateModal'
+        'loginGateModal',
+        'azRankUpOverlay'
     ];
+    // AZ_V223: sponsor notice is a forced 2s countdown - swallow Back instead of minimizing / breaking the ad flow
+    const __azPreAdOv = document.getElementById('azPreAdNoticeOverlay');
+    if (__azPreAdOv && !__azPreAdOv.classList.contains('hidden')) return true;
     for (const id of simpleIds) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) {
@@ -9808,3 +9849,22 @@ function initSmart5MinInterstitialGuard() {
 setTimeout(initSmart5MinInterstitialGuard, 2200);
 /* AZ_SMART_5MIN_AD_GUARD_V2_1_1_END */
 
+/* AZ_V223_START: tournament list watchdogs */
+setTimeout(function () {
+    try {
+        const l = document.getElementById('tourneyCardsList');
+        if (l && l.classList.contains('az-t-prehydrate')) {
+            l.classList.remove('az-t-prehydrate'); // cached cards must never stay untappable
+            if (typeof renderTournamentHub === 'function') renderTournamentHub();
+        }
+    } catch (e) {}
+}, 4000);
+setTimeout(function () {
+    try {
+        if (!__azTourneyServerLoaded) { // offline + no cache: leave the skeleton
+            __azTourneyServerLoaded = true;
+            if (typeof renderTournamentHub === 'function') renderTournamentHub();
+        }
+    } catch (e) {}
+}, 12000);
+/* AZ_V223_END */

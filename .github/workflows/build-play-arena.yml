@@ -13,10 +13,10 @@ on:
     inputs:
       version_name:
         description: 'Version Name'
-        default: '2.2.2'
+        default: '2.2.3'
       version_code:
         description: 'Version Code'
-        default: '2220'
+        default: '2230'
 
 permissions:
   contents: write
@@ -58,8 +58,8 @@ jobs:
           echo "$AZ_KEYSTORE_BASE64" | base64 -d > android-keys/release.keystore
       - name: Generate AZ Carrom Arena Android Project
         env:
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.2.2' }}
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2220' }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.2.3' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2230' }}
           PLAY_ADMOB_APP_ID: ${{ secrets.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713' }}
           PLAY_ADMOB_REWARDED_ID: ${{ secrets.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917' }}
           PLAY_ADMOB_INTERSTITIAL_ID: ${{ secrets.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712' }}
@@ -83,8 +83,8 @@ jobs:
       - name: Publish Direct Download to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.version_name || '2.2.2' }}
-          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.2.2' }} (Play Ready)
+          tag_name: v${{ github.event.inputs.version_name || '2.2.3' }}
+          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.2.3' }} (Play Ready)
           body: |
             Direct downloads (Slim R8 Build • Circular Adaptive Icon • Floating Prizes Vault):
             - **AZ-Carrom-Arena.apk** — Direct Android install
