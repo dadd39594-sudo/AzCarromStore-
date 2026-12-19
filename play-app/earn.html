@@ -113,10 +113,7 @@
         <!-- PANEL 1: TOURNAMENT LIST -->
         <div id="tourneyListPanel">
             <div id="tourneyCardsList" class="tourney-cards-list">
-                <div class="earn-compact-card skeleton-card">
-                    <div class="skeleton ecc-skel-t" style="width:55%;"></div>
-                    <div class="skeleton ecc-skel-b" style="height:56px;"></div>
-                </div>
+                <div class="az-tsk-card" aria-hidden="true"><div class="az-tsk-banner"></div><div class="az-tsk-body"><div class="az-tsk-line lg w60"></div><div class="az-tsk-line w40"></div><div class="az-tsk-row"><div class="az-tsk-box"></div><div class="az-tsk-box"></div></div><div class="az-tsk-line bar w100"></div><div class="az-tsk-btn"></div></div></div>
             </div>
         </div>
 
@@ -399,6 +396,7 @@
         </a>
     </nav>
 
+    <script>/* AZ_V222 */(function(){try{var l=document.getElementById("tourneyCardsList");if(!l)return;var raw=localStorage.getItem("az_cache_tournaments_html_v2");if(!raw)return;var c=JSON.parse(raw);if(!c||!c.html)return;var p=null;try{p=JSON.parse(localStorage.getItem("az_cache_user_profile")||"null");}catch(e){}var u=(p&&p.uid)||"";if((c.uid||"")!==u)return;l.innerHTML=c.html;l.classList.add("az-t-prehydrate");}catch(e){}})();</script>
     <script type="module" src="app.js"></script>
 </body>
 </html>

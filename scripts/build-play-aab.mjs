@@ -11,8 +11,8 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.2.1').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2210').replace(/[^0-9]/g, '')) || 2210;
+const versionName = (process.env.APP_VERSION_NAME || '2.2.2').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2220').replace(/[^0-9]/g, '')) || 2220;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -1366,6 +1366,69 @@ svcJava = svcJava.replace(
   'private void launchCarromOrHome() {\n        try {\n            Intent home = new Intent(Intent.ACTION_MAIN);\n            home.addCategory(Intent.CATEGORY_HOME);\n            home.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);\n            startActivity(home);\n        } catch (Exception ignored) {}\n    }\n\n    private void runCountdownThenRecord('
 );
 permJava = permJava.replaceAll('com.azcarromstore.app', APP_ID);
+
+// AZ_V222_FULLSCREEN_CAPTURE_START
+// Android 14+ : record the entire screen by default (no "Share one app" confusion)
+function azWrapCaptureIntent(src) {
+  const re = /\.\s*createScreenCaptureIntent\s*\(\s*\)/g;
+  let out = '';
+  let last = 0;
+  let n = 0;
+  let m;
+  while ((m = re.exec(src)) !== null) {
+    let i = m.index - 1;
+    while (i >= 0 && /\s/.test(src[i])) i--;
+    const end = i + 1;
+    while (i >= 0) {
+      const c = src[i];
+      if (/[\w.$]/.test(c)) { i--; continue; }
+      if (c === ')' || c === ']') {
+        const open = c === ')' ? '(' : '[';
+        let depth = 0;
+        for (; i >= 0; i--) {
+          if (src[i] === c) depth++;
+          else if (src[i] === open) { depth--; if (depth === 0) break; }
+        }
+        i--;
+        continue;
+      }
+      break;
+    }
+    const start = i + 1;
+    out += src.slice(last, start) + 'azCaptureIntent(' + src.slice(start, end) + ')';
+    last = m.index + m[0].length;
+    n++;
+  }
+  out += src.slice(last);
+  if (n > 0) {
+    const helper = [
+      '',
+      '    private static android.content.Intent azCaptureIntent(android.media.projection.MediaProjectionManager m) {',
+      '        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {',
+      '            try { return m.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()); } catch (Throwable ignored) {}',
+      '        }',
+      '        return m.createScreenCaptureIntent();',
+      '    }',
+      ''
+    ].join('\n');
+    const lb = out.lastIndexOf('}');
+    out = out.slice(0, lb) + helper + out.slice(lb);
+  }
+  return { src: out, n: n };
+}
+{
+  const r1 = azWrapCaptureIntent(permJava);
+  const r2 = azWrapCaptureIntent(svcJava);
+  permJava = r1.src;
+  svcJava = r2.src;
+  if (r1.n + r2.n === 0) {
+    console.error('AZ_V222: createScreenCaptureIntent() not found in recorder sources.');
+    process.exit(1);
+  }
+  console.log('AZ_V222: full-screen default capture config applied to ' + (r1.n + r2.n) + ' call site(s).');
+}
+// AZ_V222_FULLSCREEN_CAPTURE_END
+
 
 fs.writeFileSync(`${JAVA_DIR}/ScreenRecordService.java`, svcJava, 'utf8');
 fs.writeFileSync(`${JAVA_DIR}/RecPermissionActivity.java`, permJava, 'utf8');

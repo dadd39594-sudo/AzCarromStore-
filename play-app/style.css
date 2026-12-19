@@ -11498,3 +11498,83 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
 #tourneyCardsList:empty::before { content: ""; display: block; height: 180px; border-radius: 18px; background: linear-gradient(100deg, rgba(148,163,184,.12) 30%, rgba(148,163,184,.26) 50%, rgba(148,163,184,.12) 70%); background-size: 220% 100%; animation: azSkeleton 1.3s ease-in-out infinite; }
 @keyframes azSkeleton { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .az-privacy-btn { display: block; width: 100%; margin: 10px 0; }
+
+
+/* AZ_V222_START — v2.2.2 UX & performance polish */
+html, body { scroll-behavior: auto !important; }
+
+/* Kill heavy backdrop blur (WebView scroll jank) — crisp semi-opaque dark surfaces instead */
+.top-header, .bottom-nav, .glass-panel, .tourney-card, .esports-card,
+.ec-banner-overlay-top .ec-game-tag, .ec-banner-overlay-top .tc-status-pill,
+.az-dialog-overlay, .fsp-buy-sheet, .az-rankup-overlay, .az-pprof-overlay,
+.az-pread-overlay, .az-scout-overlay, .az-avatar-lightbox, .az-shot-lightbox,
+.az-offline-overlay {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+}
+.az-dialog-overlay, .fsp-buy-sheet, .az-rankup-overlay, .az-pprof-overlay,
+.az-pread-overlay, .az-scout-overlay {
+    background-color: rgba(4, 7, 15, 0.88) !important;
+}
+.az-spa-view, .adm-swipe-page { overscroll-behavior-x: none; }
+
+/* Tournament shimmer skeleton (visible at 0ms) */
+.az-tsk-card {
+    position: relative; overflow: hidden; border-radius: 18px;
+    background: #0f1628; border: 1px solid rgba(56, 189, 248, 0.14);
+    margin: 0 0 14px; contain: layout paint;
+}
+.az-tsk-banner { height: 118px; background: #141c33; }
+.az-tsk-body { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.az-tsk-line { height: 12px; border-radius: 8px; background: #18213b; }
+.az-tsk-line.lg { height: 18px; }
+.az-tsk-line.bar { height: 8px; border-radius: 6px; }
+.az-tsk-line.w100 { width: 100%; }
+.az-tsk-line.w60 { width: 60%; }
+.az-tsk-line.w40 { width: 40%; }
+.az-tsk-row { display: flex; gap: 10px; }
+.az-tsk-box { flex: 1; height: 48px; border-radius: 12px; background: #18213b; }
+.az-tsk-btn { height: 44px; border-radius: 14px; background: #1b2745; }
+.az-tsk-card::after {
+    content: ''; position: absolute; top: 0; left: 0; width: 55%; height: 100%;
+    background: linear-gradient(100deg, transparent, rgba(120, 200, 255, 0.10), transparent);
+    transform: translateX(-100%); animation: azTskShimmer 1.2s linear infinite; will-change: transform;
+}
+@keyframes azTskShimmer { to { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .az-tsk-card::after { animation: none; } }
+html.light-mode .az-tsk-card { background: #e8edf6; border-color: rgba(2, 132, 199, 0.18); }
+html.light-mode .az-tsk-banner, html.light-mode .az-tsk-line,
+html.light-mode .az-tsk-box, html.light-mode .az-tsk-btn { background: #d6deee; }
+
+/* Cards painted from cache before the app boots are not tappable until hydrated */
+.az-t-prehydrate .cyber-btn, .az-t-prehydrate a, .az-t-prehydrate .tc-slots-row,
+.az-t-prehydrate .tc-share-mini, .az-t-prehydrate .ec-desc-toggle { pointer-events: none; }
+
+/* Joined badge (when no WhatsApp/Telegram link exists) */
+.ec-joined-badge {
+    width: 100%; text-align: center; padding: 11px 10px; border-radius: 14px;
+    font-weight: 800; font-size: 0.86rem; color: #34d399;
+    background: rgba(52, 211, 153, 0.10); border: 1px solid rgba(52, 211, 153, 0.35);
+}
+
+/* Google sign-in loading overlay */
+.az-signin-overlay {
+    position: fixed; inset: 0; z-index: 2147483000; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(4, 7, 15, 0.9); touch-action: none;
+}
+.az-signin-overlay.show { display: flex; }
+.az-signin-card {
+    width: min(300px, 82vw); padding: 22px 20px 18px; border-radius: 20px;
+    background: #0f172a; border: 1px solid rgba(56, 189, 248, 0.45);
+    text-align: center; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+}
+.az-signin-logo { font-size: 2rem; margin-bottom: 8px; }
+.az-signin-title { color: #ffffff; font-weight: 800; font-size: 1rem; margin-bottom: 14px; min-height: 1.3em; }
+.az-signin-track { height: 8px; border-radius: 99px; background: #1e293b; overflow: hidden; }
+.az-signin-fill {
+    height: 100%; width: 100%; border-radius: 99px; transform-origin: left center;
+    transform: scaleX(0); background: linear-gradient(90deg, #0284c7, #00f3ff);
+}
+.az-signin-sub { margin-top: 10px; font-size: 0.74rem; color: #94a3b8; }
+/* AZ_V222_END */

@@ -26,7 +26,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
 
 // AZ_V220
-const AZ_PLAY_APP_VERSION = '2.2.1';
+// AZ_V222
+const AZ_PLAY_APP_VERSION = '2.2.2';
 if ((navigator.deviceMemory || 8) <= 4) document.documentElement.classList.add('az-lite');
 
 async function azJoinRequestTxn(tid, reqObj) {
@@ -1872,7 +1873,7 @@ window.__azOnNativeGoogleToken = async function(idToken, errMsg) {
     }
 };
 
-function signInWithGoogleSmart(provider) {
+function __azSignInWithGoogleRaw(provider) {
     if (isNativeAndroidApp() && typeof window.AZAndroidBridge.startGoogleSignIn === 'function') {
         return new Promise((resolve, reject) => {
             __azNativeGoogleResolve = resolve;
@@ -1889,6 +1890,104 @@ function signInWithGoogleSmart(provider) {
     return signInWithPopup(auth, provider);
 }
 
+
+// AZ_V222: Sign-in loading overlay
+let __azSiBusy = false;
+let __azSiSeq = 0;
+let __azSiTimer = 0;
+let __azSiBackWrapped = false;
+
+function azSiEnsureOverlay() {
+    let el = document.getElementById('azSignInOverlay');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'azSignInOverlay';
+    el.className = 'az-signin-overlay';
+    el.innerHTML =
+        '<div class="az-signin-card">' +
+            '<div class="az-signin-logo">🎮</div>' +
+            '<div class="az-signin-title" id="azSignInTitle">Signing you in...</div>' +
+            '<div class="az-signin-track"><div class="az-signin-fill" id="azSignInFill"></div></div>' +
+            '<div class="az-signin-sub">Please wait a moment</div>' +
+        '</div>';
+    document.body.appendChild(el);
+    return el;
+}
+
+function azSiProgress(text, pct, seconds) {
+    const title = document.getElementById('azSignInTitle');
+    const fill = document.getElementById('azSignInFill');
+    if (title && text) title.textContent = text;
+    if (!fill) return;
+    fill.style.transition = 'transform ' + (seconds || 0.2) + 's cubic-bezier(0.1, 0.7, 0.2, 1)';
+    fill.style.transform = 'scaleX(' + pct + ')';
+}
+
+function azSiReset() {
+    __azSiBusy = false;
+    __azSiSeq++;
+    if (__azSiTimer) { clearTimeout(__azSiTimer); __azSiTimer = 0; }
+    const el = document.getElementById('azSignInOverlay');
+    if (el) el.classList.remove('show');
+    const fill = document.getElementById('azSignInFill');
+    if (fill) { fill.style.transition = 'none'; fill.style.transform = 'scaleX(0)'; }
+}
+
+function azSiShow() {
+    const el = azSiEnsureOverlay();
+    const fill = document.getElementById('azSignInFill');
+    if (fill) { fill.style.transition = 'none'; fill.style.transform = 'scaleX(0.06)'; }
+    el.classList.add('show');
+    void el.offsetWidth;
+    azSiProgress('Signing you in...', 0.6, 9);
+    // Android Back while the overlay is visible hides it immediately
+    if (!__azSiBackWrapped && typeof window.__azHandleHardwareBack === 'function') {
+        __azSiBackWrapped = true;
+        const origBack = window.__azHandleHardwareBack;
+        window.__azHandleHardwareBack = function () {
+            if (__azSiBusy) { azSiReset(); return true; }
+            return origBack.apply(this, arguments);
+        };
+    }
+}
+
+function azSiWaitProfile(deadline, seq) {
+    return new Promise(function (resolve) {
+        (function poll() {
+            try {
+                const u = auth.currentUser;
+                if (u && currentUserProfile && (!currentUserProfile.uid || currentUserProfile.uid === u.uid)) return resolve(true);
+            } catch (err) {}
+            if (!__azSiBusy || seq !== __azSiSeq || Date.now() > deadline) return resolve(false);
+            setTimeout(poll, 120);
+        })();
+    });
+}
+
+function signInWithGoogleSmart(provider) {
+    if (__azSiBusy) return Promise.resolve(null); // ignore double taps
+    __azSiBusy = true;
+    const seq = ++__azSiSeq;
+    const deadline = Date.now() + 25000;
+    azSiShow();
+    if (__azSiTimer) clearTimeout(__azSiTimer);
+    __azSiTimer = setTimeout(function () { if (seq === __azSiSeq) azSiReset(); }, 25000);
+    return __azSignInWithGoogleRaw(provider).then(async function (cred) {
+        if (__azSiBusy && seq === __azSiSeq) {
+            azSiProgress('Loading profile...', 0.92, 6);
+            await azSiWaitProfile(deadline, seq);
+            if (seq === __azSiSeq) {
+                azSiProgress('', 1, 0.15);
+                await new Promise(function (r) { setTimeout(r, 180); });
+                if (seq === __azSiSeq) azSiReset();
+            }
+        }
+        return cred;
+    }, function (err) {
+        if (seq === __azSiSeq) azSiReset();
+        throw err;
+    });
+}
 
 async function __azSafeTimeFetch(url, opts) {
     if (isNativeAndroidApp() && typeof window.AZAndroidBridge.getServerTimeMs === 'function') {
@@ -2277,7 +2376,7 @@ const AZGpuLayerEngine = (() => {
 // Engine 3: 60/120Hz Velocity-Scaled Compositor Physics Engine (Zero Sync Reflow)
 const AZPhysicsEngine = (() => {
     const stateMap = new WeakMap();
-    const SPRING_CURVE = 'cubic-bezier(0.2, 0.9, 0.25, 1)';
+    const SPRING_CURVE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
     const getState = (el) => {
         let st = stateMap.get(el);
@@ -2321,9 +2420,9 @@ const AZPhysicsEngine = (() => {
             const targetPct = -targetIdx * 100;
             const remFrac = Math.min(1.5, Math.abs(targetPct - currentPct) / 100);
             const v = Math.abs(Number(velocityPxPerMs) || 0);
-            if (v >= 0.85) return Math.round(125 + remFrac * 35);
-            if (v >= 0.45) return Math.round(145 + remFrac * 45);
-            return Math.round(165 + remFrac * 55);
+            if (v >= 0.85) return Math.round(170 + remFrac * 30);
+            if (v >= 0.45) return Math.round(190 + remFrac * 30);
+            return Math.round(210 + remFrac * 30);
         },
         animateTo(el, targetIdx, opts = {}) {
             const st = getState(el);
@@ -2387,6 +2486,41 @@ window.AZV12Engine = {
 };
 
 // Engine 4: Telegram/WhatsApp-Grade Diagonal & Rapid-Flick Gesture Engine
+// AZ_V222: scroll the active tab button into view (top tab bar / bottom nav) after a page switch
+function azRevealActiveTabs() {
+    requestAnimationFrame(function () {
+        ['.adm-tab-btn.active', '.adm-sub-tabs .active', '.bottom-nav .active'].forEach(function (sel) {
+            try {
+                const el = document.querySelector(sel);
+                if (!el) return;
+                let p = el.parentElement;
+                while (p && p !== document.body) {
+                    if (p.scrollWidth > p.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(p).overflowX)) break;
+                    p = p.parentElement;
+                }
+                if (!p || p === document.body) return;
+                const pr = p.getBoundingClientRect();
+                const er = el.getBoundingClientRect();
+                const left = p.scrollLeft + (er.left - pr.left) - (pr.width - er.width) / 2;
+                p.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+            } catch (err) {}
+        });
+    });
+}
+
+// AZ_V222: nearest horizontally scrollable ancestor (e.g. bracket, chips bar)
+function azFindHScroller(target, stopEl) {
+    let el = target && target.nodeType === 1 ? target : (target ? target.parentElement : null);
+    while (el && el !== stopEl && el !== document.body) {
+        if (el.scrollWidth > el.clientWidth + 2) {
+            const ox = getComputedStyle(el).overflowX;
+            if (ox === 'auto' || ox === 'scroll') return el;
+        }
+        el = el.parentElement;
+    }
+    return null;
+}
+
 function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, onCommitIndex, extraBlockCheck }) {
     if (!viewportEl || !innerEl || viewportEl.dataset.lockedPager === '1') return;
     viewportEl.dataset.lockedPager = '1';
@@ -2395,67 +2529,63 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         if (viewportEl.scrollLeft !== 0) viewportEl.scrollLeft = 0;
     }, { passive: true });
 
+    const HARD_BLOCK =
+        'input, textarea, select, [contenteditable="true"], ' +
+        '.prod-color-slider, .palette-slider-track, .tb-stage-wrap, .pe-frame-slider, ' +
+        '.az-scout-overlay, .az-shot-lightbox';
+
     let activeTouchId = null;
-    let startX = 0;
-    let startY = 0;
-    let lastX = 0;
-    let lastY = 0;
-    let startTime = 0;
-    let startIdx = 0;
-    let dragOriginPct = 0;
-    let currentPct = 0;
-    let dragRafId = 0;
+    let startX = 0, startY = 0, lastX = 0, lastY = 0;
+    let startTime = 0, startIdx = 0;
+    let dragOriginPct = 0, currentPct = 0, dragRafId = 0;
     let mode = 'idle'; // idle | undecided | horizontal | vertical | blocked
-    const samples = []; // Rolling 75ms velocity tracker
+    let hScroller = null, hsLeftAvail = false, hsRightAvail = false;
+    const samples = [];
 
     const clampIdx = (i) => Math.max(0, Math.min(pageCount - 1, Number(i) || 0));
     const getPageWidth = () => Math.max(1, viewportEl.clientWidth || window.innerWidth || 1);
-
-    const cancelDragRaf = () => {
-        if (dragRafId) {
-            cancelAnimationFrame(dragRafId);
-            dragRafId = 0;
-        }
-    };
+    const cancelDragRaf = () => { if (dragRafId) { cancelAnimationFrame(dragRafId); dragRafId = 0; } };
 
     const pushSample = (x, now) => {
-        samples.push({ x, t: now });
-        const cutoff = now - 75;
-        while (samples.length > 2 && samples[0].t < cutoff) {
-            samples.shift();
-        }
+        samples.push({ x: x, t: now });
+        const cutoff = now - 90;
+        while (samples.length > 2 && samples[0].t < cutoff) samples.shift();
     };
-
     const computeRecentVelocity = (now) => {
         if (samples.length < 2) {
-            const dt = Math.max(1, now - startTime);
-            return (lastX - startX) / dt;
+            return (lastX - startX) / Math.max(1, now - startTime);
         }
         const first = samples[0];
         const last = samples[samples.length - 1];
-        const dt = Math.max(8, last.t - first.t);
-        return (last.x - first.x) / dt; // signed px/ms
+        return (last.x - first.x) / Math.max(8, last.t - first.t); // signed px/ms
     };
 
     const shouldBlockStart = (target) => {
         if (typeof extraBlockCheck === 'function' && extraBlockCheck()) return true;
-        if (isEditableElement(document.activeElement)) return true;
-        if (hasActiveTextSelection()) return true;
-        if (target && target.closest(
-            'input, textarea, select, [contenteditable="true"], ' +
-            '.prod-color-slider, .palette-slider-track, .filter-chips-bar, .offer-tag-presets, ' +
-            '.tb-stage-wrap, .adm-sub-tabs, .tourney-mode-tabs, .pe-frame-slider, .pe-avatar-grid-4, .pe-frame-grid-4, ' +
-            '.az-scout-overlay, .az-shot-lightbox'
-        )) return true;
+        if (target && target.closest && target.closest(HARD_BLOCK)) return true;
         return false;
     };
-
-    const findTrackedTouch = (touchList) => {
-        if (!touchList) return null;
-        for (let i = 0; i < touchList.length; i++) {
-            if (touchList[i].identifier === activeTouchId) return touchList[i];
-        }
+    // Inner horizontal scroller (bracket / chips) only wins while it can still scroll in that direction
+    const innerCanScroll = (dx) => {
+        if (!hScroller) return false;
+        return dx > 0 ? hsLeftAvail : hsRightAvail;
+    };
+    const findTrackedTouch = (list) => {
+        if (!list) return null;
+        for (let i = 0; i < list.length; i++) if (list[i].identifier === activeTouchId) return list[i];
         return null;
+    };
+
+    // Velocity-aware decision: quick flick OR slow drag past ~25% width.
+    const decideDir = (totalDx, totalDy, dt, recentVel, w) => {
+        const absDx = Math.abs(totalDx);
+        const absDy = Math.abs(totalDy);
+        if (absDx < absDy) return 0;
+        const v = Math.max(absDx / Math.max(1, dt), Math.abs(recentVel));
+        const quickFlick = absDx >= 35 && v >= 0.30;
+        const farDrag = absDx >= Math.min(90, w * 0.25);
+        if (!quickFlick && !farDrag) return 0;
+        return totalDx < 0 ? 1 : -1;
     };
 
     const commitTo = (nextIdx, velocityPxPerMs) => {
@@ -2467,9 +2597,10 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         if (typeof onCommitIndex === 'function') {
             onCommitIndex(safeIdx, changed, { durationMs, handledTransform: true });
         }
+        if (changed) azRevealActiveTabs();
     };
 
-    const finishDrag = (e, cancelled = false) => {
+    const finishDrag = (e, cancelled) => {
         cancelDragRaf();
         const now = Date.now();
         const endTouch = e && e.changedTouches ? findTrackedTouch(e.changedTouches) : null;
@@ -2478,48 +2609,39 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
             lastY = endTouch.clientY;
             pushSample(lastX, now);
         }
-
         const totalDx = lastX - startX;
         const totalDy = lastY - startY;
-        const absDx = Math.abs(totalDx);
-        const absDy = Math.abs(totalDy);
         const dt = Math.max(1, now - startTime);
         const prevMode = mode;
+        const wasHScroller = hScroller;
 
         mode = 'idle';
         activeTouchId = null;
 
-        // Fast-Flick Rescue: If user flicked super fast ("ফট করে") before touchmove even locked
-        if (!cancelled && prevMode === 'undecided') {
-            if (dt < 260 && absDx >= 26 && absDx >= absDy * 0.78) {
-                const w = getPageWidth();
+        const w = getPageWidth();
+        const vel = computeRecentVelocity(now);
+
+        // Very fast flick that ended before the direction lock ran
+        if (prevMode === 'undecided') {
+            hScroller = null;
+            if (cancelled) return;
+            if (wasHScroller && ((totalDx > 0 && hsLeftAvail) || (totalDx < 0 && hsRightAvail))) return;
+            if (Math.abs(totalDx) < Math.abs(totalDy) * 1.2) return;
+            const dir = decideDir(totalDx, totalDy, dt, vel, w);
+            if (dir !== 0) {
                 currentPct = AZPhysicsEngine.readVisualPct(innerEl, w, startIdx);
-                const step = totalDx < 0 ? 1 : -1;
-                commitTo(startIdx + step, totalDx / dt);
+                commitTo(startIdx + dir, totalDx / dt);
             }
             return;
         }
-
+        hScroller = null;
         if (prevMode !== 'horizontal') return;
 
-        const w = getPageWidth();
-        const vel = computeRecentVelocity(now); // signed px/ms
-        const absVel = Math.abs(vel);
         let nextIdx = startIdx;
-
         if (!cancelled) {
-            const distRatio = absDx / w;
-            const fastFlick = absVel >= 0.28 && absDx >= 22;
-            const medFlick = absVel >= 0.16 && absDx >= 42;
-            const pulledFar = distRatio >= 0.18;
-
-            if (fastFlick || medFlick || pulledFar) {
-                // Use release velocity direction for snappy flicks, or drag direction for slow pulls
-                const dir = absVel >= 0.24 ? (vel < 0 ? 1 : -1) : (totalDx < 0 ? 1 : -1);
-                nextIdx = clampIdx(startIdx + dir);
-            }
+            const dir = decideDir(totalDx, totalDy, dt, vel, w);
+            if (dir !== 0) nextIdx = clampIdx(startIdx + dir);
         }
-
         commitTo(nextIdx, vel);
     };
 
@@ -2529,10 +2651,7 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
             mode = 'blocked';
             return;
         }
-        if (shouldBlockStart(e.target)) {
-            mode = 'blocked';
-            return;
-        }
+        if (shouldBlockStart(e.target)) { mode = 'blocked'; return; }
         cancelDragRaf();
         const t = e.touches[0];
         const now = Date.now();
@@ -2544,83 +2663,72 @@ function attachLockedOnePagePager({ viewportEl, innerEl, pageCount, getIndex, on
         currentPct = -startIdx * 100;
         samples.length = 0;
         pushSample(startX, now);
+        hScroller = azFindHScroller(e.target, viewportEl);
+        if (hScroller) {
+            const max = hScroller.scrollWidth - hScroller.clientWidth;
+            hsLeftAvail = hScroller.scrollLeft > 1;
+            hsRightAvail = hScroller.scrollLeft < max - 1;
+        }
         mode = 'undecided';
     }, { passive: true });
 
-    // Non-passive ONLY to lock out vertical scroll once diagonal/horizontal swipe wins at 6px
+    // Passive: vertical native scrolling is never delayed (touch-action: pan-y does the axis split)
     viewportEl.addEventListener('touchmove', (e) => {
         if (mode === 'blocked' || mode === 'idle' || mode === 'vertical') return;
         const t = findTrackedTouch(e.touches);
         if (!t) return;
-
         const now = Date.now();
         lastX = t.clientX;
         lastY = t.clientY;
+        pushSample(lastX, now);
         const dx = lastX - startX;
         const dy = lastY - startY;
         const absDx = Math.abs(dx);
         const absDy = Math.abs(dy);
 
         if (mode === 'undecided') {
-            if (absDx < 6 && absDy < 6) return;
-            if (hasActiveTextSelection() || isEditableElement(document.activeElement)) {
-                mode = 'blocked';
-                return;
-            }
-            // Natural thumb-arc diagonal unlock: up to ~52 degrees locks horizontal cleanly;
-            // steeper vertical pulls immediately hand off to native 120Hz vertical scroll.
-            if (absDx >= absDy * 0.78) {
+            if (absDx < 5 && absDy < 5) return;
+            if (absDx >= absDy * 1.2) {
+                if (innerCanScroll(dx)) { mode = 'blocked'; return; }
                 const w = getPageWidth();
                 mode = 'horizontal';
-                // Seamless mid-flight interruption: catch live visual position right under finger
                 dragOriginPct = AZPhysicsEngine.isAnimating(innerEl)
                     ? AZPhysicsEngine.readVisualPct(innerEl, w, startIdx)
                     : (-startIdx * 100);
                 currentPct = dragOriginPct;
                 AZPhysicsEngine.beginDrag(innerEl);
-            } else {
+            } else if (absDy > absDx && absDy >= 8) {
                 mode = 'vertical';
                 return;
+            } else {
+                return; // ambiguous diagonal — wait for a clearer direction
             }
         }
 
         if (mode === 'horizontal') {
-            if (e.cancelable) e.preventDefault();
-            pushSample(lastX, now);
             const w = getPageWidth();
-            let adjDx = Math.max(-w, Math.min(w, dx));
-            // Rubber-band edge damping at first & last page
+            const adjDx = Math.max(-w, Math.min(w, dx));
             const rawTargetPct = dragOriginPct + ((adjDx / w) * 100);
             const minPct = -(pageCount - 1) * 100;
-            if (rawTargetPct > 0) {
-                currentPct = rawTargetPct * 0.24;
-            } else if (rawTargetPct < minPct) {
-                currentPct = minPct + ((rawTargetPct - minPct) * 0.24);
-            } else {
-                currentPct = rawTargetPct;
-            }
-
+            if (rawTargetPct > 0) currentPct = rawTargetPct * 0.24;
+            else if (rawTargetPct < minPct) currentPct = minPct + ((rawTargetPct - minPct) * 0.24);
+            else currentPct = rawTargetPct;
             if (!dragRafId) {
                 dragRafId = requestAnimationFrame(() => {
                     dragRafId = 0;
-                    if (mode === 'horizontal') {
-                        AZPhysicsEngine.setDragPct(innerEl, currentPct);
-                    }
+                    if (mode === 'horizontal') AZPhysicsEngine.setDragPct(innerEl, currentPct);
                 });
             }
         }
-    }, { passive: false });
+    }, { passive: true });
 
     viewportEl.addEventListener('touchend', (e) => {
         if (activeTouchId !== null && findTrackedTouch(e.touches)) return;
         finishDrag(e, false);
     }, { passive: true });
-
     viewportEl.addEventListener('touchcancel', (e) => finishDrag(e, true), { passive: true });
 
-    window.addEventListener('blur', () => {
-        if (mode === 'horizontal') finishDrag(null, true);
-    });
+    window.addEventListener('blur', () => { if (mode === 'horizontal') finishDrag(null, true); });
     document.addEventListener('visibilitychange', () => {
         if (document.hidden && mode === 'horizontal') finishDrag(null, true);
     });
@@ -5179,6 +5287,16 @@ let tournaments = [];
 let tourneyRulesDoc = { version: 0, rules: [], lastChangeSummary: '', updatedAt: 0 };
 let arenaAnnouncementDoc = { message: '', version: 0, updatedAt: 0 };
 let __azTourneyInitHydrated = false;
+// AZ_V222: instant launch (skeleton + cached cards)
+let __azTourneyServerLoaded = false;
+function azTourneySkeletonHtml() {
+    return "<div class=\"az-tsk-card\" aria-hidden=\"true\"><div class=\"az-tsk-banner\"></div><div class=\"az-tsk-body\"><div class=\"az-tsk-line lg w60\"></div><div class=\"az-tsk-line w40\"></div><div class=\"az-tsk-row\"><div class=\"az-tsk-box\"></div><div class=\"az-tsk-box\"></div></div><div class=\"az-tsk-line bar w100\"></div><div class=\"az-tsk-btn\"></div></div></div>";
+}
+function azSaveTourneyHtmlCache(listEl, uid) {
+    try {
+        localStorage.setItem('az_cache_tournaments_html_v2', JSON.stringify({ uid: uid || '', at: Date.now(), html: listEl.innerHTML }));
+    } catch (e) {}
+}
 let __azRulesInitHydrated = false;
 let __azAnnounceInitHydrated = false;
 let __azActiveBracketTourneyId = '';
@@ -5330,7 +5448,8 @@ function compressLogoFileToDataUrl(file) {
 }
 
 function initTournamentFirestoreListeners() {
-    const cachedT = loadCache('az_cache_tournaments');
+    let cachedT = loadCache('az_cache_tournaments_v2');
+    if (!Array.isArray(cachedT)) cachedT = loadCache('az_cache_tournaments');
     if (Array.isArray(cachedT)) tournaments = cachedT;
     const cachedR = loadCache('az_cache_tourney_rules');
     if (cachedR && typeof cachedR === 'object') tourneyRulesDoc = cachedR;
@@ -5344,7 +5463,9 @@ function initTournamentFirestoreListeners() {
         const prevMap = new Map(tournaments.map(t => [t.id, t]));
         const myUid = auth.currentUser ? auth.currentUser.uid : '';
         tournaments = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-        saveCache('az_cache_tournaments', tournaments);
+        __azTourneyServerLoaded = true;
+        saveCache('az_cache_tournaments_v2', tournaments);
+        try { localStorage.removeItem('az_cache_tournaments'); } catch (e) {}
 
         if (!__azTourneyInitHydrated) {
             __azTourneyInitHydrated = true;
@@ -5395,7 +5516,11 @@ function initTournamentFirestoreListeners() {
 
         renderTournamentHub();
         renderAdminTournamentAll();
-    }, (err) => console.warn('Tournaments listener warning:', err.code || err.message));
+    }, (err) => {
+        console.warn('Tournaments listener warning:', err.code || err.message);
+        __azTourneyServerLoaded = true;
+        try { renderTournamentHub(); } catch (e) {}
+    });
 
     // 2. Live Rules Listener
     onSnapshot(doc(db, "settings", "tournamentRules"), (snap) => {
@@ -5639,7 +5764,15 @@ function renderTournamentHub() {
     }
     if (!listEl) return;
 
+    if (!isAuthResolved && listEl.classList.contains('az-t-prehydrate')) return;
+    if (tournaments.length === 0 && !__azTourneyServerLoaded) {
+        listEl.classList.remove('az-t-prehydrate');
+        listEl.innerHTML = azTourneySkeletonHtml();
+        return;
+    }
     if (tournaments.length === 0) {
+        listEl.classList.remove('az-t-prehydrate');
+        try { localStorage.removeItem('az_cache_tournaments_html_v2'); } catch (e) {}
         listEl.innerHTML =
             '<div class="glass-panel" style="padding:32px 18px; text-align:center; border-radius:18px;">' +
                 '<div style="font-size:2rem; margin-bottom:6px;">🏆</div>' +
@@ -5766,18 +5899,23 @@ function renderTournamentHub() {
         };
 
         let topActionHtml = '';
+        // AZ_V222: not joined => ONLY Join Now (no WhatsApp/Telegram). Joined => contact buttons (or Joined badge).
+        const joinedActionHtml = () => {
+            const row = buildContactRowHtml();
+            return row || '<div class="ec-joined-badge">✅ Joined</div>';
+        };
         if (st === 'open') {
             if (isJoined) {
-                topActionHtml = buildContactRowHtml();
+                topActionHtml = joinedActionHtml();
             } else if (myPendingReq) {
-                topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn task-pending ec-primary-full t-pending-dm-btn">⏳ Pending • Support</button>' + buildContactRowHtml();
+                topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn task-pending ec-primary-full t-pending-dm-btn">⏳ Pending • Support</button>';
             } else {
-                topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn watch-ad ec-primary-full t-join-trigger">' + escapeHtml(joinBtnLabel) + '</button>' + buildContactRowHtml();
+                topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn watch-ad ec-primary-full t-join-trigger">' + escapeHtml(joinBtnLabel) + '</button>';
             }
         } else if (st === 'live') {
             topActionHtml = isJoined
-                ? buildContactRowHtml()
-                : ('<button type="button" class="cyber-btn ecc-action-btn claim-ready ec-primary-full t-open-bracket-btn">⚔️ Live Bracket</button>' + buildContactRowHtml());
+                ? joinedActionHtml()
+                : '<button type="button" class="cyber-btn ecc-action-btn claim-ready ec-primary-full t-open-bracket-btn">⚔️ Live Bracket</button>';
         } else {
             topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn ec-primary-full t-open-bracket-btn">🏆 View Results</button>';
         }
@@ -5842,6 +5980,8 @@ function renderTournamentHub() {
         listEl.appendChild(card);
     });
 
+    listEl.classList.remove('az-t-prehydrate');
+    azSaveTourneyHtmlCache(listEl, myUid);
     renderTournamentBracket();
     if (typeof renderTournamentPrizesVault === 'function') renderTournamentPrizesVault();
 }
