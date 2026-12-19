@@ -2272,6 +2272,7 @@ function loadDataFromFirestore() {
         snapshot.forEach(d => socialLinks.push({ id: d.id, ...d.data() }));
         saveCache('az_cache_socials', socialLinks);
         renderFloatingSocials();
+        if (typeof azRefreshContactIcons === 'function') azRefreshContactIcons();
         if (document.getElementById('adminSocialList')) {
             renderAdminSocials();
             renderAdminCosmeticsList();
@@ -5933,20 +5934,11 @@ function renderTournamentHub() {
             ? '<div class="tc-champ-banner">👑 Champion: ' + escapeHtml(t.winner.name || 'Winner') + ' (' + escapeHtml(t.winner.carromUid || '') + ')</div>'
             : '';
 
-        const buildContactRowHtml = () => {
-            if (!waHref && !tgHref) return '';
-            return '<div class="ec-contact-icons">' +
-                (waHref ? azContactBtnHtml('whatsapp', waHref) : '') +
-                (tgHref ? azContactBtnHtml('telegram', tgHref) : '') +
-            '</div>';
-        };
+        const buildContactRowHtml = () => azBuildTourneyContactsHtml(t, waHref, tgHref);
 
         let topActionHtml = '';
         // AZ_V222: not joined => ONLY Join Now (no WhatsApp/Telegram). Joined => contact buttons (or Joined badge).
-        const joinedActionHtml = () => {
-            const row = buildContactRowHtml();
-            return '<div class="ec-joined-row"><div class="ec-joined-badge">Joined</div>' + row + '</div>';
-        };
+        const joinedActionHtml = () => buildContactRowHtml();
         if (st === 'open') {
             if (isJoined) {
                 topActionHtml = joinedActionHtml();
@@ -7156,6 +7148,10 @@ function setupAdminTournamentManager() {
                 schedule: (document.getElementById('tStartTime')?.value || '').trim() + ((document.getElementById('tEndTime')?.value || '').trim() ? (' – ' + (document.getElementById('tEndTime')?.value || '').trim()) : ''),
                 contactWa: (document.getElementById('tContactWa')?.value || '').trim(),
                 contactTg: (document.getElementById('tContactTg')?.value || '').trim(),
+                contactFb: (document.getElementById('tContactFb')?.value || '').trim(),
+                contactIg: (document.getElementById('tContactIg')?.value || '').trim(),
+                contactYt: (document.getElementById('tContactYt')?.value || '').trim(),
+                contactOther: (document.getElementById('tContactOther')?.value || '').trim(),
                 bannerUrl: (document.getElementById('tBannerUrl')?.value || '').trim(),
                 sponsorName: (document.getElementById('tSponsorName')?.value || '').trim(),
                 entryFee: (document.getElementById('tEntryFee')?.value || 'Free').trim(),
@@ -7665,6 +7661,10 @@ function editTournament(id) {
     if (document.getElementById('tEndTime')) document.getElementById('tEndTime').value = t.endTime || '';
     if (document.getElementById('tContactWa')) document.getElementById('tContactWa').value = t.contactWa || '';
     if (document.getElementById('tContactTg')) document.getElementById('tContactTg').value = t.contactTg || '';
+    if (document.getElementById('tContactFb')) document.getElementById('tContactFb').value = t.contactFb || '';
+    if (document.getElementById('tContactIg')) document.getElementById('tContactIg').value = t.contactIg || '';
+    if (document.getElementById('tContactYt')) document.getElementById('tContactYt').value = t.contactYt || '';
+    if (document.getElementById('tContactOther')) document.getElementById('tContactOther').value = t.contactOther || '';
     document.getElementById('tSponsorName').value = t.sponsorName || '';
     const bUrlEl = document.getElementById('tBannerUrl');
     if (bUrlEl) bUrlEl.value = t.bannerUrl || t.sponsorLogo || '';
@@ -10018,3 +10018,170 @@ function azContactBtnHtml(kind, href) {
         : '<span class="ecc-ci-fb">' + fb + '</span>';
     return '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer" class="ecc-ci ' + (isWa ? 'wa' : 'tg') + (img ? ' has-img' : '') + '" aria-label="' + label + '" title="' + label + '">' + inner + '</a>';
 }
+
+/* AZ_V224C_TAIL */
+function azDetectLinkKind(url) {
+    const u = String(url || '').toLowerCase();
+    if (/(wa\.me|whatsapp)/i.test(u)) return 'whatsapp';
+    if (/(t\.me|telegram|tg:\/\/)/i.test(u)) return 'telegram';
+    if (/(facebook\.com|fb\.com|fb\.me|m\.me)/i.test(u)) return 'facebook';
+    if (/(instagram\.com|instagr\.am)/i.test(u)) return 'instagram';
+    if (/(youtube\.com|youtu\.be)/i.test(u)) return 'youtube';
+    if (/(discord\.gg|discord\.com)/i.test(u)) return 'discord';
+    if (/(x\.com|twitter\.com)/i.test(u)) return 'twitter';
+    return 'other';
+}
+
+function azNormalizeSocialUrl(kind, rawVal) {
+    let s = String(rawVal || '').trim();
+    if (!s) return '';
+    if (/^(javascript|data|vbscript):/i.test(s)) return '';
+    if (/^https?:\/\//i.test(s)) return s;
+    if (kind === 'facebook') {
+        if (/^(www\.)?(facebook\.com|fb\.com|fb\.me|m\.me)/i.test(s)) return 'https://' + s;
+        return 'https://facebook.com/' + s.replace(/^@/, '');
+    }
+    if (kind === 'instagram') {
+        if (/^(www\.)?(instagram\.com|instagr\.am)/i.test(s)) return 'https://' + s;
+        return 'https://instagram.com/' + s.replace(/^@/, '');
+    }
+    if (kind === 'youtube') {
+        if (/^(www\.)?(youtube\.com|youtu\.be)/i.test(s)) return 'https://' + s;
+        return 'https://youtube.com/' + (s.startsWith('@') ? s : '@' + s);
+    }
+    if (/^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(s)) return 'https://' + s;
+    return '';
+}
+
+function azSocialIconUrlV2(kind, href) {
+    try {
+        const list = Array.isArray(socialLinks) ? socialLinks : [];
+        if (!list.length) return '';
+        const pats = {
+            whatsapp: /(wa\.me|whatsapp)/i,
+            telegram: /(t\.me|telegram|tg:\/\/)/i,
+            facebook: /(facebook|fb\.com|fb\.me|m\.me)/i,
+            instagram: /(instagram|instagr\.am|insta)/i,
+            youtube: /(youtube|youtu\.be)/i,
+            discord: /discord/i,
+            twitter: /(twitter|x\.com)/i
+        };
+        const re = pats[kind];
+        if (re) {
+            const hit = list.find(l => l && l.img && re.test(String(l.url || '') + ' ' + String(l.name || l.title || l.label || '')));
+            if (hit) return String(hit.img);
+        }
+        try {
+            const host = new URL(href).hostname.replace(/^www\./i, '').toLowerCase();
+            const root = host.split('.')[0] || '';
+            if (root && root.length >= 2) {
+                const hit2 = list.find(l => l && l.img && (String(l.url || '') + ' ' + String(l.name || l.title || l.label || '')).toLowerCase().includes(root));
+                if (hit2) return String(hit2.img);
+            }
+        } catch (e1) {}
+        return '';
+    } catch (e) { return ''; }
+}
+
+function azContactBtnHtmlV2(kind, href) {
+    const meta = {
+        whatsapp: { cls: 'wa', sym: 'wa', lbl: 'WhatsApp' },
+        telegram: { cls: 'tg', sym: 'tg', lbl: 'Telegram' },
+        facebook: { cls: 'fb', sym: 'fb', lbl: 'Facebook' },
+        instagram: { cls: 'ig', sym: 'ig', lbl: 'Instagram' },
+        youtube: { cls: 'yt', sym: 'yt', lbl: 'YouTube' },
+        discord: { cls: 'dc', sym: 'link', lbl: 'Discord' },
+        twitter: { cls: 'tw', sym: 'link', lbl: 'X' },
+        other: { cls: 'other', sym: 'link', lbl: 'Link' }
+    }[kind] || { cls: 'other', sym: 'link', lbl: 'Link' };
+
+    const fb = azIc(meta.sym);
+    const img = azSocialIconUrlV2(kind, href);
+    const inner = img
+        ? '<img src="' + escapeHtml(img) + '" alt="" onerror="this.style.display=\'none\';if(this.parentElement)this.parentElement.classList.remove(\'has-img\');if(this.nextElementSibling)this.nextElementSibling.style.display=\'inline-flex\';"><span class="ecc-ci-fb" style="display:none">' + fb + '</span>'
+        : '<span class="ecc-ci-fb">' + fb + '</span>';
+    return '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer" data-az-kind="' + meta.cls + '" data-az-plat="' + kind + '" class="ecc-ci ' + meta.cls + (img ? ' has-img' : '') + '" aria-label="' + meta.lbl + '" title="' + meta.lbl + '">' + inner + '</a>';
+}
+
+function azBuildTourneyContactsHtml(t, waHref, tgHref) {
+    const items = [];
+    const seen = new Set();
+    const pushItem = (kind, href) => {
+        if (!href || seen.has(href)) return;
+        seen.add(href);
+        items.push({ kind, href });
+    };
+    pushItem('whatsapp', waHref);
+    pushItem('telegram', tgHref);
+    pushItem('facebook', azNormalizeSocialUrl('facebook', t.contactFb || ''));
+    pushItem('instagram', azNormalizeSocialUrl('instagram', t.contactIg || ''));
+    pushItem('youtube', azNormalizeSocialUrl('youtube', t.contactYt || ''));
+    const rawOther = String(t.contactOther || '').trim();
+    if (rawOther) {
+        rawOther.split(/[\n,]+/).forEach((part) => {
+            const href = azNormalizeSocialUrl('other', part);
+            if (href) pushItem(azDetectLinkKind(href), href);
+        });
+    }
+    if (!items.length) return '';
+    return '<div class="ec-contact-icons">' + items.map(it => azContactBtnHtmlV2(it.kind, it.href)).join('') + '</div>';
+}
+
+function azRefreshContactIcons() {
+    try {
+        document.querySelectorAll('a.ecc-ci[data-az-plat]').forEach((a) => {
+            if (a.querySelector('img')) return;
+            const kind = a.getAttribute('data-az-plat') || 'other';
+            const href = a.getAttribute('href') || '';
+            const imgUrl = azSocialIconUrlV2(kind, href);
+            if (!imgUrl) return;
+            const fb = a.querySelector('.ecc-ci-fb');
+            const imgEl = document.createElement('img');
+            imgEl.src = imgUrl;
+            imgEl.alt = '';
+            imgEl.onerror = () => {
+                imgEl.style.display = 'none';
+                a.classList.remove('has-img');
+                if (fb) fb.style.display = 'inline-flex';
+            };
+            a.classList.add('has-img');
+            if (fb) fb.style.display = 'none';
+            a.insertBefore(imgEl, a.firstChild);
+        });
+    } catch (e) {}
+}
+
+function azSyncTourneyCardUi() {
+    try {
+        document.querySelectorAll('.ec-title:not([data-az-aligned="1"])').forEach((titleEl) => {
+            titleEl.setAttribute('data-az-aligned', '1');
+            const card = titleEl.closest('.earn-card, .tourney-card, article, .t-card') || (titleEl.parentElement && titleEl.parentElement.parentElement);
+            if (!card) return;
+            const topRight = card.querySelector('.tc-top-right');
+            if (!topRight || topRight.closest('.ec-banner-overlay-top')) return;
+            const oldParent = topRight.parentElement;
+            const row = document.createElement('div');
+            row.className = 'az-title-top-row';
+            titleEl.parentNode.insertBefore(row, titleEl);
+            row.appendChild(titleEl);
+            row.appendChild(topRight);
+            if (oldParent && oldParent !== card && oldParent.children.length === 0 && !oldParent.textContent.trim()) {
+                oldParent.remove();
+            }
+        });
+    } catch (e) {}
+}
+
+(function __azInitV224cObserver() {
+    try {
+        const run = () => { azSyncTourneyCardUi(); azRefreshContactIcons(); };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+        else run();
+        const mo = new MutationObserver(() => {
+            if (document.querySelector('.ec-title:not([data-az-aligned="1"])')) azSyncTourneyCardUi();
+        });
+        const startMo = () => { if (document.body) mo.observe(document.body, { childList: true, subtree: true }); };
+        if (document.body) startMo();
+        else document.addEventListener('DOMContentLoaded', startMo);
+    } catch (e) {}
+})();

@@ -11733,3 +11733,60 @@ html.light-mode .tj-gate-pill.unlocked, body.light-mode .tj-gate-pill.unlocked {
 html.light-mode .pprof-tier-badge.tier-cyan, body.light-mode .pprof-tier-badge.tier-cyan { color: #0e7490 !important; }
 html.light-mode .az-signin-sub, body.light-mode .az-signin-sub { color: #475569; }
 /* AZ_V224B_END */
+
+
+/* AZ_V224C_START */
+/* Hide count badge (1) next to Matches tab */
+html body #tCountBadge, html body .earn-tab-count { display: none !important; }
+
+/* Single-row Tournament Title (left) + Share & Open pill (right) */
+.az-title-top-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+html body .az-title-top-row .ec-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: clamp(0.84rem, 3.75vw, 1.02rem) !important;
+    line-height: 1.32 !important;
+    letter-spacing: 0.05em !important;
+}
+html body .az-title-top-row .tc-top-right {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 !important;
+    padding-top: 1px;
+}
+
+/* Clean circular social icons row (no giant JOINED box) */
+html body .ec-contact-icons {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+    width: 100%;
+    margin: 2px 0 4px;
+}
+.ecc-ci.fb { background: #1877F2; }
+.ecc-ci.ig { background: linear-gradient(135deg, #F58529 0%, #DD2A7B 55%, #8134AF 100%); }
+.ecc-ci.yt { background: #FF0000; }
+.ecc-ci.dc { background: #5865F2; }
+.ecc-ci.tw { background: #0F172A; border: 1px solid rgba(148,163,184,0.4); }
+.ecc-ci.other { background: #0EA5E9; }
+
+/* Admin Panel 2-column grid for extra social link inputs */
+.az-adm-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 10px;
+}
+/* AZ_V224C_END */
