@@ -7,6 +7,8 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="preload" href="fonts/orbitron-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
     <title>AZ Carrom Arena</title>
     <link rel="stylesheet" href="style.css">
     <meta name="robots" content="index, follow">
@@ -33,12 +35,12 @@
 
         <div class="header-right">
             <button id="notifBellBtn" class="notif-bell-btn" aria-label="Notifications">
-                <span class="bell-icon">🔔</span>
+                <span class="bell-icon"><svg class="az-i" aria-hidden="true"><use href="#azi-bell"></use></svg></span>
                 <span id="notifBadge" class="notif-badge hidden">0</span>
             </button>
             <div id="notifDropdown" class="notif-dropdown glass-panel hidden">
                 <div class="notif-dropdown-header">
-                    <span>Arena Updates</span>
+                    <span>Updates</span>
                     <span class="notif-sub">Live Feed</span>
                 </div>
                 <div id="notifList" class="notif-list">
@@ -81,11 +83,10 @@
                         <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
                         <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
                     </svg>
-                    <span>Invite Players</span>
+                    <span>Invite</span>
                 </button>
                 <button type="button" id="btnOpenLeaderboard" class="cyber-btn earn-slim-btn earn-lb-btn">
-                    <span>🏆</span>
-                    <span>Champions</span>
+                    <span><svg class="az-i" aria-hidden="true"><use href="#azi-trophy"></use></svg></span><span>Champions</span>
                     <span id="earnMyRankBadge" class="earn-rank-tag hidden">#-</span>
                 </button>
             </div>
@@ -95,17 +96,17 @@
         <!-- SECTION B: 3-TAB TOURNAMENT SWITCHER -->
         <div class="tourney-mode-tabs" role="tablist" aria-label="Tournament Sections">
             <button type="button" id="tTabList" class="earn-mode-btn active" data-t-tab="list">
-                <span>🏆 Matches</span>
+                <span class="az-tab-in"><svg class="az-i" aria-hidden="true"><use href="#azi-trophy"></use></svg>Matches</span>
                 <span id="tCountBadge" class="earn-tab-count hidden">0</span>
             </button>
                         <button type="button" id="tTabPrizes" class="earn-mode-btn" data-t-tab="prizes">
-                <span>🎁 Prizes</span>
+                <span class="az-tab-in"><svg class="az-i" aria-hidden="true"><use href="#azi-gift"></use></svg>Prizes</span>
             </button>
             <button type="button" id="tTabBracket" class="earn-mode-btn" data-t-tab="bracket">
-                <span>⚔️ Bracket</span>
+                <span class="az-tab-in"><svg class="az-i" aria-hidden="true"><use href="#azi-bracket"></use></svg>Bracket</span>
             </button>
             <button type="button" id="tTabRules" class="earn-mode-btn" data-t-tab="rules">
-                <span>📜 Rules</span>
+                <span class="az-tab-in"><svg class="az-i" aria-hidden="true"><use href="#azi-scroll"></use></svg>Rules</span>
                 <span id="tRulesDot" class="t-rules-new-dot hidden">NEW</span>
             </button>
         </div>
@@ -123,7 +124,7 @@
                 <select id="prizesTourneySelect" class="cyber-input adm-input"></select>
             </div>
             <div id="prizesVaultStage" class="pv-vault-stage">
-                <div class="adm-empty-note">Select a tournament to view its Prize Pool Vault.</div>
+                <div class="adm-empty-note">Select tournament</div>
             </div>
         </div>
 
@@ -136,7 +137,7 @@
             <div class="tb-swipe-hint">👉 Swipe horizontally to see all rounds &amp; Final</div>
             <div id="bracketQuickNav" class="tb-quick-nav hidden"></div>
             <div id="tourneyBracketStage" class="tb-stage-wrap">
-                <div class="adm-empty-note">Select a tournament to view its knockout bracket.</div>
+                <div class="adm-empty-note">Select tournament</div>
             </div>
         </div>
 
@@ -177,7 +178,7 @@
                         <img id="tjShotPreview" src="images/Logo.png" alt="Profile Preview" class="tj-shot-thumb hidden">
                         <div class="tj-ai-shot-controls">
                             <label class="tj-upload-label tj-shot-upload-btn">
-                                📷 Upload Game ID Screenshot
+                                Upload
                                 <input type="file" id="tjProfileShotFile" accept="image/*" class="hidden">
                             </label>
                             <div id="tjAiStatsPreview" class="tj-ai-stats-row hidden"></div>
@@ -196,7 +197,7 @@
                             <label class="adm-label" style="margin-bottom:0;">Game UID</label>
                             <button type="button" id="tjUidHelpBtn" class="tj-help-trigger" aria-expanded="false">? Guide</button>
                         </div>
-                        <input type="text" id="tjUidInput" class="cyber-input adm-input" placeholder="Auto-filled by AI or type" maxlength="32">
+                        <input type="text" id="tjUidInput" class="cyber-input adm-input" placeholder="Game UID" maxlength="32">
                     </div>
                 </div>
 
@@ -204,20 +205,15 @@
                 <div id="tjUidHelpDrawer" class="palette-drawer-body tj-help-drawer">
                     <div class="drawer-inner"><div class="drawer-pad tj-help-pad">
                         <div class="az-neon-details-box" style="margin-bottom:8px;">
-                            <div class="az-neon-details-head">📖 How to Copy UID &amp; Take Screenshot</div>
-                            <ol class="tj-help-steps">
-                                <li>Open <strong>Carrom</strong> and tap your <strong>Profile Avatar</strong> (top-left corner).</li>
-                                <li>Take a clear <strong>Screenshot</strong> showing your <strong>Name, UID, Rank, Level &amp; Total Winnings</strong>.</li>
-                                <li>Tap the <strong>Copy icon</strong> next to your Game UID (e.g. <code>Rakesh_198923</code>) and paste above.</li>
-                                <li><strong>AI Tip:</strong> If you leave the UID box empty and upload your Profile Screenshot, our AI will automatically read and fill your UID!</li>
-                            </ol>
+                            <div class="az-neon-details-head">Guide</div>
+                            <ol class="tj-help-steps"><li>Open <strong>Carrom</strong> and tap your <strong>Profile Avatar</strong>.</li><li>Screenshot your <strong>Name, UID, Rank &amp; Level</strong>.</li><li>Tap <strong>Copy</strong> next to your UID and paste above.</li><li><strong>Tip:</strong> Leave UID empty and AI reads it from the screenshot.</li></ol>
                         </div>
                     </div></div>
                 </div>
 
                 <!-- 3. Direct DM Contact Link (WhatsApp or Telegram) -->
                 <div class="tj-dm-box">
-                    <label class="adm-label" style="margin-bottom:6px;">💬 Direct DM Link (For Match Room) *</label>
+                    <label class="adm-label" style="margin-bottom:6px;">Contact *</label>
                     <div class="tj-dm-row">
                         <select id="tjDmPlatform" class="cyber-input adm-input tj-dm-select">
                             <option value="whatsapp">WhatsApp</option>
@@ -230,23 +226,23 @@
                 <!-- Play Store Free Entry Gate (Rewarded Ads OR ₹29/Week VIP Pass) -->
                 <div id="tjPlayEntryGate" class="tj-play-gate">
                     <div class="tj-play-gate-head">
-                        <span id="tjGateTitle">🎬 Free Entry Unlock</span>
+                        <span id="tjGateTitle">Free Entry</span>
                         <span id="tjGatePill" class="tj-gate-pill">0 / 2 Ads</span>
                     </div>
-                    <p id="tjGateDesc" class="tj-gate-sub">Watch 2 short sponsor ads to unlock free bracket entry, or activate VIP Pass for instant zero-ad entry.</p>
+                    <p id="tjGateDesc" class="tj-gate-sub">Watch 2 ads or go VIP</p>
                     <div class="tj-gate-actions">
-                        <button type="button" id="tjWatchAdGateBtn" class="cyber-btn buy-upi-btn" style="padding:10px!important; font-size:0.8rem!important;">🎬 Watch Ad (0/2)</button>
+                        <button type="button" id="tjWatchAdGateBtn" class="cyber-btn buy-upi-btn" style="padding:10px!important; font-size:0.8rem!important;">Watch Ad (0/2)</button>
                         <button type="button" id="tjVipSkipBtn" class="cyber-btn tj-vip-btn">👑 VIP Pass ₹29/wk</button>
                     </div>
                 </div>
-                <button type="button" id="tjConfirmBtn" class="cyber-btn adm-save-btn" style="margin-top:10px;">📩 Send Join Request</button>
+                <button type="button" id="tjConfirmBtn" class="cyber-btn adm-save-btn" style="margin-top:10px;">Join</button>
             </div>
 
             <!-- STEP 2: REQUEST SENT -> MESSAGE ADMIN FOR FAST APPROVAL -->
             <div id="tjStepSent" class="td-success-wrap hidden">
                 <div style="font-size:2.3rem; margin-bottom:4px;">⏳</div>
-                <div class="upi-success-title" style="color:#fbbf24;">Join Request Sent!</div>
-                <p id="tjSentSub" class="upi-success-sub">Your request has been submitted to tournament moderators. Once approved, your Logo, Name &amp; UID will appear live in the Bracket!</p>
+                <div class="upi-success-title az-tone-warn">Join Request Sent!</div>
+                <p id="tjSentSub" class="upi-success-sub">Awaiting approval.</p>
                 <div class="fsp-sheet-actions" style="margin-bottom:8px;">
                     <button type="button" id="tjMsgWaBtn" class="cyber-btn fsp-pay-btn btn-whatsapp">WhatsApp Support</button>
                     <button type="button" id="tjMsgTgBtn" class="cyber-btn fsp-pay-btn btn-telegram">Telegram Support</button>
@@ -282,7 +278,7 @@
                     <span>🎬 Recorder</span>
                     <span id="tmFpStatusBadge" class="tm-fp-pill">Ready</span>
                 </div>
-                <p id="tmFpDesc" class="tm-fp-desc">Records locally on your phone (0 MB uploaded). Checks for third-party tools &amp; app switching automatically.</p>
+                <p id="tmFpDesc" class="tm-fp-desc">Local recording • 0 MB upload</p>
                 <div style="display:grid; grid-template-columns:1.6fr 1fr; gap:8px;">
                     <button type="button" id="tmStartFairPlayBtn" class="cyber-btn buy-upi-btn">🎬 Rec</button>
                     <button type="button" id="tmRecSettingsBtn" class="cyber-btn adm-outline-btn" style="padding:10px 8px!important; font-size:0.78rem!important;">⚙️</button>
@@ -347,9 +343,7 @@
             <button type="button" id="closeLoginGate" class="close-btn" aria-label="Close">&times;</button>
             <div style="font-size: 2.5rem; margin-bottom: 10px;">🏆</div>
             <h2 class="distinct-title" style="font-size: 1.15rem; margin-bottom: 8px;">Sign In to Play</h2>
-            <p style="font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 18px;">
-                Sign in to register your Carrom UID, join tournaments &amp; climb the Champions Leaderboard.
-            </p>
+            
             <button type="button" id="gateGoogleSignInBtn" class="cyber-btn" style="background: #ffffff; color: #0f172a; font-weight: 600;">
                 <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="flex-shrink: 0;">
                     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
@@ -398,5 +392,50 @@
 
     <script>/* AZ_V222 */(function(){try{var l=document.getElementById("tourneyCardsList");if(!l)return;var raw=localStorage.getItem("az_cache_tournaments_html_v2");if(!raw)return;var c=JSON.parse(raw);if(!c||!c.html)return;var p=null;try{p=JSON.parse(localStorage.getItem("az_cache_user_profile")||"null");}catch(e){}var u=(p&&p.uid)||"";if((c.uid||"")!==u)return;l.innerHTML=c.html;l.classList.add("az-t-prehydrate");}catch(e){}})();</script>
     <script type="module" src="app.js"></script>
+
+<!-- AZ_V224B_SPRITE -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="azi-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-1.97 1.4-.5.15-1.03.6-1.03 1.6"/><path d="M14 14.66V17c0 .55.47.98 1.97 1.4.5.15 1.03.6 1.03 1.6"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2z"/></symbol><symbol id="azi-gift" viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></symbol><symbol id="azi-bracket" viewBox="0 0 24 24"><path d="M3 5h6v4H3zM3 15h6v4H3zM15 10h6v4h-6z"/><path d="M9 7h2v10H9M11 12h4"/></symbol><symbol id="azi-scroll" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol><symbol id="azi-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol><symbol id="azi-crown" viewBox="0 0 24 24"><path d="m2 4 3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></symbol><symbol id="azi-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/></symbol><symbol id="azi-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol><symbol id="azi-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></symbol><symbol id="azi-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol><symbol id="azi-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol><symbol id="azi-wa" viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></symbol><symbol id="azi-tg" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol></defs></svg>
+<!-- AZ_V224A_LEGAL -->
+<div id="azLegalView" class="az-legal-view hidden" role="dialog" aria-modal="true" aria-label="Legal"><header class="az-lg-bar"><button type="button" class="az-lg-back" id="azLegalBack" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button><div class="az-lg-title" id="azLegalTitle"></div><span class="az-lg-sp" aria-hidden="true"></span></header><div class="az-lg-body" id="azLegalBody"><section class="az-lg-sec" data-legal="privacy"><h1>Privacy Policy</h1>
+<p class="az-upd">Last updated: December 2026</p>
+<div class="card">
+<p><strong>AZ Carrom Arena</strong> collects only your Google Sign-In name, email, profile photo, and optional game UID/stats to display tournament brackets and leaderboards.</p>
+<h2>Screenshots &amp; Recordings</h2>
+<p>Profile screenshots uploaded for AI stat verification are processed ephemerally and deleted immediately (not permanently stored). Screen recordings remain 100% local on your device.</p>
+<h2>Advertising &amp; Subscriptions</h2>
+<p>We use Google AdMob for rewarded ads and Google Play Billing for optional weekly VIP Pass subscriptions. You may delete your account anytime inside Settings &rarr; Delete Account.</p>
+<h2>Advertising ID &amp; Consent</h2>
+<p>AdMob may use your Android advertising ID to serve ads. Where required, Google&rsquo;s consent form is shown in the app, and you can review your choice later from Settings &rarr; Ad Privacy Choices when it is available for your region. VIP Pass members see no ads.</p>
+<h2>Third-Party Processing</h2>
+<p>If you use AI profile verification, your screenshot is sent to our server hosted on Render and then to Google Gemini for analysis. We do not store the image. Account and tournament data is stored in Google Firebase.</p>
+<h2>Purchases</h2>
+<p>If you buy the VIP Pass, your Google Play purchase token is sent to our server only to verify the subscription with Google Play. We do not receive your card or payment details.</p>
+<h2>What Other Users Can See</h2>
+<p>Your name, username, photo, game UID, stats, and the WhatsApp or Telegram contact you enter for matches may be visible to other users. Do not enter a contact you want to keep private.</p>
+<h2>Data Retention &amp; Deletion</h2>
+<p>Account and profile data is kept until you delete your account. Deleting your account removes your sign-in account and profile. Past tournament bracket entries may remain; email us to have them removed. See the <a href="delete-account.html">Account &amp; Data Deletion</a> page for details.</p>
+<h2>Contact</h2>
+<p>Support: dadd39594@gmail.com</p>
+</div></section><section class="az-lg-sec" data-legal="terms"><h1>Terms of Service</h1>
+<div class="card">
+<p><strong>AZ Carrom Arena</strong> is an independent community esports bracket and tournament organizer app. All tournaments in this app are free-entry community competitions with virtual leaderboards and trophies.</p>
+<p>We are not affiliated with, endorsed by, or connected to any third-party game publisher. Abusive behavior or unfair play may result in removal from brackets.</p>
+<h2>Profiles, Contacts and AI Verification</h2>
+<p>Public profiles and match contact links are visible to other users. AI verification uses Google Gemini through our Render server and may be inaccurate. Abusive or fake profiles can be reported and removed.</p>
+</div></section><section class="az-lg-sec" data-legal="delete"><h1>Account &amp; Data Deletion</h1>
+<div class="card">
+<p>You can permanently delete your AZ Carrom Arena account and all associated Firestore profile data in 2 ways:</p>
+<ol>
+<li><strong>In-App (Instant):</strong> Open <strong>AZ Carrom Arena &rarr; Settings &rarr; Delete Account</strong> and confirm.</li>
+<li><strong>By Email:</strong> Send a deletion request from your registered email to <strong>dadd39594@gmail.com</strong> with subject <em>Delete My AZ Carrom Arena Account</em> (processed within 48 hours).</li>
+</ol>
+<h2>What is deleted</h2>
+<p>Your sign-in account and profile: name, email, photo, game UID, stats and the match contact links you entered.</p>
+<h2>What may remain</h2>
+<p>Past tournament bracket entries that show your name or game UID may remain after deletion. Email us at the address above to have them removed.</p>
+<h2>Purchases</h2>
+<p>Google Play keeps your purchase records. Deleting your account does not cancel a VIP Pass subscription; cancel it in Google Play &rarr; Payments &amp; subscriptions.</p>
+</div></section></div></div>
+<script>/* AZ_V224A_LEGAL_JS */(function(){var NAMES={'privacy.html':'privacy','terms.html':'terms','delete-account.html':'delete'};var TITLES={'privacy':'Privacy Policy','terms':'Terms of Service','delete':'Account & Data Deletion'};function el(){return document.getElementById('azLegalView');}function isOpen(){var v=el();return !!v&&!v.classList.contains('hidden');}function show(k){var v=el();if(!v)return false;var s=v.querySelectorAll('.az-lg-sec');for(var i=0;i<s.length;i++){s[i].classList.toggle('on',s[i].getAttribute('data-legal')===k);}var t=document.getElementById('azLegalTitle');if(t)t.textContent=TITLES[k]||'';var b=document.getElementById('azLegalBody');if(b)b.scrollTop=0;return true;}function open(k){var v=el();if(!v||!TITLES[k])return false;show(k);v.classList.remove('hidden');return true;}function close(){var v=el();if(!v||!isOpen())return false;v.classList.add('hidden');return true;}window.__azOpenLegalView=open;window.__azCloseLegalView=close;window.__azLegalIsOpen=isOpen;function keyFor(a){var h=a&&a.getAttribute?a.getAttribute('href'):'';if(!h)return '';h=h.split('#')[0].split('?')[0];return NAMES[h.split('/').pop()]||'';}document.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;var bk=t.closest('#azLegalBack');if(bk){e.preventDefault();e.stopPropagation();close();return;}var a=t.closest('a[href]');if(!a)return;var k=keyFor(a);if(!k||!el())return;e.preventDefault();e.stopPropagation();open(k);},true);})();</script>
 </body>
 </html>

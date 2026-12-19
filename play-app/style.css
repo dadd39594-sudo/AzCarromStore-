@@ -6627,20 +6627,10 @@ select.adm-input option {
 html, body {
     overscroll-behavior-y: none;
     touch-action: manipulation;
-    -webkit-user-select: text;
-    user-select: text;
-    -webkit-touch-callout: default;
 }
 button, .cyber-btn, .nav-item, .bottom-nav, .top-header, .filter-chip, .switch, .adm-tab-btn, .earn-mode-btn {
     -webkit-user-select: none;
     user-select: none;
-}
-input, textarea, select, code, p, h1, h2, h3,
-.tc-desc-body, .fsp-desc, .tg-desc, .tr-rule-desc, .td-desc-box,
-.adm-item-title, .adm-item-sub, .ph-key-code, .delivered-key-code, .upi-id-text, .ks-code-mini {
-    -webkit-user-select: text !important;
-    user-select: text !important;
-    -webkit-touch-callout: default !important;
 }
 img, a, button {
     -webkit-user-drag: none;
@@ -8247,12 +8237,9 @@ body {
 .ph-order-card {
     contain: layout style;
 }
-.home-prod-card,
 .adm-item-card,
 .lb-live-row {
     contain: layout style;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 96px;
 }
 
 /* 4. Silky 60fps CSS Grid Drawers (Color Theme & Sound) — Zero max-height / padding reflow! */
@@ -11494,7 +11481,8 @@ html.az-lite *, html.az-lite *::before, html.az-lite *::after { -webkit-backdrop
 /* AZ_V220: polish */
 button, .cyber-btn { touch-action: manipulation; }
 button:active:not(:disabled) { filter: brightness(0.93); }
-button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+button:focus-visible, a:focus-visible { outline: none; }
 #tourneyCardsList:empty::before { content: ""; display: block; height: 180px; border-radius: 18px; background: linear-gradient(100deg, rgba(148,163,184,.12) 30%, rgba(148,163,184,.26) 50%, rgba(148,163,184,.12) 70%); background-size: 220% 100%; animation: azSkeleton 1.3s ease-in-out infinite; }
 @keyframes azSkeleton { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .az-privacy-btn { display: block; width: 100%; margin: 10px 0; }
@@ -11578,3 +11566,170 @@ html.light-mode .az-tsk-box, html.light-mode .az-tsk-btn { background: #d6deee; 
 }
 .az-signin-sub { margin-top: 10px; font-size: 0.74rem; color: #94a3b8; }
 /* AZ_V222_END */
+
+
+/* AZ_V224A_START */
+/* V224-01 native-app text selection OFF (inputs keep selection) */
+html body, html body * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html body input, html body textarea, html body [contenteditable="true"], html body [contenteditable="true"] * {
+    -webkit-user-select: text !important; user-select: text !important; -webkit-touch-callout: default !important;
+}
+html body img { -webkit-user-drag: none; user-drag: none; }
+
+/* V224-02/03 inline legal view */
+.az-legal-view { position: fixed; inset: 0; z-index: 99990; display: flex; flex-direction: column; background: #0b1020; color: #e5e7eb; }
+html.light-mode .az-legal-view, body.light-mode .az-legal-view { background: #f4f6fb; color: #0f172a; }
+.az-legal-view.hidden { display: none !important; }
+.az-lg-bar { display: flex; align-items: center; height: 56px; flex: 0 0 auto; box-sizing: content-box; padding: env(safe-area-inset-top, 0px) 4px 0; border-bottom: 1px solid rgba(148,163,184,.22); background: inherit; }
+.az-lg-back { width: 44px; height: 44px; flex: 0 0 44px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; margin: 0; border-radius: 50%; background: transparent; color: inherit; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.az-lg-back:active { background: rgba(148,163,184,.2); }
+.az-lg-back svg { width: 24px; height: 24px; display: block; fill: currentColor; }
+.az-lg-title { flex: 1; min-width: 0; text-align: center; font-weight: 700; font-size: 1rem; line-height: 44px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.az-lg-sp { width: 44px; flex: 0 0 44px; }
+.az-lg-body { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+.az-lg-sec { display: none; max-width: 720px; margin: 0 auto; }
+.az-lg-sec.on { display: block; }
+.az-lg-sec h1 { font-size: 1.4rem; margin: 4px 0 8px; }
+.az-lg-sec h2 { font-size: 1.05rem; margin: 18px 0 4px; color: #38bdf8; }
+.az-lg-sec .card { border: 1px solid rgba(148,163,184,.25); border-radius: 16px; padding: 16px; margin-top: 12px; }
+.az-lg-sec p, .az-lg-sec li { margin: 8px 0; line-height: 1.55; }
+.az-lg-sec a { color: #38bdf8; }
+.az-lg-sec .az-upd { opacity: .7; font-size: .85rem; margin: 4px 0 0; }
+html.light-mode .az-lg-sec h2, html.light-mode .az-lg-sec a, body.light-mode .az-lg-sec h2, body.light-mode .az-lg-sec a { color: #0369a1; }
+
+/* V224-05 flat Settings surfaces (no neumorphic shadows -> no clipped right-edge seam) */
+html body .settings-profile-strip,
+html body .owner-admin-entry,
+html body .settings-compact-box,
+html body .palette-drawer-wrap,
+html body .play-disclaimer-box {
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border: 1px solid var(--neon-border, rgba(148,163,184,.22)) !important;
+    border-radius: 14px !important;
+}
+html body .settings-compact-box .palette-drawer-wrap {
+    border: 0 !important;
+    border-top: 1px solid var(--neon-border, rgba(148,163,184,.22)) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+}
+html body .settings-compact-box .setting-row-item { box-shadow: none !important; border-radius: 0 !important; }
+html body .owner-admin-entry .oae-icon,
+html body .owner-admin-entry .oae-open-btn,
+html body .play-del-btn { box-shadow: none !important; }
+/* AZ_V224A_END */
+
+
+/* AZ_V224B_START */
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 500 600; font-display: swap;
+  src: url('fonts/orbitron-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url('fonts/space-grotesk-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* tokens: gradients + status colors (Dark default) */
+html body {
+  --grad-gold: linear-gradient(100deg, #FDE68A 0%, #F59E0B 55%, #D97706 100%);
+  --grad-cyan: linear-gradient(100deg, #00F3FF 0%, #06B6D4 55%, #1D4ED8 100%);
+  --grad-title: linear-gradient(100deg, #FDE68A 0%, #F59E0B 32%, #06B6D4 68%, #1D4ED8 100%);
+  --ok: #34d399; --warn: #fbbf24; --live: #fb7185;
+  font-family: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Bengali', 'Noto Sans Devanagari', sans-serif;
+  font-synthesis: none;
+}
+html.light-mode body, body.light-mode {
+  --grad-gold: linear-gradient(100deg, #B45309 0%, #D97706 55%, #78350F 100%);
+  --grad-cyan: linear-gradient(100deg, #0E7490 0%, #0369A1 55%, #0F172A 100%);
+  --grad-title: linear-gradient(100deg, #B45309 0%, #D97706 32%, #0369A1 68%, #0F172A 100%);
+  --ok: #047857; --warn: #92400e; --live: #be123c;
+}
+/* accent themes: title/cyan gradients follow the chosen color theme */
+html[data-accent="red"] body, html[data-accent="yellow"] body, html[data-accent="green"] body,
+html[data-accent="purple"] body, html[data-accent="orange"] body {
+  --grad-cyan: linear-gradient(100deg, var(--accent-cyan), var(--title-accent));
+  --grad-title: linear-gradient(100deg, var(--title-accent), var(--accent-cyan));
+}
+button, input, select, textarea { font-family: inherit; }
+
+/* display typography: Orbitron, uppercase, 500-600 only */
+html body .store-title, html body .ec-title, html body .settings-box-heading, html body .oae-title,
+html body .distinct-title, html body .az-dialog-title, html body .az-neon-details-head, html body .tj-play-gate-head,
+html body .fsp-sheet-title, html body .ec-sp-kicker, html body .tc-status-pill, html body .ec-time-lbl,
+html body .ec-joined-badge, html body .tj-gate-pill, html body .vip-status-tag {
+  font-family: 'Orbitron', 'Space Grotesk', system-ui, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600 !important;
+}
+html body .ec-title { letter-spacing: 0.06em; }
+
+/* gradient text (header title, card titles, VIP title only) */
+html body .store-title, html body .ec-title, html body .az-grad-gold {
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent; text-shadow: none;
+}
+html body .store-title { background-image: var(--grad-title); font-size: clamp(0.8rem, 4.1vw, 1.02rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+html body .ec-title { background-image: var(--grad-cyan); }
+html body .az-grad-gold { background-image: var(--grad-gold); display: inline-block; }
+
+/* inline SVG icons */
+.az-i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -4px; }
+.ecc-action-btn .az-i, .earn-slim-btn .az-i { margin-right: 6px; }
+.az-tab-in { display: inline-flex; align-items: center; gap: 5px; }
+.az-tab-in .az-i { width: 15px; height: 15px; vertical-align: 0; }
+html body .owner-admin-entry .oae-icon { width: 36px; height: 36px; flex: 0 0 36px; display: flex; align-items: center; justify-content: center; }
+html body .owner-admin-entry .oae-icon .az-i { width: 20px; height: 20px; vertical-align: 0; }
+.az-tone-warn { color: var(--warn); } .az-tone-ok { color: var(--ok); } .az-tone-danger { color: #f87171; }
+html.light-mode .az-tone-danger, body.light-mode .az-tone-danger { color: #b91c1c; }
+
+/* declutter (elements possibly referenced by JS are hidden, not removed) */
+html body .notif-sub, html body .tb-swipe-hint, html body .fsp-sheet-plan, html body .fsp-sheet-price { display: none !important; }
+html body .tj-gate-sub:empty { display: none; }
+
+/* joined card: compact icon-only WhatsApp / Telegram buttons */
+.ec-joined-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; }
+.ec-joined-row .ec-joined-badge { flex: 1; }
+.ec-contact-icons { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.ecc-ci { width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; padding: 0; overflow: hidden; color: #fff; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.ecc-ci.wa { background: var(--accent-whatsapp); }
+.ecc-ci.tg { background: var(--accent-telegram); }
+.ecc-ci.has-img { background: transparent; }
+.ecc-ci img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ecc-ci .ecc-ci-fb { display: inline-flex; align-items: center; justify-content: center; }
+.ecc-ci:active { transform: scale(0.94); }
+
+/* flat tournament cards: status pills, sponsor strip, tabs */
+html body .tc-top-right { margin-left: auto; }
+html body .tc-status-pill { font-size: 0.62rem; padding: 4px 9px; border-radius: 999px; line-height: 1; }
+html body .tc-status-pill.open { color: var(--accent-cyan); background: rgba(6,182,212,0.14); border: 1px solid rgba(6,182,212,0.45); }
+html body .tc-status-pill.live { color: var(--live); background: rgba(244,63,94,0.14); border: 1px solid rgba(244,63,94,0.5); }
+html body .tc-status-pill.completed { color: #94a3b8; background: rgba(148,163,184,0.12); border: 1px solid rgba(148,163,184,0.35); }
+html.light-mode .tc-status-pill.open, body.light-mode .tc-status-pill.open { color: #0e7490; background: rgba(14,116,144,0.1); border-color: rgba(14,116,144,0.4); }
+html.light-mode .tc-status-pill.completed, body.light-mode .tc-status-pill.completed { color: #475569; background: rgba(71,85,105,0.1); border-color: rgba(71,85,105,0.35); }
+html body .ec-sponsor-showcase { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 0; }
+html body .ec-sponsor-showcase .ec-sp-avatar { width: 22px; height: 22px; }
+html body .ec-sponsor-showcase .ec-sp-meta { display: flex; align-items: center; gap: 6px; min-width: 0; }
+html body .ec-sponsor-showcase .ec-sp-kicker { font-size: 0.56rem; opacity: 0.75; }
+html body .ec-sponsor-showcase .ec-sp-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html body .tourney-mode-tabs { display: flex; gap: 2px; padding: 0; background: transparent; border: 0; border-bottom: 1px solid var(--neon-border, rgba(148,163,184,0.22)); border-radius: 0; box-shadow: none; }
+html body .earn-mode-btn { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 10px 4px; background: transparent !important; border: 0 !important; border-bottom: 2px solid transparent !important; border-radius: 0 !important; box-shadow: none !important; font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 600; color: var(--text-muted); }
+html body .earn-mode-btn.active { color: var(--accent-cyan) !important; border-bottom-color: var(--accent-cyan) !important; }
+
+/* Light Mode contrast fixes (dark shades on white) */
+html.light-mode .ec-joined-badge, html.light-mode .vip-status-tag, html.light-mode .tr-live-tag,
+html.light-mode .tm-fp-head, html.light-mode .tm-fp-pill, html.light-mode .tb-slot.winner .tb-slot-name,
+html.light-mode .tb-slot-next-btn, html.light-mode .adm-mini-btn.approve, html.light-mode .adm-dm-btn,
+html.light-mode .lb-move-chip.up, html.light-mode .ru-delta,
+body.light-mode .ec-joined-badge, body.light-mode .vip-status-tag, body.light-mode .tr-live-tag,
+body.light-mode .tm-fp-head, body.light-mode .tm-fp-pill, body.light-mode .tb-slot.winner .tb-slot-name,
+body.light-mode .tb-slot-next-btn, body.light-mode .adm-mini-btn.approve, body.light-mode .adm-dm-btn,
+body.light-mode .lb-move-chip.up, body.light-mode .ru-delta { color: var(--ok) !important; }
+html.light-mode .tj-gate-pill, html.light-mode .tm-vs-pill, html.light-mode .tb-round-head.tb-champ-head,
+html.light-mode .tb-slot-prev-btn, html.light-mode .tb-champ-undo-btn, html.light-mode .lb-wins-chip,
+html.light-mode .pprof-tier-badge.tier-gold, html.light-mode .az-pread-vip-note,
+body.light-mode .tj-gate-pill, body.light-mode .tm-vs-pill, body.light-mode .tb-round-head.tb-champ-head,
+body.light-mode .tb-slot-prev-btn, body.light-mode .tb-champ-undo-btn, body.light-mode .lb-wins-chip,
+body.light-mode .pprof-tier-badge.tier-gold, body.light-mode .az-pread-vip-note { color: var(--warn) !important; }
+html.light-mode .tj-gate-pill.unlocked, body.light-mode .tj-gate-pill.unlocked { color: var(--ok) !important; }
+html.light-mode .pprof-tier-badge.tier-cyan, body.light-mode .pprof-tier-badge.tier-cyan { color: #0e7490 !important; }
+html.light-mode .az-signin-sub, body.light-mode .az-signin-sub { color: #475569; }
+/* AZ_V224B_END */

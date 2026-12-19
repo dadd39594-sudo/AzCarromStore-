@@ -11,8 +11,8 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.2.3').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2230').replace(/[^0-9]/g, '')) || 2230;
+const versionName = (process.env.APP_VERSION_NAME || '2.2.4').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2240').replace(/[^0-9]/g, '')) || 2240;
 
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
@@ -56,6 +56,9 @@ for (const f of playFiles) {
 }
 if (fs.existsSync('play-app/images')) {
   fs.cpSync('play-app/images', `${OUT}/app/src/main/assets/images`, { recursive: true });
+}
+if (fs.existsSync('play-app/fonts')) {
+  fs.cpSync('play-app/fonts', `${OUT}/app/src/main/assets/fonts`, { recursive: true });
 }
 
 fs.writeFileSync(`${OUT}/settings.gradle`, `pluginManagement {

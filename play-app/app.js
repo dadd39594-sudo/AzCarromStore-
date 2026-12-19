@@ -27,7 +27,7 @@ import {
 
 // AZ_V220
 // AZ_V222
-const AZ_PLAY_APP_VERSION = '2.2.3';
+const AZ_PLAY_APP_VERSION = '2.2.4';
 if ((navigator.deviceMemory || 8) <= 4) document.documentElement.classList.add('az-lite');
 
 async function azJoinRequestTxn(tid, reqObj) {
@@ -62,6 +62,15 @@ async function azServerCall(path, body, opts) {
                 signal: ctl.signal
             });
             data = await res.json().catch(() => ({}));
+            try {
+                const __dh = (res.headers && res.headers.get) ? res.headers.get('date') : null;
+                const __sm = __dh ? Date.parse(__dh) : NaN;
+                if (Number.isFinite(__sm) && __sm > 1700000000000) {
+                    __azServerOffsetMs = __sm - Date.now();
+                    __azServerTimeSynced = true;
+                    __azServerHeaderSynced = true;
+                }
+            } catch (e0) {}
         } catch (e) {
             res = null;
         } finally {
@@ -74,6 +83,8 @@ async function azServerCall(path, body, opts) {
             err.status = res.status;
             throw err;
         }
+        // noRetry: only retry gateway errors (502/503/504 = request never processed); never after an ambiguous failure
+        if (opts && opts.noRetry && (!res || [502, 503, 504].indexOf(res.status) === -1)) break;
         if (attempt < 4) await new Promise(r => setTimeout(r, attempt * 3500));
     }
     throw new AzUserError('Server is waking up or offline. Please try again in a minute.');
@@ -206,6 +217,7 @@ let adCooldownUntil = Number(localStorage.getItem('az_ad_cooldown_until') || '0'
 
 let __azServerOffsetMs = 0;
 let __azServerTimeSynced = false;
+let __azServerHeaderSynced = false;
 let activeAdStartedServerMs = 0;
 
 function getISTDateStrFromMs(ms) {
@@ -227,7 +239,7 @@ async function fetchRealServerTimeMs() {
         try {
             const nativeMs = Number(window.AZAndroidBridge.getServerTimeMs());
             if (Number.isFinite(nativeMs) && nativeMs > 1700000000000) {
-                __azServerOffsetMs = nativeMs - Date.now();
+                if (!__azServerHeaderSynced) __azServerOffsetMs = nativeMs - Date.now();
                 __azServerTimeSynced = true;
                 return nativeMs;
             }
@@ -2270,7 +2282,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.2.3'; // AZ_V223
+const AZ_APP_VERSION = '2.2.4'; // AZ_V224
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -2311,7 +2323,7 @@ function isAnyBlockingModalOpen() {
         'azRecorderSettingsModal', 'tourneyMatchModal', 'tourneyJoinModal',
         'tourneyRosterModal', 'azProfileEditorOverlay', 'azPlayerProfileOverlay',
         'azCustomDialogOverlay', 'azAvatarLightbox', 'azScreenshotLightbox', 'azPlayerScoutModal', 'refShareSheet', 'loginGateModal',
-        'azUniversalLoginOverlay', 'azRecLaunchCountdownOverlay', 'azRankUpOverlay', 'azPreAdNoticeOverlay'
+        'azUniversalLoginOverlay', 'azRecLaunchCountdownOverlay', 'azRankUpOverlay', 'azPreAdNoticeOverlay', 'azLegalView'
     ];
     for (const id of ids) {
         const el = document.getElementById(id);
@@ -5840,11 +5852,11 @@ function renderTournamentHub() {
         const myPendingReq = myUid ? pendingReqs.find(r => r.uid === myUid) : null;
         const isFull = players.length >= maxP;
         const rawSt = t.status || 'open';
-        const st = (rawSt === 'completed') ? 'completed' : (isFull ? 'live' : 'open');
+        const st = (rawSt === 'completed') ? 'completed' : ((rawSt === 'live' || isFull) ? 'live' : 'open');
         const isVipNow = (typeof isCurrentUserVip === 'function' && isCurrentUserVip());
-        const joinBtnLabel = isVipNow ? '👑 Join Now (VIP)' : '⚡ Join Now';
+        const joinBtnLabel = 'Join';
         const prizes = getNormalizedPrizes(t);
-        const prizeBtnLabel = prizes.length > 0 ? ('🎁 Prizes (' + prizes.length + ')') : '🎁 Prizes';
+        const prizeBtnLabel = prizes.length > 0 ? ('Prizes ' + prizes.length) : 'Prizes';
         const rawDesc = String(t.desc || '').trim();
         const isLongDesc = rawDesc.length > 220 || rawDesc.split('\n').length > 5;
 
@@ -5862,7 +5874,7 @@ function renderTournamentHub() {
         const sponsorInnerHtml =
             '<img src="images/Logo.png" class="ec-sp-avatar" alt="Sponsor" onerror="this.src=\'https://placehold.co/80x80/0f1526/00f3ff?text=AZ\'">' +
             '<div class="ec-sp-meta">' +
-                '<span class="ec-sp-kicker">TOURNAMENT SPONSOR</span>' +
+                '<span class="ec-sp-kicker">Sponsor</span>' +
                 '<div class="ec-sp-name">' + escapeHtml(sponsorDisplayName) + (hasSponsorLink ? ' <span class="ec-sp-ext">↗</span>' : '') + '</div>' +
             '</div>';
         const sponsorCardHtml = hasSponsorLink
@@ -5870,7 +5882,6 @@ function renderTournamentHub() {
             : '<div class="ec-sponsor-showcase">' + sponsorInnerHtml + '</div>';
 
         const topStatusControlsHtml =
-            '<span class="ec-game-tag">🏆 AZ Arena Tournament</span>' +
             '<div class="tc-top-right">' +
                 '<button type="button" class="tc-share-mini" title="Share Tournament">↗</button>' +
                 '<span class="tc-status-pill ' + st + '">' + (st === 'open' ? '● Open' : st === 'live' ? '● Live' : 'Ended') + '</span>' +
@@ -5887,23 +5898,23 @@ function renderTournamentHub() {
             '<div class="ec-time-window-box">' +
                 '<div class="ec-time-row">' +
                     '<div class="ec-time-cell start">' +
-                        '<span class="ec-time-lbl">🟢 START TIME</span>' +
+                        '<span class="ec-time-lbl">Start</span>' +
                         '<strong class="ec-time-val">' + escapeHtml(startTimeStr) + '</strong>' +
                     '</div>' +
                     '<div class="ec-time-cell end">' +
-                        '<span class="ec-time-lbl">🔴 END TIME</span>' +
+                        '<span class="ec-time-lbl">End</span>' +
                         '<strong class="ec-time-val">' + escapeHtml(endTimeStr || 'Until Done') + '</strong>' +
                     '</div>' +
                 '</div>' +
                 '<div class="ec-time-foot">' +
-                    '<span>⚔️ ' + escapeHtml(t.format || 'Best of 5') + '</span>' +
-                    (endTimeStr ? '<span class="ec-walkover-tag">⚠️ Late = Opponent Win</span>' : '') +
+                    '<span>' + escapeHtml(t.format || 'Best of 5') + '</span>' +
+                    (endTimeStr ? '<span class="ec-walkover-tag">Late = Loss</span>' : '') +
                 '</div>' +
             '</div>';
 
         const descHtml = rawDesc
             ? '<div class="ec-desc-wrap ec-desc-bright">' +
-                  '<div class="ec-desc-head">📋 Details &amp; Organizer Info</div>' +
+                  '<div class="ec-desc-head">Details</div>' +
                   '<div class="tc-desc-body tc-desc-bright' + (isLongDesc ? ' clamped' : '') + '">' + escapeHtml(rawDesc) + '</div>' +
                   (isLongDesc ? '<button type="button" class="ec-desc-toggle">Read more ▾</button>' : '') +
               '</div>'
@@ -5916,7 +5927,7 @@ function renderTournamentHub() {
                       return buildAvatarBoxHtml(vis.avatarSrc, vis.frameSrc, 'az-av-mini');
                   }).join('') +
               '</div>'
-            : '<span>👥</span>';
+            : '<span>' + azIc('users') + '</span>';
 
         const champHtml = (st === 'completed' && t.winner)
             ? '<div class="tc-champ-banner">👑 Champion: ' + escapeHtml(t.winner.name || 'Winner') + ' (' + escapeHtml(t.winner.carromUid || '') + ')</div>'
@@ -5924,10 +5935,9 @@ function renderTournamentHub() {
 
         const buildContactRowHtml = () => {
             if (!waHref && !tgHref) return '';
-            const cls = (waHref && tgHref) ? 'ec-contact-row two-col' : 'ec-contact-row one-col';
-            return '<div class="' + cls + '">' +
-                (waHref ? '<a href="' + escapeHtml(waHref) + '" target="_blank" rel="noopener noreferrer" class="cyber-btn ecc-action-btn ec-contact-wa">💬 WhatsApp</a>' : '') +
-                (tgHref ? '<a href="' + escapeHtml(tgHref) + '" target="_blank" rel="noopener noreferrer" class="cyber-btn ecc-action-btn ec-contact-tg">✈️ Telegram</a>' : '') +
+            return '<div class="ec-contact-icons">' +
+                (waHref ? azContactBtnHtml('whatsapp', waHref) : '') +
+                (tgHref ? azContactBtnHtml('telegram', tgHref) : '') +
             '</div>';
         };
 
@@ -5935,7 +5945,7 @@ function renderTournamentHub() {
         // AZ_V222: not joined => ONLY Join Now (no WhatsApp/Telegram). Joined => contact buttons (or Joined badge).
         const joinedActionHtml = () => {
             const row = buildContactRowHtml();
-            return row || '<div class="ec-joined-badge">✅ Joined</div>';
+            return '<div class="ec-joined-row"><div class="ec-joined-badge">Joined</div>' + row + '</div>';
         };
         if (st === 'open') {
             if (isJoined) {
@@ -5943,7 +5953,7 @@ function renderTournamentHub() {
             } else if (myPendingReq) {
                 topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn task-pending ec-primary-full t-pending-dm-btn">⏳ Pending • Support</button>';
             } else {
-                topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn watch-ad ec-primary-full t-join-trigger">' + escapeHtml(joinBtnLabel) + '</button>';
+                topActionHtml = '<button type="button" class="cyber-btn ecc-action-btn watch-ad ec-primary-full t-join-trigger">' + azIc(isVipNow ? 'crown' : 'zap') + escapeHtml(joinBtnLabel) + '</button>';
             }
         } else if (st === 'live') {
             topActionHtml = isJoined
@@ -5980,8 +5990,8 @@ function renderTournamentHub() {
                 '<div class="ec-actions-stack">' +
                     topActionHtml +
                     '<div class="ec-secondary-row">' +
-                        '<button type="button" class="cyber-btn ecc-action-btn ec-btn-prizes t-view-prizes-btn">' + escapeHtml(prizeBtnLabel) + '</button>' +
-                        '<button type="button" class="cyber-btn ecc-action-btn ec-btn-bracket t-view-bracket-btn" style="width:100%!important;">⚔️ Bracket</button>' +
+                        '<button type="button" class="cyber-btn ecc-action-btn ec-btn-prizes t-view-prizes-btn">' + azIc('gift') + escapeHtml(prizeBtnLabel) + '</button>' +
+                        '<button type="button" class="cyber-btn ecc-action-btn ec-btn-bracket t-view-bracket-btn" style="width:100%!important;">' + azIc('bracket') + 'Bracket</button>' +
                     '</div>' +
                 '</div>' +
             '</div>';
@@ -6558,6 +6568,7 @@ function openJoinTournamentModal(t) {
                         aiProfile: aiObj,
                         logo: defaultLogo
                     }, {
+                        noRetry: true,
                         onSlow: () => { if (confirmBtn) confirmBtn.textContent = '⏳ Server is waking up, please wait...'; }
                     });
                     wentLive = Boolean(joinRes.wentLive);
@@ -6702,7 +6713,7 @@ function renderTournamentBracket() {
 
     if (metaBar) {
         metaBar.classList.remove('hidden');
-        const hasFreeSlot = players.length < (Number(tourney.maxPlayers) || 8) && tourney.status !== 'completed';
+        const hasFreeSlot = players.length < (Number(tourney.maxPlayers) || 8) && tourney.status !== 'completed' && tourney.status !== 'live';
         const adminAddBtn = (isSuperAdmin() && hasFreeSlot)
             ? '<button type="button" id="tbAdminAddPlayerBtn" class="upi-copy-btn" style="padding:4px 10px;">+ Add Player</button>'
             : '';
@@ -6827,7 +6838,7 @@ function renderTournamentBracket() {
             });
 
             mCard.addEventListener('click', () => {
-                const slotsRemaining = players.length < (Number(tourney.maxPlayers) || 8) && tourney.status !== 'completed';
+                const slotsRemaining = players.length < (Number(tourney.maxPlayers) || 8) && tourney.status !== 'completed' && tourney.status !== 'live';
                 if (!m.p1 && !m.p2) {
                     if (rIdx === 0 && slotsRemaining) {
                         if (isAdminUser) openAdminAddPlayerDialog(tourney.id);
@@ -7155,6 +7166,17 @@ function setupAdminTournamentManager() {
             try {
                 if (editId) {
                     const existingT = tournaments.find(x => x.id === editId);
+                    const __stNow = existingT ? String(existingT.status || 'open') : 'open';
+                    const __stLocked = !!existingT && (__stNow === 'live' || __stNow === 'completed');
+                    if (__stLocked) {
+                        if (Number(existingT.maxPlayers) !== maxP) showCustomAlert('Max Players is locked once a tournament is Live or Ended.');
+                        payload.maxPlayers = Number(existingT.maxPlayers) || maxP;
+                    }
+                    const __joinedNow = (existingT && Array.isArray(existingT.players)) ? existingT.players.length : 0;
+                    if (existingT && !__stLocked && maxP < __joinedNow) {
+                        showCustomAlert('Max Players (' + maxP + ') cannot be lower than joined players (' + __joinedNow + ').');
+                        return;
+                    }
                     if (existingT && (existingT.status || 'open') === 'open' && Number(existingT.maxPlayers) !== maxP) {
                         payload.rounds = buildEmptyBracketRounds(maxP, existingT.players || []);
                     }
@@ -7250,6 +7272,7 @@ function setupAdminTournamentManager() {
 function resetTourneyForm() {
     document.getElementById('tourneyForm')?.reset();
     if (document.getElementById('tEditId')) document.getElementById('tEditId').value = '';
+    { const __mpSel2 = document.getElementById('tMaxPlayers'); if (__mpSel2) __mpSel2.disabled = false; }
     if (document.getElementById('tFormHeading')) document.getElementById('tFormHeading').textContent = 'Create Tournament';
     if (document.getElementById('tSubmitBtn')) document.getElementById('tSubmitBtn').textContent = '🏆 Publish Tournament';
     document.getElementById('tCancelBtn')?.classList.add('hidden');
@@ -7346,39 +7369,71 @@ function renderAdminJoinRequests() {
     });
 }
 
+const __azApproveBusy = new Set();
+
 async function approveJoinRequest(tourneyId, playerUid) {
     if (!isSuperAdmin()) return;
-    const t = tournaments.find(x => x.id === tourneyId);
-    if (!t) return;
-    const reqs = Array.isArray(t.pendingRequests) ? [...t.pendingRequests] : [];
-    const targetReq = reqs.find(r => r.uid === playerUid);
-    if (!targetReq) return;
-
-    const players = Array.isArray(t.players) ? [...t.players] : [];
-    const maxP = Number(t.maxPlayers) || 8;
-    if (players.length >= maxP) {
-        showCustomAlert('Tournament is already full (' + maxP + '/' + maxP + ').');
-        return;
-    }
-
-    const approvedPlayer = {
-        uid: targetReq.uid,
-        name: targetReq.name,
-        username: targetReq.username || '@player',
-        carromUid: targetReq.carromUid,
-        logo: targetReq.logo || 'images/Logo.png',
-        dmLink: targetReq.dmLink || '',
-        dmPlatform: targetReq.dmPlatform || 'whatsapp',
-        dmContactRaw: targetReq.dmContactRaw || '',
-        aiProfile: targetReq.aiProfile || null,
-        joinedAt: Date.now()
-    };
-
-    const remainingReqs = reqs.filter(r => r.uid !== playerUid);
-    const { updates, wentLive } = buildUpdatedTournamentWithPlayer(t, approvedPlayer, remainingReqs);
-
+    const __lockKey = String(tourneyId) + ':' + String(playerUid);
+    if (__azApproveBusy.has(__lockKey)) return;
+    __azApproveBusy.add(__lockKey);
+    let __btn = null;
     try {
-        await updateDoc(doc(db, "tournaments", tourneyId), updates);
+        const __ev = window.event;
+        let __n = __ev && (__ev.currentTarget || __ev.target);
+        if (__n && __n.closest) __n = __n.closest('button') || __n;
+        if (__n && typeof __n.disabled === 'boolean') { __btn = __n; __btn.disabled = true; }
+    } catch (e0) { __btn = null; }
+    try {
+        const tRef = doc(db, "tournaments", tourneyId);
+        const outcome = await runTransaction(db, async (tx) => {
+            const snap = await tx.get(tRef);
+            if (!snap.exists()) return { code: 'missing' };
+            const cur = { id: snap.id, ...snap.data() };
+            const reqs = Array.isArray(cur.pendingRequests) ? [...cur.pendingRequests] : [];
+            const targetReq = reqs.find(r => r.uid === playerUid);
+            if (!targetReq) return { code: 'gone' };
+            const status = String(cur.status || 'open');
+            if (status === 'completed' || status === 'live') return { code: 'closed', status };
+            const players = Array.isArray(cur.players) ? [...cur.players] : [];
+            const maxP = Number(cur.maxPlayers) || 8;
+            const remainingReqs = reqs.filter(r => r.uid !== playerUid);
+            if (players.some(p => p && p.uid === playerUid)) {
+                tx.update(tRef, { pendingRequests: remainingReqs });
+                return { code: 'dup' };
+            }
+            if (players.length >= maxP) return { code: 'full', maxP };
+            const approvedPlayer = {
+                uid: targetReq.uid,
+                name: targetReq.name,
+                username: targetReq.username || '@player',
+                carromUid: targetReq.carromUid,
+                logo: targetReq.logo || 'images/Logo.png',
+                dmLink: targetReq.dmLink || '',
+                dmPlatform: targetReq.dmPlatform || 'whatsapp',
+                dmContactRaw: targetReq.dmContactRaw || '',
+                aiProfile: targetReq.aiProfile || null,
+                joinedAt: Date.now()
+            };
+            const built = buildUpdatedTournamentWithPlayer(cur, approvedPlayer, remainingReqs);
+            tx.update(tRef, built.updates);
+            return { code: 'ok', wentLive: built.wentLive, approvedPlayer, targetReq };
+        });
+        if (outcome.code === 'missing' || outcome.code === 'gone') return;
+        if (outcome.code === 'closed') {
+            showCustomAlert('Tournament is already ' + (outcome.status === 'completed' ? 'ended' : 'live') + '.');
+            return;
+        }
+        if (outcome.code === 'full') {
+            showCustomAlert('Tournament is already full (' + outcome.maxP + '/' + outcome.maxP + ').');
+            return;
+        }
+        if (outcome.code === 'dup') {
+            showCustomAlert('Player is already seated. Request cleared.');
+            return;
+        }
+        const approvedPlayer = outcome.approvedPlayer;
+        const targetReq = outcome.targetReq;
+        const wentLive = outcome.wentLive;
         const existingUser = allUsers.find(u => (u.uid || u.id) === approvedPlayer.uid);
         const userUpdates = {
             tournamentsPlayed: increment(1),
@@ -7404,6 +7459,9 @@ async function approveJoinRequest(tourneyId, playerUid) {
     } catch (err) {
         console.error('Approve join request error:', err);
         showCustomAlert('Could not approve request.');
+    } finally {
+        __azApproveBusy.delete(__lockKey);
+        if (__btn && __btn.isConnected) __btn.disabled = false;
     }
 }
 
@@ -7601,6 +7659,7 @@ function editTournament(id) {
     document.getElementById('tFormTitleInput').value = t.title || '';
     if (document.getElementById('tEntryFee')) document.getElementById('tEntryFee').value = 'Free';
     document.getElementById('tMaxPlayers').value = String(t.maxPlayers || 8);
+    { const __mpSel = document.getElementById('tMaxPlayers'); if (__mpSel) __mpSel.disabled = (t.status === 'live' || t.status === 'completed'); }
     document.getElementById('tFormat').value = t.format || 'Best of 5';
     if (document.getElementById('tStartTime')) document.getElementById('tStartTime').value = t.startTime || t.schedule || '';
     if (document.getElementById('tEndTime')) document.getElementById('tEndTime').value = t.endTime || '';
@@ -7801,6 +7860,7 @@ async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
     const prevWinnerUid = match.winnerUid || '';
     match.winnerUid = winnerUid;
     const updates = { rounds: roundsCopy };
+    const postCommit = [];
 
     const isFinalRound = (rIdx + 1 >= roundsCopy.length);
     if (!isFinalRound) {
@@ -7820,7 +7880,7 @@ async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
                 });
             }
             if (t.winner && t.winner.uid === displacedUid) {
-                rollbackChampionPointsSafely(displacedUid);
+                postCommit.push(() => rollbackChampionPointsSafely(displacedUid));
                 updates.winner = null;
                 updates.status = 'live';
             }
@@ -7835,7 +7895,7 @@ async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
     } else {
         const oldChampUid = (t.winner && t.winner.uid) ? t.winner.uid : '';
         if (oldChampUid && oldChampUid !== winnerUid) {
-            rollbackChampionPointsSafely(oldChampUid);
+            postCommit.push(() => rollbackChampionPointsSafely(oldChampUid));
         }
         updates.status = 'completed';
         updates.winner = { ...winPlayer, promotedAt: Date.now() };
@@ -7859,12 +7919,13 @@ async function advanceMatchWinner(tourneyId, rIdx, mIdx, winnerUid) {
                 winUpdates.tournamentsPlayed = increment(1);
                 winUpdates.firstTourneyAt = Date.now();
             }
-            updateDoc(doc(db, "users", winnerUid), winUpdates).catch(() => {});
+            postCommit.push(() => updateDoc(doc(db, "users", winnerUid), winUpdates).catch(() => {}));
         }
     }
 
     try {
         await updateDoc(doc(db, "tournaments", tourneyId), updates);
+        postCommit.forEach((fn) => { try { fn(); } catch (e1) {} });
         if (typeof window.azPlaySound === 'function') {
             window.azPlaySound(isFinalRound ? 'champion' : 'advance');
         }
@@ -8792,6 +8853,7 @@ window.adminRemovePlayerFromBracket = adminRemovePlayerFromBracket;
 
 // Closes ONLY top-level floating sheets/overlays (returns true if one was closed)
 window.__azCloseTopSheetOnly = function() {
+    if (typeof window.__azCloseLegalView === 'function' && window.__azCloseLegalView()) return true;
     const simpleIds = [
         'azScreenshotLightbox',
         'azPlayerScoutModal',
@@ -8812,6 +8874,15 @@ window.__azCloseTopSheetOnly = function() {
     // AZ_V223: sponsor notice is a forced 2s countdown - swallow Back instead of minimizing / breaking the ad flow
     const __azPreAdOv = document.getElementById('azPreAdNoticeOverlay');
     if (__azPreAdOv && !__azPreAdOv.classList.contains('hidden')) return true;
+    const __azSiOv = document.getElementById('azSignInOverlay');
+    if (__azSiOv && (__azSiOv.classList.contains('show') || __azSiBusy)) { azSiReset(); return true; }
+    const __azNpOv = document.getElementById('azNotifPromptSheet');
+    if (__azNpOv) {
+        try { localStorage.setItem('az_notif_prompt_dismissed', '1'); } catch (e) {}
+        __azNpOv.classList.add('closing');
+        setTimeout(() => __azNpOv.remove(), 220);
+        return true;
+    }
     for (const id of simpleIds) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains('hidden')) {
@@ -8986,20 +9057,20 @@ function isCurrentUserVip() {
     if (!currentUserProfile) return false;
     if (isSuperAdmin()) return true;
     const until = Number(currentUserProfile.vipUntil) || 0;
-    return until > Date.now();
+    return until > (Date.now() + (__azServerTimeSynced ? __azServerOffsetMs : 0));
 }
 
 function getVipDaysLeftLabel() {
     if (isSuperAdmin()) return 'Owner Unlimited';
     const until = Number((currentUserProfile && currentUserProfile.vipUntil) || 0);
-    const diff = until - Date.now();
+    const diff = until - (Date.now() + (__azServerTimeSynced ? __azServerOffsetMs : 0));
     if (diff <= 0) return '';
     const days = Math.max(1, Math.ceil(diff / 86400000));
     return days + (days === 1 ? ' day left' : ' days left');
 }
 
 function syncPlayVipAndDeleteUi() {
-    const isSignedIn = Boolean(auth.currentUser && currentUserProfile);
+    const isSignedIn = Boolean((auth.currentUser || !isAuthResolved) && currentUserProfile);
     const delCard = document.getElementById('playDeleteAccountCard');
     if (delCard && delCard.classList.contains('hidden') !== !isSignedIn) {
         delCard.classList.toggle('hidden', !isSignedIn);
@@ -9023,8 +9094,8 @@ function syncPlayVipAndDeleteUi() {
         vipBadge.classList.toggle('hidden', !vipActive);
     }
     const nextSub = vipActive
-        ? ('Zero Ads Active • ' + getVipDaysLeftLabel())
-        : '₹29/Week • Zero Ads + VIP Badge';
+        ? ('No ads • ' + getVipDaysLeftLabel())
+        : '₹29/week • No ads';
     if (vipSub && vipSub.textContent !== nextSub) {
         vipSub.textContent = nextSub;
     }
@@ -9044,12 +9115,30 @@ window.__azOnPlayAdRewarded = function(earned, msg) {
 function requestPlayRewardedAd() {
     return new Promise((resolve) => {
         if (window.AZPlayAds && typeof window.AZPlayAds.showRewardedAd === 'function') {
-            __azPendingAdCallback = (ok, msg) => resolve({ ok, msg });
+            if (__azPendingAdCallback) {
+                const __stale = __azPendingAdCallback;
+                __azPendingAdCallback = null;
+                try { __stale(false, ''); } catch (e0) {}
+            }
+            let __settled = false;
+            let __wd = 0;
+            const __done = (ok, msg) => {
+                if (__settled) return;
+                __settled = true;
+                if (__wd) clearTimeout(__wd);
+                resolve({ ok, msg });
+            };
+            const __cb = (ok, msg) => __done(ok, msg);
+            __azPendingAdCallback = __cb;
+            __wd = setTimeout(() => {
+                if (__azPendingAdCallback === __cb) __azPendingAdCallback = null;
+                __done(false, 'Ad took too long to respond. Please try again.');
+            }, 45000);
             try {
                 window.AZPlayAds.showRewardedAd();
             } catch (e) {
-                __azPendingAdCallback = null;
-                resolve({ ok: false, msg: 'Ad not ready yet. Please try again in a moment.' });
+                if (__azPendingAdCallback === __cb) __azPendingAdCallback = null;
+                __done(false, 'Ad not ready yet. Please try again in a moment.');
             }
             return;
         }
@@ -9078,30 +9167,35 @@ function requestPlayRewardedAd() {
 window.__azOnPlayBillingResult = async function(ok, productId, purchaseToken, errMsg) {
     if (ok && auth.currentUser && !currentUserProfile) {
         window.__azVipRetry = (window.__azVipRetry || 0) + 1;
-        if (window.__azVipRetry <= 10) setTimeout(() => window.__azOnPlayBillingResult(ok, productId, purchaseToken, errMsg), 1500);
-        return;
+        if (window.__azVipRetry <= 10) {
+            setTimeout(() => window.__azOnPlayBillingResult(ok, productId, purchaseToken, errMsg), 1500);
+            return;
+        }
     }
+    window.__azVipRetry = 0;
     const cb = __azPendingBillingCallback;
     __azPendingBillingCallback = null;
     let verified = false;
     if (ok && auth.currentUser) {
         const tokShort = String(purchaseToken || '').slice(0, 120);
-        const stillActive = tokShort && currentUserProfile.vipPurchaseToken === tokShort && (Number(currentUserProfile.vipUntil) || 0) > Date.now();
+        const stillActive = tokShort && currentUserProfile && currentUserProfile.vipPurchaseToken === tokShort && (Number(currentUserProfile.vipUntil) || 0) > Date.now();
         if (stillActive) {
             verified = true;
         } else {
             try {
                 const res = await azServerCall('/api/play/vip', { purchaseToken: String(purchaseToken || '') });
-                currentUserProfile.vipPass = true;
-                currentUserProfile.vipUntil = res.vipUntil;
-                currentUserProfile.vipPurchaseToken = tokShort;
-                saveCache('az_cache_user_profile', currentUserProfile);
+                if (currentUserProfile) {
+                    currentUserProfile.vipPass = true;
+                    currentUserProfile.vipUntil = res.vipUntil;
+                    currentUserProfile.vipPurchaseToken = tokShort;
+                    saveCache('az_cache_user_profile', currentUserProfile);
+                }
                 syncPlayVipAndDeleteUi();
                 syncJoinModalPlayGateUi();
                 verified = true;
                 if (cb) {
                     if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
-                    showCustomAlert({ icon: '👑', title: 'VIP Pass Activated!', message: 'You now have Zero-Ad instant tournament entry. Thank you for supporting AZ Carrom Arena!' });
+                    showCustomAlert({ icon: '👑', title: 'VIP Pass Activated!', message: 'Your VIP Pass is active.' });
                 }
             } catch (e) {
                 if (cb) showCustomAlert({ icon: '💳', title: 'VIP Verification', message: (e && e.message) || 'Could not verify your purchase. Please reopen the app to retry.' });
@@ -9149,25 +9243,25 @@ function syncJoinModalPlayGateUi() {
     const unlocked = vip || (__azJoinAdsWatched >= AZ_PLAY_REQUIRED_ADS);
 
     if (vip) {
-        if (titleEl) titleEl.textContent = '👑 VIP Pass Active';
-        if (pillEl) { pillEl.textContent = 'ZERO ADS ✓'; pillEl.className = 'tj-gate-pill unlocked'; }
-        if (descEl) descEl.textContent = 'Instant free tournament entry unlocked — no ads required!';
+        if (titleEl) titleEl.textContent = 'VIP Active';
+        if (pillEl) { pillEl.textContent = 'NO ADS ✓'; pillEl.className = 'tj-gate-pill unlocked'; }
+        if (descEl) descEl.textContent = '';
         if (watchBtn) watchBtn.classList.add('hidden');
         if (vipBtn) vipBtn.classList.add('hidden');
     } else if (unlocked) {
-        if (titleEl) titleEl.textContent = '✅ Free Entry Unlocked!';
+        if (titleEl) titleEl.textContent = 'Entry Unlocked';
         if (pillEl) { pillEl.textContent = AZ_PLAY_REQUIRED_ADS + ' / ' + AZ_PLAY_REQUIRED_ADS + ' Ads ✓'; pillEl.className = 'tj-gate-pill unlocked'; }
-        if (descEl) descEl.textContent = 'Upload your profile screenshot & tap Join to sit in the bracket!';
+        if (descEl) descEl.textContent = '';
         if (watchBtn) watchBtn.classList.add('hidden');
         if (vipBtn) vipBtn.classList.remove('hidden');
     } else {
-        if (titleEl) titleEl.textContent = '🎬 Free Entry Unlock';
+        if (titleEl) titleEl.textContent = 'Free Entry';
         if (pillEl) { pillEl.textContent = __azJoinAdsWatched + ' / ' + AZ_PLAY_REQUIRED_ADS + ' Ads'; pillEl.className = 'tj-gate-pill'; }
-        if (descEl) descEl.textContent = 'Watch ' + (AZ_PLAY_REQUIRED_ADS - __azJoinAdsWatched) + ' short sponsor ad(s) to unlock free entry, or get VIP Pass.';
+        if (descEl) descEl.textContent = 'Watch ' + (AZ_PLAY_REQUIRED_ADS - __azJoinAdsWatched) + ' ad(s) or go VIP';
         if (watchBtn) {
             watchBtn.classList.remove('hidden');
             watchBtn.disabled = false;
-            watchBtn.textContent = '🎬 Watch Ad (' + __azJoinAdsWatched + '/' + AZ_PLAY_REQUIRED_ADS + ')';
+            watchBtn.textContent = 'Watch Ad (' + __azJoinAdsWatched + '/' + AZ_PLAY_REQUIRED_ADS + ')';
         }
         if (vipBtn) vipBtn.classList.remove('hidden');
     }
@@ -9247,10 +9341,19 @@ async function handleDeleteMyAccountFlow() {
     if (!ok) return;
     showInAppNotifToast('🗑️ Deleting account...', 'Please wait, this can take up to a minute.', '', '');
     try {
-        await azServerCall('/api/play/delete-account', {});
+        await azServerCall('/api/play/delete-account', {}, { noRetry: true });
     } catch (e) {
-        showCustomAlert((e && e.message) || 'Account could not be deleted. Please try again.');
-        return;
+        let __gone = !auth.currentUser;
+        if (!__gone) {
+            try { await auth.currentUser.reload(); } catch (re) {
+                const __c = String((re && re.code) || '');
+                if (__c.indexOf('user-not-found') !== -1 || __c.indexOf('user-token-expired') !== -1 || __c.indexOf('user-disabled') !== -1) __gone = true;
+            }
+        }
+        if (!__gone) {
+            showCustomAlert((e && e.message) || 'Account could not be deleted. Please try again.');
+            return;
+        }
     }
     if (userProfileUnsubscribe) { userProfileUnsubscribe(); userProfileUnsubscribe = null; }
     localStorage.removeItem('az_cache_user_profile');
@@ -9868,3 +9971,50 @@ setTimeout(function () {
     } catch (e) {}
 }, 12000);
 /* AZ_V223_END */
+
+/* AZ_V224A_TAIL */
+; (function __azNoSelectGuard() {
+    const isEditable = (n) => {
+        try {
+            const el = (n && n.nodeType === 3) ? n.parentElement : n;
+            return !!(el && el.closest && el.closest('input, textarea, [contenteditable="true"], [contenteditable=""]'));
+        } catch (e) { return false; }
+    };
+    document.addEventListener('selectstart', (e) => { if (!isEditable(e.target)) e.preventDefault(); }, true);
+    document.addEventListener('contextmenu', (e) => { if (!isEditable(e.target)) e.preventDefault(); }, true);
+})();
+; (function __azWrapUpdateUi() {
+    try {
+        const __origUpdate = updateAllUserUI;
+        updateAllUserUI = function () {
+            const r = __origUpdate.apply(this, arguments);
+            try { if (typeof syncPlayVipAndDeleteUi === 'function') syncPlayVipAndDeleteUi(); } catch (e) {}
+            return r;
+        };
+    } catch (e) {}
+})();
+
+/* AZ_V224B_TAIL */
+function azIc(name) {
+    return '<svg class="az-i" aria-hidden="true"><use href="#azi-' + name + '"></use></svg>';
+}
+
+function azSocialIconUrl(kind) {
+    try {
+        const re = kind === 'whatsapp' ? /(wa\.me|whatsapp)/i : /(t\.me|telegram|tg:\/\/)/i;
+        const list = Array.isArray(socialLinks) ? socialLinks : [];
+        const hit = list.find(l => l && l.img && re.test(String(l.url || '') + ' ' + String(l.name || l.title || l.label || '')));
+        return hit ? String(hit.img) : '';
+    } catch (e) { return ''; }
+}
+
+function azContactBtnHtml(kind, href) {
+    const isWa = kind === 'whatsapp';
+    const label = isWa ? 'WhatsApp' : 'Telegram';
+    const fb = azIc(isWa ? 'wa' : 'tg');
+    const img = azSocialIconUrl(kind);
+    const inner = img
+        ? '<img src="' + escapeHtml(img) + '" alt="" onerror="this.style.display=\'none\';if(this.parentElement)this.parentElement.classList.remove(\'has-img\');this.nextElementSibling.style.display=\'inline-flex\'"><span class="ecc-ci-fb" style="display:none">' + fb + '</span>'
+        : '<span class="ecc-ci-fb">' + fb + '</span>';
+    return '<a href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer" class="ecc-ci ' + (isWa ? 'wa' : 'tg') + (img ? ' has-img' : '') + '" aria-label="' + label + '" title="' + label + '">' + inner + '</a>';
+}
