@@ -14,6 +14,83 @@ const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim()
 const versionName = (process.env.APP_VERSION_NAME || '2.2.4').trim();
 const versionCode = Number(String(process.env.APP_VERSION_CODE || '2240').replace(/[^0-9]/g, '')) || 2240;
 
+// AZ_BUILD_FLAVOR_START
+// AZ_BUILD_FLAVOR=play (default): Google Play bundle (AdMob + Play Billing VIP).
+// AZ_BUILD_FLAVOR=indus_free    : Indus Appstore signed APK (zero ads, zero billing).
+const AZ_BUILD_FLAVOR = (process.env.AZ_BUILD_FLAVOR || 'play').trim() || 'play';
+if (AZ_BUILD_FLAVOR !== 'play' && AZ_BUILD_FLAVOR !== 'indus_free') {
+  console.error('Unknown AZ_BUILD_FLAVOR "' + AZ_BUILD_FLAVOR + '" (use "play" or "indus_free").');
+  process.exit(1);
+}
+const IS_INDUS_FREE = AZ_BUILD_FLAVOR === 'indus_free';
+
+const PLAY_ONLY_GRADLE_DEPS = IS_INDUS_FREE ? '' : [
+  "    implementation 'com.google.android.gms:play-services-ads:23.3.0'",
+  "    implementation 'com.android.billingclient:billing:8.3.0'",
+  "    implementation 'com.google.android.ump:user-messaging-platform:3.1.0'",
+  ''
+].join('\n');
+
+const PLAY_ONLY_MANIFEST_META = IS_INDUS_FREE ? '' : [
+  '        <meta-data',
+  '            android:name="com.google.android.gms.ads.APPLICATION_ID"',
+  '            android:value="' + ADMOB_APP_ID + '" />',
+  '',
+  ''
+].join('\n');
+
+function azCutBlock(src, startMarker, endMarker, label) {
+  const a = src.indexOf(startMarker);
+  const b = src.indexOf(endMarker);
+  if (a < 0 || b < 0 || b <= a) {
+    console.error('AZ_INDUS_FREE: Java block not found: ' + label);
+    process.exit(1);
+  }
+  return src.slice(0, a) + src.slice(b);
+}
+
+function azStripLines(src, re, expected, label) {
+  let n = 0;
+  const out = src.replace(re, () => { n++; return ''; });
+  if (n !== expected) {
+    console.error('AZ_INDUS_FREE: expected ' + expected + ' match(es) for "' + label + '" but found ' + n);
+    process.exit(1);
+  }
+  return out;
+}
+
+// Removes every AdMob / UMP / Play Billing line from the generated MainActivity.java (indus_free only).
+function azFinalizeMainJava(src) {
+  if (!IS_INDUS_FREE) return src;
+  let s = src;
+  s = s.replace(/^import com\.(android\.billingclient|google\.android\.ump|google\.android\.gms\.ads)[\w.]*;\r?\n/gm, '');
+  const decl = 'public class MainActivity extends Activity implements PurchasesUpdatedListener {';
+  if (s.indexOf(decl) < 0) { console.error('AZ_INDUS_FREE: MainActivity declaration not found'); process.exit(1); }
+  s = s.replace(decl, () => 'public class MainActivity extends Activity {');
+  s = azStripLines(s, /^    private static final String (ADMOB_REWARDED_ID|ADMOB_INTERSTITIAL_ID|VIP_SUB_ID) = .*;\r?\n/gm, 3, 'ad/vip constants');
+  s = azStripLines(s, /^    private (RewardedAd loadedRewardedAd|boolean isLoadingAd|InterstitialAd loadedInterstitialAd|boolean isLoadingInterstitial|boolean isInterstitialOnScreen|long interstitialShownAtMonoMs|BillingClient billingClient|boolean isBillingConnected)\b.*;\r?\n/gm, 8, 'ad/billing fields');
+  s = azStripLines(s, /^\s*webView\.addJavascriptInterface\(new Play(Ads|Billing)Bridge\(\), "AZPlay(Ads|Billing)"\);\r?\n/gm, 2, 'JS bridges');
+  s = azStripLines(s, /^\s*webView\.postDelayed\(this::initAdMobAndBilling, 1500L\);\r?\n/gm, 1, 'initAdMobAndBilling call');
+  s = s.replace(/^\s*\/\/ AdMob & Billing init after WebView loads\r?\n/gm, '');
+  s = azCutBlock(s,
+    '    // ================= ADMOB REWARDED ADS & GOOGLE PLAY BILLING v7 =================',
+    '    // ================= DISMISSIBLE PLAY STORE UPDATE POPUP',
+    'AdMob/Billing methods');
+  s = azCutBlock(s,
+    '    public class PlayAdsBridge {',
+    '    public class AndroidBridge {',
+    'PlayAdsBridge/PlayBillingBridge');
+  // Let the WebView read /play-version.json from the network (not from bundled assets) for the migration switch.
+  const apiAnchor = 'if (path != null && path.startsWith("/api/")) {';
+  if (s.indexOf(apiAnchor) < 0) { console.error('AZ_INDUS_FREE: shouldInterceptRequest anchor not found'); process.exit(1); }
+  s = s.replace(apiAnchor, () => 'if (path != null && (path.startsWith("/api/") || "/play-version.json".equals(path))) {');
+  const bad = /AZPlayAds|AZPlayBilling|PlayAdsBridge|PlayBillingBridge|billingclient|BillingClient|play-services-ads|APPLICATION_ID|loadedRewardedAd|loadedInterstitialAd|initAdMobAndBilling|UserMessagingPlatform|MobileAds|AdRequest|RewardedAd|InterstitialAd|deliverAdResultToJs|deliverBillingResultToJs|ADMOB_|VIP_SUB_ID/;
+  const hit = s.match(bad);
+  if (hit) { console.error('AZ_INDUS_FREE: leftover ad/billing symbol in MainActivity.java: ' + hit[0]); process.exit(1); }
+  return s;
+}
+// AZ_BUILD_FLAVOR_END
+
 const OUT = 'android-play-build';
 const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
 const dirs = [
@@ -54,6 +131,23 @@ for (const f of playFiles) {
   const src = path.join('play-app', f);
   if (fs.existsSync(src)) fs.copyFileSync(src, path.join(`${OUT}/app/src/main/assets`, f));
 }
+// AZ_INDUS_FREE_HTML_FLAG_START
+if (IS_INDUS_FREE) {
+  const AZ_INDUS_HEAD_INJECT =
+    '\n    <script>window.__AZ_INDUS_FREE=true;</script>' +
+    '\n    <style id="azIndusFreeCss">#settingsVipPassCard,#btnBuyVipWeekly,#vipActiveBadge,#settingsVipSub,#tjPlayEntryGate,#tjWatchAdGateBtn,#tjVipSkipBtn,#azAdPrivacyBtn,.vip-pass-entry,.vip-buy-btn,.tj-play-gate,.tj-vip-btn{display:none!important}</style>';
+  for (const f of ['earn.html', 'admin.html']) {
+    const hp = path.join(`${OUT}/app/src/main/assets`, f);
+    if (!fs.existsSync(hp)) { console.error('AZ_INDUS_FREE: missing asset ' + hp); process.exit(1); }
+    let h = fs.readFileSync(hp, 'utf8');
+    const i = h.indexOf('<head>');
+    if (i < 0) { console.error('AZ_INDUS_FREE: <head> not found in ' + f); process.exit(1); }
+    const j = i + '<head>'.length;
+    h = h.slice(0, j) + AZ_INDUS_HEAD_INJECT + h.slice(j);
+    fs.writeFileSync(hp, h, 'utf8');
+  }
+}
+// AZ_INDUS_FREE_HTML_FLAG_END
 if (fs.existsSync('play-app/images')) {
   fs.cpSync('play-app/images', `${OUT}/app/src/main/assets/images`, { recursive: true });
 }
@@ -131,10 +225,7 @@ dependencies {
     implementation 'androidx.core:core:1.13.1'
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
-    implementation 'com.google.android.gms:play-services-ads:23.3.0'
-    implementation 'com.android.billingclient:billing:8.3.0'
-    implementation 'com.google.android.ump:user-messaging-platform:3.1.0'
-}
+${PLAY_ONLY_GRADLE_DEPS}}
 `, 'utf8');
 
 fs.writeFileSync(`${OUT}/app/src/main/res/values/strings.xml`, `<resources>
@@ -193,11 +284,7 @@ fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/AppTheme">
 
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="${ADMOB_APP_ID}" />
-
-        <activity
+${PLAY_ONLY_MANIFEST_META}        <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
@@ -231,7 +318,7 @@ fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0"
 `, 'utf8');
 
 // Write Play-Store MainActivity.java (Dismissible Play Store Update Dialog + AdMob Rewarded + Play Billing v7)
-fs.writeFileSync(`${JAVA_DIR}/MainActivity.java`, `package ${APP_ID};
+fs.writeFileSync(`${JAVA_DIR}/MainActivity.java`, azFinalizeMainJava(`package ${APP_ID};
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -1373,7 +1460,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         }
     }
 }
-`, 'utf8');
+`), 'utf8');
 
 // Extract & sanitize ScreenRecordService.java & RecPermissionActivity.java directly from scripts/build-android.mjs
 const origBuild = fs.readFileSync('scripts/build-android.mjs', 'utf8');
@@ -1505,6 +1592,11 @@ fs.writeFileSync(`${OUT}/app/proguard-rules.pro`, `# Keep WebView JS Bridges & A
 -dontwarn com.android.billingclient.**
 -dontwarn androidx.**
 `, 'utf8');
+if (IS_INDUS_FREE) {
+  const azPg = `${OUT}/app/proguard-rules.pro`;
+  fs.writeFileSync(azPg, fs.readFileSync(azPg, 'utf8').split('\n').filter((l) => !/billingclient/.test(l)).join('\n'), 'utf8');
+}
+console.log('AZ build flavor: ' + AZ_BUILD_FLAVOR);
 // AZ_V2_1_ADAPTIVE_ICONS_AND_PROGUARD_END
 
 console.log(`Generated Play Store project (${APP_ID}) at ./${OUT} for v${versionName} (${versionCode})`);

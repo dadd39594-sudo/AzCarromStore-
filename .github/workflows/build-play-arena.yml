@@ -1,4 +1,4 @@
-name: Release AZ Carrom Arena (APK + AAB)
+name: Release AZ Carrom Arena (Play AAB + Indus Free APK)
 
 on:
   push:
@@ -56,8 +56,9 @@ jobs:
           fi
           mkdir -p android-keys
           echo "$AZ_KEYSTORE_BASE64" | base64 -d > android-keys/release.keystore
-      - name: Generate AZ Carrom Arena Android Project
+      - name: Generate Android Project (Google Play flavor - AdMob + VIP Billing)
         env:
+          AZ_BUILD_FLAVOR: play
           APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.2.4' }}
           APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2240' }}
           PLAY_ADMOB_APP_ID: ${{ secrets.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713' }}
@@ -67,29 +68,51 @@ jobs:
           AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
           AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
         run: node scripts/build-play-aab.mjs
-      - name: Build Slim Release AAB and APK
+      - name: Build Google Play Release AAB
         working-directory: android-play-build
         env:
           AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
           AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
           AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
-        run: gradle bundleRelease assembleRelease --no-daemon
-      - name: Prepare Direct Release Files
+        run: gradle bundleRelease --no-daemon
+      - name: Collect Google Play AAB
         run: |
           mkdir -p release-out
-          cp android-play-build/app/build/outputs/apk/release/app-release.apk release-out/AZ-Carrom-Arena.apk
           cp android-play-build/app/build/outputs/bundle/release/app-release.aab release-out/AZ-Carrom-Arena.aab
+          ls -lh release-out/
+      - name: Clean generated Android project
+        run: rm -rf android-play-build
+      - name: Generate Android Project (Indus Free flavor - zero ads, zero billing)
+        env:
+          AZ_BUILD_FLAVOR: indus_free
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.2.4' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2240' }}
+          AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
+          AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
+          AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
+        run: node scripts/build-play-aab.mjs
+      - name: Build Indus Free Signed Release APK
+        working-directory: android-play-build
+        env:
+          AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
+          AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
+          AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+      - name: Collect Indus Free APK
+        run: |
+          mkdir -p release-out
+          cp android-play-build/app/build/outputs/apk/release/app-release.apk release-out/AZ-Carrom-Arena-Indus-Free.apk
           ls -lh release-out/
       - name: Publish Direct Download to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.event.inputs.version_name || '2.2.4' }}
-          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.2.4' }} (Play Ready)
+          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.2.4' }} (Play + Indus Free)
           body: |
-            Direct downloads (Slim R8 Build • Circular Adaptive Icon • Floating Prizes Vault):
-            - **AZ-Carrom-Arena.apk** — Direct Android install
-            - **AZ-Carrom-Arena.aab** — Google Play Console upload bundle
+            Two builds from one push (Slim R8 Build, Circular Adaptive Icon, Floating Prizes Vault):
+            - **AZ-Carrom-Arena.aab** — Google Play Console upload bundle (AdMob rewarded ads + Google Play Billing VIP Pass).
+            - **AZ-Carrom-Arena-Indus-Free.apk** — Signed Release APK for Indus Appstore: 100% free, zero ads, zero billing.
           files: |
-            release-out/AZ-Carrom-Arena.apk
             release-out/AZ-Carrom-Arena.aab
+            release-out/AZ-Carrom-Arena-Indus-Free.apk
           make_latest: true

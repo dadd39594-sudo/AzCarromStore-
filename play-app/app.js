@@ -9047,13 +9047,15 @@ window.__azOnNativeRecPrefsChanged = function(jsonStr) {
 
 
 /* AZ_PLAY_STORE_ENGINE_V2_0_START */
+const AZ_IS_INDUS_FREE = Boolean(window.__AZ_INDUS_FREE);
 const AZ_PLAY_VIP_PRODUCT_ID = 'az_arena_vip_weekly';
-const AZ_PLAY_REQUIRED_ADS = 2;
+const AZ_PLAY_REQUIRED_ADS = AZ_IS_INDUS_FREE ? 0 : 2;
 let __azJoinAdsWatched = 0;
 let __azPendingAdCallback = null;
 let __azPendingBillingCallback = null;
 
 function isCurrentUserVip() {
+    if (AZ_IS_INDUS_FREE) return false;
     if (!currentUserProfile) return false;
     if (isSuperAdmin()) return true;
     const until = Number(currentUserProfile.vipUntil) || 0;
@@ -9086,6 +9088,13 @@ function syncPlayVipAndDeleteUi() {
         delCard.parentNode.insertBefore(b, delCard);
     }
 
+    if (AZ_IS_INDUS_FREE) {
+        ['settingsVipPassCard', 'btnBuyVipWeekly', 'vipActiveBadge', 'settingsVipSub'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el && el.style.display !== 'none') el.style.display = 'none';
+        });
+        return;
+    }
     const vipActive = isCurrentUserVip();
     const vipBadge = document.getElementById('vipActiveBadge');
     const vipSub = document.getElementById('settingsVipSub');
@@ -9113,6 +9122,7 @@ window.__azOnPlayAdRewarded = function(earned, msg) {
 };
 
 function requestPlayRewardedAd() {
+    if (AZ_IS_INDUS_FREE) return Promise.resolve({ ok: true, msg: '' });
     return new Promise((resolve) => {
         if (window.AZPlayAds && typeof window.AZPlayAds.showRewardedAd === 'function') {
             if (__azPendingAdCallback) {
@@ -9208,6 +9218,7 @@ window.__azOnPlayBillingResult = async function(ok, productId, purchaseToken, er
 };
 
 function startVipWeeklyPurchase() {
+    if (AZ_IS_INDUS_FREE) return;
     if (!auth.currentUser) {
         openUniversalLoginModal();
         return;
@@ -9238,6 +9249,15 @@ function syncJoinModalPlayGateUi() {
     const vipBtn = document.getElementById('tjVipSkipBtn');
     const confirmBtn = document.getElementById('tjConfirmBtn');
     if (!gate) return;
+    if (AZ_IS_INDUS_FREE) {
+        gate.classList.add('hidden');
+        gate.style.display = 'none';
+        ['tjWatchAdGateBtn', 'tjVipSkipBtn'].forEach((id) => {
+            const b = document.getElementById(id);
+            if (b) b.style.display = 'none';
+        });
+        return;
+    }
 
     const vip = isCurrentUserVip();
     const unlocked = vip || (__azJoinAdsWatched >= AZ_PLAY_REQUIRED_ADS);
@@ -9454,7 +9474,7 @@ function initPlayStoreExtensions() {
         }
     }, 1500);
 
-    if (window.AZPlayBilling && typeof window.AZPlayBilling.queryActiveVip === 'function') {
+    if (!AZ_IS_INDUS_FREE && window.AZPlayBilling && typeof window.AZPlayBilling.queryActiveVip === 'function') {
         setTimeout(() => { try { window.AZPlayBilling.queryActiveVip(); } catch (e) {} }, 1800);
     }
     syncPlayVipAndDeleteUi();
@@ -9466,6 +9486,91 @@ if (document.readyState === 'loading') {
     initPlayStoreExtensions();
 }
 /* AZ_PLAY_STORE_ENGINE_V2_0_END */
+
+/* AZ_INDUS_FREE_MIGRATE_V1_START */
+(function azIndusFreeMigrationWatcher() {
+    if (!AZ_IS_INDUS_FREE) return;
+    const AZ_PLAY_FALLBACK_URL = 'https://play.google.com/store/apps/details?id=com.azcarromstore.app';
+    let azMigShown = false;
+    let azMigUrl = AZ_PLAY_FALLBACK_URL;
+
+    function azMigCleanUrl(raw) {
+        try {
+            const u = new URL(String(raw || ''));
+            if (u.protocol === 'https:' && u.hostname === 'play.google.com') return u.href;
+        } catch (e) {}
+        return AZ_PLAY_FALLBACK_URL;
+    }
+
+    function azMigBuildOverlay() {
+        const ov = document.createElement('div');
+        ov.id = 'azIndusMigrateOverlay';
+        ov.setAttribute('role', 'alertdialog');
+        ov.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;background:#0b1020;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center;font-family:system-ui,-apple-system,Roboto,sans-serif;touch-action:none;';
+        const card = document.createElement('div');
+        card.style.cssText = 'max-width:360px;width:100%;background:#131a33;border:1px solid rgba(0,243,255,0.35);border-radius:20px;padding:28px 22px;box-shadow:0 10px 40px rgba(0,0,0,0.5);';
+        const icon = document.createElement('div');
+        icon.textContent = '🚀';
+        icon.style.cssText = 'font-size:44px;margin-bottom:10px;';
+        const title = document.createElement('div');
+        title.textContent = 'We’ve moved to Google Play';
+        title.style.cssText = 'font-size:20px;font-weight:800;margin-bottom:10px;color:#00f3ff;';
+        const msg = document.createElement('div');
+        msg.textContent = 'This free version is no longer supported. To keep playing and joining tournaments, please switch to the official AZ Carrom Arena on the Google Play Store.';
+        msg.style.cssText = 'font-size:14px;line-height:1.5;opacity:0.9;margin-bottom:20px;';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'azIndusMigrateBtn';
+        btn.textContent = 'Open Google Play';
+        btn.style.cssText = 'width:100%;padding:14px;border:0;border-radius:14px;font-size:16px;font-weight:800;color:#0b1020;background:linear-gradient(90deg,#00f3ff,#7affc6);';
+        btn.addEventListener('click', () => {
+            try { window.location.href = azMigUrl; } catch (e) {}
+        });
+        card.appendChild(icon);
+        card.appendChild(title);
+        card.appendChild(msg);
+        card.appendChild(btn);
+        ov.appendChild(card);
+        return ov;
+    }
+
+    function azMigShow() {
+        if (azMigShown) return;
+        azMigShown = true;
+        const attach = () => {
+            if (!document.body) { setTimeout(attach, 200); return; }
+            if (!document.getElementById('azIndusMigrateOverlay')) document.body.appendChild(azMigBuildOverlay());
+            try { document.documentElement.style.overflow = 'hidden'; } catch (e) {}
+        };
+        attach();
+        setInterval(attach, 1500);
+    }
+
+    async function azMigCheck() {
+        if (azMigShown) return;
+        let timer = 0;
+        try {
+            const ctl = new AbortController();
+            timer = setTimeout(() => ctl.abort(), 10000);
+            const res = await fetch('/play-version.json?_t=' + Date.now(), { cache: 'no-store', signal: ctl.signal });
+            clearTimeout(timer);
+            timer = 0;
+            if (!res || !res.ok) return;
+            const meta = await res.json();
+            if (!meta || meta.indusMigrateToPlay !== true) return;
+            azMigUrl = azMigCleanUrl(meta.playStoreUrl);
+            azMigShow();
+        } catch (e) {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    setTimeout(azMigCheck, 3000);
+    setInterval(azMigCheck, 20 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) azMigCheck(); });
+    window.addEventListener('online', () => { setTimeout(azMigCheck, 1200); });
+})();
+/* AZ_INDUS_FREE_MIGRATE_V1_END */
 
 /* AZ_PLAY_PRIZES_VAULT_V2_1_START */
 let __azActivePrizesTourneyId = '';
@@ -9780,6 +9885,7 @@ function readInitialPendingAdFlag() {
 }
 
 function isSafeToShowInterstitialNow() {
+    if (AZ_IS_INDUS_FREE) return false;
     if (isCurrentUserVip() || isSuperAdmin()) return false;
     if (__azAdShowingNow || __azAdNoticeRunning) return false;
     if (document.hidden) return false;
@@ -9883,6 +9989,7 @@ window.__azOnPlayInterstitialDone = function(completed, elapsedMs) {
 };
 
 window.__azOnAppResumedForAdCheck = function() {
+    if (AZ_IS_INDUS_FREE) return;
     if (isCurrentUserVip() || isSuperAdmin()) {
         setAdPendingLock(false);
         return;
@@ -9901,6 +10008,7 @@ window.__azOnAppResumedForAdCheck = function() {
 };
 
 function initSmart5MinInterstitialGuard() {
+    if (AZ_IS_INDUS_FREE) return;
     __azAdLastTickMonoMs = getNativeMonotonicMs();
     if (readInitialPendingAdFlag()) {
         __azAdDueNow = true;

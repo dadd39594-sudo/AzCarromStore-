@@ -1,6 +1,7 @@
 {
   "v": "2.2.4",
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.azcarromstore.app",
+  "indusMigrateToPlay": false,
   "notes": "AZ Carrom Arena v2.2.4: instant in-app Privacy and Terms pages, cleaner Settings, no browser text-selection menus, tournament and VIP reliability fixes.",
   "updatedAt": 1797681478745
 }
