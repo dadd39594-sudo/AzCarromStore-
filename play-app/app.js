@@ -451,7 +451,9 @@ function generateCleanUsername(user) {
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '')
         .slice(0, 10) || 'player';
-    const randomDigits = Math.floor(100 + Math.random() * 900);
+    const _azRandDigits = new Uint32Array(1);
+    crypto.getRandomValues(_azRandDigits);
+    const randomDigits = 100 + (_azRandDigits[0] % 900);
     return `@${rawBase}_${randomDigits}`;
 }
 
@@ -5123,13 +5125,27 @@ function setupAdminCosmeticsManager() {
         await reprocessSelectedFile();
     });
 
+    const azSanitizePreviewUrl = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        const dm = s.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
+        if (dm) return 'data:image/' + (dm[1].toLowerCase() === 'jpg' ? 'jpeg' : dm[1].toLowerCase()) + ';base64,' + dm[2];
+        try {
+            const base = (typeof window !== 'undefined' && window.location && window.location.href) ? window.location.href : 'https://azcarromstore.onrender.com/';
+            const parsed = new URL(s, base);
+            if (parsed.protocol === 'https:') return 'https://' + parsed.host + parsed.pathname + parsed.search + parsed.hash;
+            if (parsed.protocol === 'http:') return 'http://' + parsed.host + parsed.pathname + parsed.search + parsed.hash;
+        } catch (e) {}
+        return '';
+    };
     urlInp?.addEventListener('input', () => {
         const u = urlInp.value.trim();
         if (u) {
             selectedRawFile = null;
             pendingDataUrl = '';
             if (fileInp) fileInp.value = '';
-            if (prevImg) prevImg.src = u;
+            const safePreviewUrl = azSanitizePreviewUrl(u);
+            if (prevImg && safePreviewUrl) prevImg.src = safePreviewUrl;
         }
     });
 
@@ -7525,7 +7541,7 @@ function openAdminAddPlayerDialog(tourneyId) {
         }
 
         const newPlayer = {
-            uid: 'manual_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            uid: 'manual_' + Date.now() + '_' + Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => (b % 36).toString(36)).join(''),
             name,
             username: '@' + name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12),
             carromUid: cuid,

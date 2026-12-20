@@ -111,6 +111,45 @@ const __azPrevSessionRanks = new Map();
 let __azRankUpShowing = false;
 
 // Synchronous local cache keeps page-to-page navigation populated while Firestore connects.
+function azPickPublicSettingsForCache(s) {
+    if (!s || typeof s !== 'object') return {};
+    return {
+        whatsapp: s.whatsapp,
+        telegram: s.telegram,
+        emailWebhookUrl: s.emailWebhookUrl,
+        adTitle: s.adTitle,
+        adPoints: s.adPoints,
+        adCooldownSec: s.adCooldownSec,
+        adDailyLimit: s.adDailyLimit,
+        socialBarEnabled: s.socialBarEnabled,
+        socialBarScript: s.socialBarScript,
+        adMediaUrl: s.adMediaUrl,
+        adScriptCode: s.adScriptCode,
+        adCtaUrl: s.adCtaUrl,
+        upiEnabled: s.upiEnabled,
+        upiId: s.upiId,
+        upiName: s.upiName,
+        upiQrUrl: s.upiQrUrl,
+        autoPayEnabled: s.autoPayEnabled,
+        autoPayApiUrl: s.autoPayApiUrl,
+        autoPayVerifyUrl: s.autoPayVerifyUrl
+    };
+}
+
+function azSanitizeImgUrl(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return '';
+    const dm = s.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
+    if (dm) return 'data:image/' + (dm[1].toLowerCase() === 'jpg' ? 'jpeg' : dm[1].toLowerCase()) + ';base64,' + dm[2];
+    try {
+        const base = (typeof window !== 'undefined' && window.location && window.location.href) ? window.location.href : 'https://azcarromstore.onrender.com/';
+        const parsed = new URL(s, base);
+        if (parsed.protocol === 'https:') return 'https://' + parsed.host + parsed.pathname + parsed.search + parsed.hash;
+        if (parsed.protocol === 'http:') return 'http://' + parsed.host + parsed.pathname + parsed.search + parsed.hash;
+    } catch (e) {}
+    return '';
+}
+
 function saveCache(key, data) {
     try { localStorage.setItem(key, JSON.stringify(data)); }
     catch (error) { console.warn(`Unable to save ${key} cache:`, error); }
@@ -399,7 +438,9 @@ function generateCleanUsername(user) {
         .toLowerCase()
         .replace(/[^a-z0-9]/g, '')
         .slice(0, 10) || 'player';
-    const randomDigits = Math.floor(100 + Math.random() * 900);
+    const _azRandDigits = new Uint32Array(1);
+    crypto.getRandomValues(_azRandDigits);
+    const randomDigits = 100 + (_azRandDigits[0] % 900);
     return `@${rawBase}_${randomDigits}`;
 }
 
@@ -2162,7 +2203,7 @@ function loadDataFromFirestore() {
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
         if (docSnap.exists()) {
             storeSettings = { ...storeSettings, ...docSnap.data() };
-            saveCache('az_cache_settings', storeSettings);
+            saveCache('az_cache_settings', azPickPublicSettingsForCache(storeSettings));
             injectSocialBarIfAllowed();
             syncPaymentGatewayInputs();
         } else if (isSuperAdmin()) {
@@ -6294,7 +6335,7 @@ function openProductModal(prod) {
             if (!selectedTier) return;
             const upiId = String(storeSettings.upiId || '').trim();
             const upiName = String(storeSettings.upiName || 'AZ Carrom Store').trim();
-            const customQr = String(storeSettings.upiQrUrl || '').trim();
+            const customQr = azSanitizeImgUrl(storeSettings.upiQrUrl);
             const numAmt = extractNumericAmount(selectedTier.price);
             const note = (prod.name || 'Order') + ' ' + (selectedTier.duration || '');
 
@@ -6860,7 +6901,7 @@ function setupPaymentGatewayForm() {
         try {
             await setDoc(doc(db, "settings", "global"), updatedSettings);
             storeSettings = updatedSettings;
-            saveCache('az_cache_settings', storeSettings);
+            saveCache('az_cache_settings', azPickPublicSettingsForCache(storeSettings));
             const msg = document.getElementById('paymentGatewaySuccess');
             if (msg) {
                 msg.classList.remove('hidden');
@@ -7350,7 +7391,7 @@ async function saveRewardData() {
         // Save global 15s Ad settings and Reward document simultaneously
         await setDoc(doc(db, "settings", "global"), updatedGlobalSettings);
         storeSettings = updatedGlobalSettings;
-        saveCache('az_cache_settings', storeSettings);
+        saveCache('az_cache_settings', azPickPublicSettingsForCache(storeSettings));
 
         if (editId) {
             const existing = rewards.find(r => r.id === editId);
@@ -7988,7 +8029,8 @@ function setupAdminCosmeticsManager() {
             selectedRawFile = null;
             pendingDataUrl = '';
             if (fileInp) fileInp.value = '';
-            if (prevImg) prevImg.src = u;
+            const safePreviewUrl = azSanitizeImgUrl(u);
+            if (prevImg && safePreviewUrl) prevImg.src = safePreviewUrl;
         }
     });
 
@@ -10193,7 +10235,7 @@ function openJoinTournamentModal(t) {
                 const upiName = String(storeSettings.upiName || 'AZ Carrom Store').trim();
                 const upiParams = new URLSearchParams({ pa: upiId, pn: upiName, cu: 'INR', am: String(fee.amount), tn: (t.title || 'Tournament').slice(0, 35) });
                 const upiLink = 'upi://pay?' + upiParams.toString();
-                const qrUrl = String(storeSettings.upiQrUrl || '').trim() || ('https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(upiLink));
+                const qrUrl = azSanitizeImgUrl(storeSettings.upiQrUrl) || ('https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(upiLink));
                 const qrImg = document.getElementById('tjUpiQrImg');
                 const idTxt = document.getElementById('tjUpiIdText');
                 const appBtn = document.getElementById('tjOpenUpiAppBtn');
@@ -11034,7 +11076,7 @@ function openAdminAddPlayerDialog(tourneyId) {
         }
 
         const newPlayer = {
-            uid: 'manual_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            uid: 'manual_' + Date.now() + '_' + Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => (b % 36).toString(36)).join(''),
             name,
             username: '@' + name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12),
             carromUid: cuid,

@@ -755,11 +755,43 @@ function azFromDoc(doc) {
     Object.keys(fields).forEach((k) => { out[k] = azFromFs(fields[k]); });
     return { data: out, updateTime: doc && doc.updateTime, name: doc && doc.name };
 }
-function azDocName(p) { return 'projects/' + azProjectId() + '/databases/(default)/documents/' + p; }
+function azSafeDocPath(p) {
+    const segs = String(p || '').split('/').filter(Boolean);
+    if (!segs.length) throw new AzHttpError(400, 'Invalid document path.');
+    return segs.map((seg) => {
+        if (seg === '.' || seg === '..' || !/^[A-Za-z0-9_.-]{1,128}$/.test(seg)) {
+            throw new AzHttpError(400, 'Invalid document path.');
+        }
+        return encodeURIComponent(seg);
+    }).join('/');
+}
+function azDocName(p) { return 'projects/' + encodeURIComponent(azProjectId()) + '/databases/(default)/documents/' + azSafeDocPath(p); }
 
-async function azFsFetch(suffix, method, body) {
+async function azFsFetch(suffix, method, body, query) {
     const token = await azGoogleToken(AZ_SCOPE_CLOUD);
-    const resp = await fetch(AZ_URL.firestore + '/' + suffix, {
+    const safePath = String(suffix || '').split('/').filter(Boolean).map((seg) => {
+        if (seg === 'documents:runQuery') return 'documents:runQuery';
+        if (seg === 'documents:commit') return 'documents:commit';
+        if (seg === '(default)') return '(default)';
+        if (seg === '.' || seg === '..' || !/^[A-Za-z0-9_.-]{1,128}$/.test(seg)) {
+            throw new AzHttpError(400, 'Invalid database path.');
+        }
+        return encodeURIComponent(seg);
+    }).join('/');
+    const baseUrl = new URL(AZ_URL.firestore.replace(/\/+$/, '') + '/');
+    const targetUrl = new URL(safePath, baseUrl);
+    if (query && typeof query === 'object') {
+        if (query.pageSize && /^\d{1,4}$/.test(String(query.pageSize))) {
+            targetUrl.searchParams.set('pageSize', String(query.pageSize));
+        }
+        if (query.pageToken) {
+            targetUrl.searchParams.set('pageToken', String(query.pageToken));
+        }
+    }
+    if (targetUrl.origin !== baseUrl.origin || !targetUrl.pathname.startsWith(baseUrl.pathname + 'projects/')) {
+        throw new AzHttpError(400, 'Blocked invalid database URL.');
+    }
+    const resp = await fetch(targetUrl.href, {
         method,
         headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
         body: body ? JSON.stringify(body) : undefined
@@ -777,7 +809,7 @@ async function azFsList(collectionPath) {
     const out = [];
     let pageToken = '';
     for (let i = 0; i < 20; i++) {
-        const r = await azFsFetch(azDocName(collectionPath) + '?pageSize=200' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''), 'GET');
+        const r = await azFsFetch(azDocName(collectionPath), 'GET', null, pageToken ? { pageSize: '200', pageToken } : { pageSize: '200' });
         if (r.status !== 200) throw new AzHttpError(502, 'Database list failed.');
         (r.json.documents || []).forEach((d) => {
             const x = azFromDoc(d);
