@@ -90,7 +90,7 @@ jobs:
       - name: 3. Google Official Android Lint (Play Flavor)
         run: |
           rm -rf android-play-build
-          AZ_BUILD_FLAVOR=play node scripts/build-play-aab.mjs
+          env -u GITHUB_ACTIONS -u CI -u GITHUB_RUN_ID -u GITHUB_WORKFLOW AZ_BUILD_FLAVOR=play node scripts/build-play-aab.mjs
           (cd android-play-build && gradle lintDebug --no-daemon) || true
           node -e '
             const fs = require("fs"), path = require("path");
@@ -127,7 +127,7 @@ jobs:
       - name: 4. Indus Free APK Bytecode & Merged Manifest Verification
         run: |
           rm -rf android-play-build
-          AZ_BUILD_FLAVOR=indus_free node scripts/build-play-aab.mjs
+          env -u GITHUB_ACTIONS -u CI -u GITHUB_RUN_ID -u GITHUB_WORKFLOW AZ_BUILD_FLAVOR=indus_free node scripts/build-play-aab.mjs
           (cd android-play-build && gradle assembleDebug --no-daemon)
           APK="android-play-build/app/build/outputs/apk/debug/app-debug.apk"
           DEX_HITS=$(unzip -p "$APK" "classes*.dex" | strings | grep -E "com/google/android/gms/ads|com/android/billingclient|com/google/android/ump|AZPlayAds|AZPlayBilling" | head -n 10 || true)
