@@ -146,6 +146,35 @@ if (IS_INDUS_FREE) {
     h = h.slice(0, j) + AZ_INDUS_HEAD_INJECT + h.slice(j);
     fs.writeFileSync(hp, h, 'utf8');
   }
+  // AZ_INDUS_LEGAL_SINGLE_PAGE_START
+  const indusLegalBody = "<p class=\"az-upd\">Last updated: December 2026</p>\n<div class=\"card\">\n<p><strong>AZ Carrom Arena</strong> collects only your Google Sign-In name, email, profile photo, and optional game UID/stats to display tournament brackets and leaderboards.</p>\n<h2>100% Free &mdash; No Ads &amp; No Purchases</h2>\n<p>This edition of AZ Carrom Arena is completely free to use, with zero advertisements, zero ad tracking, and no in-app purchases or paid subscriptions.</p>\n<h2>Screenshots &amp; Screen Recordings</h2>\n<p>Profile screenshots uploaded for AI stat verification are processed ephemerally and deleted immediately (not permanently stored). Screen recordings remain 100% local on your device. Microphone permission is requested only to capture internal game sound during gameplay recording and is never uploaded to our servers.</p>\n<h2>Third-Party Processing</h2>\n<p>If you use AI profile verification, your screenshot is sent to our server hosted on Render and then to Google Gemini for analysis. We do not store the image. Account and tournament data is stored securely in Google Firebase.</p>\n<h2>What Other Users Can See</h2>\n<p>Your name, username, photo, game UID, stats, and the WhatsApp or Telegram contact you enter for matches may be visible to other users. Do not enter a contact you want to keep private.</p>\n<h2>Data Retention &amp; Contact</h2>\n<p>Account and profile data is kept until you delete your account. For any privacy or support questions, contact <strong>dadd39594@gmail.com</strong>.</p>\n</div>\n<h1 style=\"margin-top:24px;\">Terms of Service</h1>\n<div class=\"card\">\n<p><strong>AZ Carrom Arena</strong> is an independent community esports bracket and tournament organizer app. All tournaments in this app are free-entry community competitions with virtual leaderboards and trophies.</p>\n<p>We are not affiliated with, endorsed by, or connected to any third-party game publisher. Abusive behavior or unfair play may result in removal from brackets.</p>\n<h2>Profiles, Contacts &amp; AI Verification</h2>\n<p>Public profiles and match contact links are visible to other users. AI verification uses Google Gemini through our Render server and may be inaccurate. Abusive or fake profiles can be reported and removed.</p>\n</div>\n<h1 style=\"margin-top:24px;\">Account &amp; Data Deletion</h1>\n<div class=\"card\">\n<p>You can permanently delete your AZ Carrom Arena account and all associated Firestore profile data in 2 ways:</p>\n<ol>\n<li><strong>In-App (Instant):</strong> Open <strong>AZ Carrom Arena &rarr; Settings &rarr; Delete Account</strong> and confirm.</li>\n<li><strong>By Email:</strong> Send a deletion request from your registered email to <strong>dadd39594@gmail.com</strong> with subject <em>Delete My AZ Carrom Arena Account</em> (processed within 48 hours).</li>\n</ol>\n<h2>What is Deleted</h2>\n<p>Your sign-in account and profile: name, email, photo, game UID, stats, and the match contact links you entered.</p>\n<h2>What May Remain</h2>\n<p>Past tournament bracket entries that show your name or game UID may remain after deletion. Email us at <strong>dadd39594@gmail.com</strong> to have them removed.</p>\n</div>";
+  if (!fs.existsSync('indus-privacy.html')) { console.error('AZ_INDUS_FREE: missing indus-privacy.html'); process.exit(1); }
+  fs.copyFileSync('indus-privacy.html', path.join(`${OUT}/app/src/main/assets`, 'privacy.html'));
+  for (const dropF of ['terms.html', 'delete-account.html']) {
+    const dp = path.join(`${OUT}/app/src/main/assets`, dropF);
+    if (fs.existsSync(dp)) fs.unlinkSync(dp);
+  }
+  const adminAsset = path.join(`${OUT}/app/src/main/assets`, 'admin.html');
+  let adminH = fs.readFileSync(adminAsset, 'utf8');
+  const oldLinks = '<div class="play-legal-links">\n                <a href="privacy.html">Privacy Policy</a> •\n                <a href="terms.html">Terms</a> •\n                <a href="delete-account.html">Account Deletion</a>\n            </div>';
+  if (!adminH.includes(oldLinks)) { console.error('AZ_INDUS_FREE: play-legal-links anchor not found in admin.html'); process.exit(1); }
+  adminH = adminH.replace(oldLinks, '<div class="play-legal-links">\n                <a href="privacy.html">Privacy Policy &amp; Terms</a>\n            </div>');
+  fs.writeFileSync(adminAsset, adminH, 'utf8');
+  const earnAsset = path.join(`${OUT}/app/src/main/assets`, 'earn.html');
+  let earnH = fs.readFileSync(earnAsset, 'utf8');
+  const oldFooter = '<div class="legal-footer minimal-legal-footer" style="display:none !important;">\n        <a href="privacy.html">Privacy</a> <span>•</span>\n        <a href="terms.html">Terms</a> <span>•</span>\n        <a href="delete-account.html">Delete Account</a>\n    </div>';
+  if (earnH.includes(oldFooter)) {
+    earnH = earnH.replace(oldFooter, '<div class="legal-footer minimal-legal-footer" style="display:none !important;">\n        <a href="privacy.html">Privacy Policy &amp; Terms</a>\n    </div>');
+  }
+  const lgIdx = earnH.indexOf('<div id="azLegalView"');
+  const updIdx = earnH.indexOf('<p class="az-upd">', lgIdx);
+  const lgEndMarker = '</div></section></div></div>';
+  const lgEndIdx = earnH.indexOf(lgEndMarker, updIdx);
+  if (lgIdx < 0 || updIdx < 0 || lgEndIdx < 0) { console.error('AZ_INDUS_FREE: #azLegalView anchor not found in earn.html'); process.exit(1); }
+  earnH = earnH.slice(0, updIdx) + indusLegalBody + '</section></div></div>' + earnH.slice(lgEndIdx + lgEndMarker.length);
+  earnH = earnH.replace("'privacy':'Privacy Policy'", "'privacy':'Privacy Policy & Terms'");
+  fs.writeFileSync(earnAsset, earnH, 'utf8');
+  // AZ_INDUS_LEGAL_SINGLE_PAGE_END
 }
 // AZ_INDUS_FREE_HTML_FLAG_END
 if (fs.existsSync('play-app/images')) {
