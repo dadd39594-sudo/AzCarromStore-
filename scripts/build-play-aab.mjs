@@ -24,7 +24,7 @@ if (AZ_BUILD_FLAVOR !== 'play' && AZ_BUILD_FLAVOR !== 'indus_free') {
 }
 const IS_INDUS_FREE = AZ_BUILD_FLAVOR === 'indus_free';
 
-const PLAY_ONLY_GRADLE_DEPS = IS_INDUS_FREE ? '' : [
+const PLAY_ONLY_GRADLE_DEPS = IS_INDUS_FREE ? "    implementation(platform('org.jetbrains.kotlin:kotlin-bom:1.8.22'))\n" : [
   "    implementation 'com.google.android.gms:play-services-ads:23.3.0'",
   "    implementation 'com.android.billingclient:billing:8.3.0'",
   "    implementation 'com.google.android.ump:user-messaging-platform:3.1.0'",
