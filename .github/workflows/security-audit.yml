@@ -1,0 +1,155 @@
+name: Security & Play Readiness Audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - "server.js"
+      - "package.json"
+      - "play-app/**"
+      - "scripts/build-play-aab.mjs"
+      - ".github/workflows/security-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: 1. Backend & JS Syntax + npm audit
+        run: |
+          echo "## 1. Backend & Dependencies" >> "$GITHUB_STEP_SUMMARY"
+          node --check server.js
+          node --check scripts/build-play-aab.mjs
+          cp play-app/app.js .az_app_check.mjs && node --check .az_app_check.mjs && rm -f .az_app_check.mjs
+          echo "- Syntax check (server.js, app.js, build-play-aab.mjs): **PASS**" >> "$GITHUB_STEP_SUMMARY"
+          if [ -f package-lock.json ]; then
+            npm audit --omit=dev --json > npm-audit.json || true
+          elif [ -f package.json ]; then
+            npm install --package-lock-only --ignore-scripts --silent || true
+            npm audit --omit=dev --json > npm-audit.json || true
+          fi
+          node -e '
+            const fs = require("fs");
+            let line = "- npm audit: skipped (no package.json)";
+            if (fs.existsSync("npm-audit.json")) {
+              try {
+                const d = JSON.parse(fs.readFileSync("npm-audit.json", "utf8"));
+                const v = (d.metadata && d.metadata.vulnerabilities) || {};
+                line = "- npm audit: critical=" + (v.critical || 0) + ", high=" + (v.high || 0) + ", moderate=" + (v.moderate || 0) + ", low=" + (v.low || 0);
+              } catch (e) { line = "- npm audit: could not parse JSON"; }
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + "\n");
+          '
+
+      - name: 2. Semgrep SAST Scan (server.js & play-app/app.js)
+        run: |
+          python3 -m venv .semgrep-venv
+          .semgrep-venv/bin/pip install --quiet semgrep
+          .semgrep-venv/bin/semgrep scan --config p/nodejs --config p/security-audit --metrics=off --json -o semgrep.json server.js play-app/app.js || true
+          node -e '
+            const fs = require("fs");
+            const out = ["", "## 2. Semgrep Static Security Scan (Backend + App JS)"];
+            if (fs.existsSync("semgrep.json")) {
+              const r = JSON.parse(fs.readFileSync("semgrep.json", "utf8")).results || [];
+              const errs = r.filter(x => String((x.extra && x.extra.severity) || "").toUpperCase() === "ERROR");
+              const warns = r.filter(x => String((x.extra && x.extra.severity) || "").toUpperCase() === "WARNING");
+              out.push("- Findings: **" + errs.length + " ERROR**, **" + warns.length + " WARNING** (total " + r.length + ")");
+              r.slice(0, 15).forEach(x => {
+                const sev = (x.extra && x.extra.severity) || "INFO";
+                const ln = (x.start && x.start.line) || 0;
+                const msg = String((x.extra && x.extra.message) || "").replace(/\s+/g, " ").slice(0, 120);
+                out.push("  - [" + sev + "] " + x.path + ":" + ln + " — " + x.check_id + ": " + msg);
+              });
+            } else { out.push("- Semgrep report not generated"); }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
+          '
+          rm -rf .semgrep-venv
+
+      - name: 3. Google Official Android Lint (Play Flavor)
+        run: |
+          rm -rf android-play-build
+          AZ_BUILD_FLAVOR=play node scripts/build-play-aab.mjs
+          (cd android-play-build && gradle lintDebug --no-daemon) || true
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const repDir = "android-play-build/app/build/reports";
+            let xmlPath = null;
+            if (fs.existsSync(repDir)) {
+              const hit = fs.readdirSync(repDir).find(f => f.startsWith("lint-results") && f.endsWith(".xml"));
+              if (hit) xmlPath = path.join(repDir, hit);
+            }
+            const out = ["", "## 3. Google Android Lint (Play Flavor)"];
+            if (!xmlPath) {
+              out.push("- Lint XML not found (check build logs)");
+            } else {
+              const xml = fs.readFileSync(xmlPath, "utf8");
+              const issues = [...xml.matchAll(/<issue\s+([^>]+)>/g)].map(m => m[1]);
+              const get = (s, k) => { const m = s.match(new RegExp(k + "=\\x22([^\\x22]*)\\x22")); return m ? m[1] : ""; };
+              const fatal = issues.filter(s => /severity="(Fatal|Error)"/.test(s));
+              const warn = issues.filter(s => /severity="Warning"/.test(s));
+              out.push("- Android Lint: **" + fatal.length + " Error/Fatal**, **" + warn.length + " Warning**");
+              fatal.slice(0, 15).forEach(s => out.push("  - [ERROR] **" + get(s, "id") + "** — " + get(s, "message").slice(0, 130)));
+              warn.slice(0, 10).forEach(s => out.push("  - [WARN] **" + get(s, "id") + "** — " + get(s, "message").slice(0, 130)));
+            }
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, out.join("\n") + "\n");
+          '
+
+      - name: Upload Android Lint HTML Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: android-play-build/app/build/reports/lint-results*.html
+          if-no-files-found: ignore
+
+      - name: 4. Indus Free APK Bytecode & Merged Manifest Verification
+        run: |
+          rm -rf android-play-build
+          AZ_BUILD_FLAVOR=indus_free node scripts/build-play-aab.mjs
+          (cd android-play-build && gradle assembleDebug --no-daemon)
+          APK="android-play-build/app/build/outputs/apk/debug/app-debug.apk"
+          DEX_HITS=$(unzip -p "$APK" "classes*.dex" | strings | grep -E "com/google/android/gms/ads|com/android/billingclient|com/google/android/ump|AZPlayAds|AZPlayBilling" | head -n 10 || true)
+          MERGED=$(find android-play-build/app/build/intermediates/merged_manifest -name "AndroidManifest.xml" | head -n 1)
+          MAN_HITS=""
+          if [ -n "$MERGED" ]; then
+            MAN_HITS=$(grep -E "com\.google\.android\.gms\.ads|com\.android\.vending\.BILLING|AD_ID" "$MERGED" || true)
+          fi
+          {
+            echo ""
+            echo "## 4. Indus Free APK Compiled Binary Verification"
+            if [ -z "$DEX_HITS" ]; then
+              echo "- DEX Bytecode Check (AdMob / Billing / UMP): **PASS (0 classes found)**"
+            else
+              echo "- DEX Bytecode Check: **FAIL (found leftover symbols)**"
+              echo "$DEX_HITS"
+            fi
+            if [ -z "$MAN_HITS" ]; then
+              echo "- Merged Manifest Check (AdMob / Billing / AD_ID): **PASS (0 entries found)**"
+            else
+              echo "- Merged Manifest Check: **WARN/FAIL**"
+              echo "$MAN_HITS"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          test -z "$DEX_HITS"
