@@ -1,0 +1,505 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — AZ Carrom Store / AZ Carrom Arena
+// ===============================================================
+//
+// Authority model:
+//   - Admin: signed-in user with a verified string email token matching
+//     dadd39594@gmail.com.
+//   - Server (Render / server.js): uses a service account, which bypasses
+//     these rules for verified mutations (orders, auto-pay, ad rewards,
+//     reward claims, referrals, VIP verification, tournament joins, results,
+//     fair-play reports, account deletion) and sanitized public read APIs
+//     (/api/public/leaderboard, /api/public/player, /api/public/tournaments).
+//
+// Collections:
+//   1. settings/{docId}
+//      - Publicly readable storefront/arena config (global, cosmetics,
+//        stockCounts, tournamentRules, arenaAnnouncement).
+//      - NO private secrets stored here (API keys/secrets/webhooks live in
+//        server environment variables).
+//      - Write: admin only.
+//
+//   2. products/{docId}, offers/{docId}, giveaways/{docId},
+//      socials/{docId}, tasks/{docId}
+//      - Publicly readable catalog/content documents.
+//      - Write: admin only.
+//
+//   3. rewards/{docId}
+//      - Admin-only read/write (protects secretLink; clients claim rewards
+//        through server.js).
+//
+//   4. rewardSecrets/{docId}
+//      - Denied to all clients (read exclusively by server.js service account).
+//
+//   5. tournaments/{tourneyId}
+//      - Admin-only read/write (protects dmContactRaw, dmLink, utr, and
+//        pendingRequests; non-admin clients use GET /api/public/tournaments
+//        and submit mutations through server.js).
+//
+//   6. users/{userId}
+//      - Document ID: Firebase Auth UID.
+//      - Contains PII (email, dmContactRaw, vipPurchaseToken, referredBy).
+//      - Read: admin or owning user only (NO public read/list).
+//      - Create: admin, or owning user passing validUserCreate() with
+//        required uid/username/createdAt, initial int points in [0, 10],
+//        zeroed counters, empty claimedRewards, validated referredBy,
+//        recent createdAt window, and NO server-only or leaderboard-only fields.
+//      - Update: admin, or owning user passing validOwnerUserUpdate()
+//        restricted to an explicit allowlist of profile/UI/telemetry fields
+//        with strict type, enum, format, monotonic anti-cheat, and size bounds.
+//        `username` is immutable after creation.
+//      - Delete: admin only (user account deletion runs via server.js).
+//      - Server-only fields (never writable by owner):
+//        vipPass, vipPlan, vipUntil, vipPurchaseToken, vipUpdatedAt,
+//        referralCredited
+//      - Leaderboard-only fields (never writable by owner):
+//        tourneyPoints, tournamentWins, wonCups, firstWinAt
+//      - Protected immutable/economy fields (never writable by owner on update):
+//        uid, username, email, createdAt, points, adsWatched, dailyAdDate,
+//        dailyAdsWatched, adCooldownUntilServer, claimedRewards, totalClaims,
+//        lastClaimedAt, referredBy, referralsCount, tournamentsPlayed,
+//        firstTourneyAt, lastTourneyAt
+//
+//   7. orders/{orderId}
+//      - Read: admin, or owning user where resource.data.get('uid', '') == request.auth.uid.
+//      - Create: denied for clients (created exclusively by server.js).
+//      - Update/Delete: admin only.
+//
+//   8. keyStock/{keyId}
+//      - Read/Write: admin only (redeemable digital key inventory).
+//
+//   9. taskSubmissions/{subId}
+//      - Fields: taskId (req existing tasks/{taskId} doc ID <=128),
+//        taskTitle (string <=120), taskReward (string <=120),
+//        taskPoints (number 0..100000 matching task.points),
+//        taskLink (https URL or empty <=500), uid (req == auth.uid),
+//        userName (req non-empty string <=80),
+//        username (req non-empty string <=60),
+//        userEmail (verified token email or empty <=160),
+//        note (string <=300), status (req == 'pending' on create),
+//        createdAt (req epoch ms number).
+//      - Read: admin, or owning user where resource.data.get('uid', '') == request.auth.uid.
+//      - Create: signed-in owner passing validTaskSubmissionCreate().
+//      - Update/Delete: admin only.
+//
+//  10. playerReports/{reportId}
+//      - Fields: reporterUid (req == auth.uid), reporterName (req string <=80),
+//        reportedUid (req existing users/{reportedUid}, != auth.uid, <=128),
+//        reportedName (req string <=80), createdAt (req recent epoch ms number),
+//        status (req == 'pending').
+//      - Create: signed-in reporter passing validPlayerReportCreate().
+//      - Read/Update/Delete: admin only.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Identity & Authority Helpers
+    // ===============================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedTokenEmail() {
+      return isSignedIn()
+        && 'email' in request.auth.token
+        && request.auth.token.email is string
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function isAdmin() {
+      return hasVerifiedTokenEmail()
+        && request.auth.token.email.lower() == "dadd39594@gmail.com";
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // ===============================================================
+    // Type, Format & Bounds Helpers
+    // ===============================================================
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyBoundedString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || isBoundedString(data[field], maxLen);
+    }
+
+    function isOptionalNullOrBoundedString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || isBoundedString(data[field], maxLen);
+    }
+
+    function isOptionalNonNegNumber(data, field, maxVal) {
+      return !(field in data)
+        || (data[field] is number && data[field] >= 0 && data[field] <= maxVal);
+    }
+
+    function isOptionalZero(data, field) {
+      return !(field in data) || (data[field] is int && data[field] == 0);
+    }
+
+    function isValidEmailOrEmpty(email) {
+      return email is string
+        && email.size() <= 160
+        && (email == "" || email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"));
+    }
+
+    function emailMatchesAuthTokenOrEmpty(email) {
+      return isValidEmailOrEmpty(email)
+        && (email == ""
+            || (hasVerifiedTokenEmail()
+                && email.lower() == request.auth.token.email.lower()));
+    }
+
+    function isValidHttpsUrlOrEmpty(url, maxLen) {
+      return url is string
+        && url.size() <= maxLen
+        && (url == "" || url.matches("^https://.*"));
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() <= 2000
+        && (url == ""
+            || url.matches("^https://.*")
+            || (url.matches("^images/[A-Za-z0-9_./-]+$")
+                && !url.matches(".*\\.\\..*")));
+    }
+
+    function isValidDmLink(link) {
+      return link is string
+        && link.size() <= 250
+        && (link == "" || link.matches("^https://(wa\\.me|t\\.me)/.*"));
+    }
+
+    // Recent epoch millisecond window: [serverTime - 5m, serverTime + 1m]
+    function isRecentEpochMs(ts) {
+      return ts is number
+        && ts >= request.time.toMillis() - 300000
+        && ts <= request.time.toMillis() + 60000;
+    }
+
+    // General epoch millisecond sanity check: between 2020-01-01 and +7 days from server time
+    function isValidEpochMs(ts) {
+      return ts is number
+        && ts >= 1577836800000
+        && ts <= request.time.toMillis() + 604800000;
+    }
+
+    // Firestore Rules CEL cannot iterate over all 250 elements of a list;
+    // enforce list type, max cardinality of 250, and bounded edge elements.
+    function isValidHiddenOrderIds(arr) {
+      return arr is list
+        && arr.size() <= 250
+        && (arr.size() == 0
+            || (arr[0] is string && arr[0].size() <= 128
+                && arr[arr.size() - 1] is string && arr[arr.size() - 1].size() <= 128));
+    }
+
+    // Monotonic anti-cheat counter: field MUST remain present (no deleteField reset)
+    // and owner may only write an int equal to prev or prev + 1.
+    function isValidMonotonicStep(before, after, field) {
+      let prev = before.get(field, 0);
+      return field in after
+        && after[field] is int
+        && prev is number
+        && after[field] >= prev
+        && after[field] <= prev + 1;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function serverOnlyUserKeys() {
+      return [
+        'vipPass', 'vipPlan', 'vipUntil',
+        'vipPurchaseToken', 'vipUpdatedAt',
+        'referralCredited'
+      ];
+    }
+
+    function leaderboardOnlyUserKeys() {
+      return [
+        'tourneyPoints', 'tournamentWins', 'wonCups', 'firstWinAt'
+      ];
+    }
+
+    function protectedOwnerUserKeys() {
+      return [
+        'uid', 'username', 'email', 'createdAt',
+        'points', 'adsWatched', 'dailyAdDate', 'dailyAdsWatched', 'adCooldownUntilServer',
+        'claimedRewards', 'totalClaims', 'lastClaimedAt',
+        'referredBy', 'referralsCount', 'referralCredited',
+        'tournamentsPlayed', 'firstTourneyAt', 'lastTourneyAt',
+        'tourneyPoints', 'tournamentWins', 'wonCups', 'firstWinAt',
+        'vipPass', 'vipPlan', 'vipUntil', 'vipPurchaseToken', 'vipUpdatedAt'
+      ];
+    }
+
+    function allowedOwnerUserUpdateKeys() {
+      return [
+        'name', 'photoURL', 'avatarId', 'frameId',
+        'carromUid', 'dmPlatform', 'dmContactRaw', 'dmLink',
+        'aiProfile', 'carromProfileScreenshot', 'tourneyLogo',
+        'hiddenOrderIds',
+        'suspiciousClicks', 'timeJumpWarnings', 'lastTimeJumpAt',
+        'interstitialPending', 'lastInterstitialAt',
+        'bio', 'theme', 'updatedAt'
+      ];
+    }
+
+    // Matches server.js azSanitizeAi bounds strictly
+    function validAiProfile(ai) {
+      let allowedKeys = [
+        'rankName', 'rankTierScore', 'level',
+        'totalWinningsRaw', 'totalWinningsNumeric',
+        'gamesWon', 'gamesPlayed', 'winPercentage',
+        'currentWinStreak', 'bestWinStreak',
+        'worldRankRecord', 'countryRankRecord',
+        'scannedUid', 'uidMismatch', 'syncedAt'
+      ];
+      return ai == null || (
+        ai is map
+        && ai.keys().hasOnly(allowedKeys)
+        && isOptionalBoundedString(ai, 'rankName', 40)
+        && (!('rankTierScore' in ai) || (ai.rankTierScore is int && ai.rankTierScore >= 1 && ai.rankTierScore <= 10))
+        && (!('level' in ai) || (ai.level is int && ai.level >= 0 && ai.level <= 1000))
+        && isOptionalNullOrBoundedString(ai, 'totalWinningsRaw', 20)
+        && (!('totalWinningsNumeric' in ai) || (ai.totalWinningsNumeric is number && ai.totalWinningsNumeric >= 0 && ai.totalWinningsNumeric <= 10000000000000))
+        && (!('gamesWon' in ai) || ai.gamesWon == null || (ai.gamesWon is int && ai.gamesWon >= 0 && ai.gamesWon <= 10000000))
+        && (!('gamesPlayed' in ai) || ai.gamesPlayed == null || (ai.gamesPlayed is int && ai.gamesPlayed >= 0 && ai.gamesPlayed <= 10000000))
+        && (!('winPercentage' in ai) || ai.winPercentage == null || (ai.winPercentage is number && ai.winPercentage >= 0 && ai.winPercentage <= 100))
+        && (!('currentWinStreak' in ai) || ai.currentWinStreak == null || (ai.currentWinStreak is int && ai.currentWinStreak >= 0 && ai.currentWinStreak <= 100000))
+        && (!('bestWinStreak' in ai) || ai.bestWinStreak == null || (ai.bestWinStreak is int && ai.bestWinStreak >= 0 && ai.bestWinStreak <= 100000))
+        && isOptionalNullOrBoundedString(ai, 'worldRankRecord', 40)
+        && isOptionalNullOrBoundedString(ai, 'countryRankRecord', 40)
+        && isOptionalNullOrBoundedString(ai, 'scannedUid', 30)
+        && (!('uidMismatch' in ai) || ai.uidMismatch == null || ai.uidMismatch is bool)
+        && (!('syncedAt' in ai) || isValidEpochMs(ai.syncedAt))
+      );
+    }
+
+    function validUserCreate(userId) {
+      let data = request.resource.data;
+      let allowedCreateKeys = [
+        'uid', 'name', 'username', 'email', 'photoURL',
+        'points', 'adsWatched', 'referralsCount', 'suspiciousClicks',
+        'claimedRewards', 'createdAt', 'referredBy',
+        'tournamentsPlayed', 'totalClaims', 'dailyAdsWatched',
+        'adCooldownUntilServer',
+        'avatarId', 'frameId', 'carromUid', 'bio', 'theme', 'updatedAt'
+      ];
+      return data.keys().size() <= 25
+        && data.keys().hasOnly(allowedCreateKeys)
+        && !data.keys().hasAny(serverOnlyUserKeys())
+        && !data.keys().hasAny(leaderboardOnlyUserKeys())
+        && 'uid' in data && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && 'username' in data && data.username is string && data.username.matches('^@[a-z0-9_]{3,24}$')
+        && isOptionalBoundedString(data, 'name', 60)
+        && (!('email' in data) || emailMatchesAuthTokenOrEmpty(data.email))
+        && (!('photoURL' in data) || isValidPhotoUrl(data.photoURL))
+        && (!('points' in data) || (data.points is int && data.points >= 0 && data.points <= 10))
+        && isOptionalZero(data, 'adsWatched')
+        && isOptionalZero(data, 'referralsCount')
+        && isOptionalZero(data, 'suspiciousClicks')
+        && isOptionalZero(data, 'tournamentsPlayed')
+        && isOptionalZero(data, 'totalClaims')
+        && isOptionalZero(data, 'dailyAdsWatched')
+        && isOptionalZero(data, 'adCooldownUntilServer')
+        && (!('claimedRewards' in data) || (data.claimedRewards is list && data.claimedRewards.size() == 0))
+        && (!('referredBy' in data)
+            || (data.referredBy is string
+                && data.referredBy.matches('^@[a-z0-9_]{3,24}$')
+                && data.referredBy.lower() != data.username.lower()))
+        && isOptionalBoundedString(data, 'avatarId', 80)
+        && isOptionalBoundedString(data, 'frameId', 80)
+        && isOptionalBoundedString(data, 'carromUid', 32)
+        && isOptionalBoundedString(data, 'bio', 300)
+        && isOptionalBoundedString(data, 'theme', 40)
+        && 'createdAt' in data && isRecentEpochMs(data.createdAt)
+        && (!('updatedAt' in data) || isValidEpochMs(data.updatedAt));
+    }
+
+    function validOwnerUserUpdate() {
+      let before = resource.data;
+      let after = request.resource.data;
+      let affected = after.diff(before).affectedKeys();
+
+      return after.keys().size() <= 60
+        && affected.hasOnly(allowedOwnerUserUpdateKeys())
+        && !affected.hasAny(protectedOwnerUserKeys())
+        // Validate every touched owner-editable field (no deleteField bypass except legacy screenshots/logos)
+        && (!affected.hasAny(['name']) || ('name' in after && isBoundedString(after.name, 60)))
+        && (!affected.hasAny(['photoURL']) || ('photoURL' in after && isValidPhotoUrl(after.photoURL)))
+        && (!affected.hasAny(['avatarId']) || ('avatarId' in after && isBoundedString(after.avatarId, 80)))
+        && (!affected.hasAny(['frameId']) || ('frameId' in after && isBoundedString(after.frameId, 80)))
+        && (!affected.hasAny(['carromUid']) || ('carromUid' in after && isBoundedString(after.carromUid, 32)))
+        && (!affected.hasAny(['dmPlatform']) || ('dmPlatform' in after && after.dmPlatform in ['whatsapp', 'telegram']))
+        && (!affected.hasAny(['dmContactRaw']) || ('dmContactRaw' in after && isBoundedString(after.dmContactRaw, 80)))
+        && (!affected.hasAny(['dmLink']) || ('dmLink' in after && isValidDmLink(after.dmLink)))
+        && (!affected.hasAny(['aiProfile']) || ('aiProfile' in after && validAiProfile(after.aiProfile)))
+        // Legacy screenshot/logo fields may ONLY be deleted via deleteField()
+        && (!affected.hasAny(['carromProfileScreenshot']) || !('carromProfileScreenshot' in after))
+        && (!affected.hasAny(['tourneyLogo']) || !('tourneyLogo' in after))
+        && (!affected.hasAny(['hiddenOrderIds']) || ('hiddenOrderIds' in after && isValidHiddenOrderIds(after.hiddenOrderIds)))
+        // Anti-cheat counters cannot be deleted or reset; monotonic int step (0 or +1) only
+        && (!affected.hasAny(['suspiciousClicks']) || isValidMonotonicStep(before, after, 'suspiciousClicks'))
+        && (!affected.hasAny(['timeJumpWarnings']) || isValidMonotonicStep(before, after, 'timeJumpWarnings'))
+        // Allow skewed device-clock timestamp values when logging a time-jump warning
+        && (!affected.hasAny(['lastTimeJumpAt']) || ('lastTimeJumpAt' in after && after.lastTimeJumpAt is number && after.lastTimeJumpAt >= 0 && after.lastTimeJumpAt <= request.time.toMillis() + 604800000))
+        && (!affected.hasAny(['interstitialPending']) || ('interstitialPending' in after && after.interstitialPending is bool))
+        && (!affected.hasAny(['lastInterstitialAt']) || ('lastInterstitialAt' in after && isValidEpochMs(after.lastInterstitialAt)))
+        && (!affected.hasAny(['bio']) || ('bio' in after && isBoundedString(after.bio, 300)))
+        && (!affected.hasAny(['theme']) || ('theme' in after && isBoundedString(after.theme, 40)))
+        && (!affected.hasAny(['updatedAt']) || ('updatedAt' in after && isValidEpochMs(after.updatedAt)));
+    }
+
+    function validTaskSubmissionCreate() {
+      let data = request.resource.data;
+      let allowedKeys = [
+        'taskId', 'taskTitle', 'taskReward', 'taskPoints', 'taskLink',
+        'uid', 'userName', 'username', 'userEmail',
+        'note', 'status', 'createdAt'
+      ];
+      return data.keys().size() <= 15
+        && data.keys().hasOnly(allowedKeys)
+        && data.keys().hasAll(['taskId', 'uid', 'userName', 'username', 'status', 'createdAt'])
+        && !('reviewedAt' in data)
+        && data.uid is string && data.uid == request.auth.uid
+        && data.status == 'pending'
+        && data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 128
+        && exists(/databases/$(database)/documents/tasks/$(data.taskId))
+        && isOptionalBoundedString(data, 'taskTitle', 120)
+        && isOptionalBoundedString(data, 'taskReward', 120)
+        && isOptionalNonNegNumber(data, 'taskPoints', 100000)
+        && data.get('taskPoints', 0) == get(/databases/$(database)/documents/tasks/$(data.taskId)).data.get('points', 0)
+        && (!('taskLink' in data) || isValidHttpsUrlOrEmpty(data.taskLink, 500))
+        && isNonEmptyBoundedString(data.userName, 80)
+        && isNonEmptyBoundedString(data.username, 60)
+        && (!('userEmail' in data) || emailMatchesAuthTokenOrEmpty(data.userEmail))
+        && isOptionalBoundedString(data, 'note', 300)
+        && isValidEpochMs(data.createdAt);
+    }
+
+    function validPlayerReportCreate() {
+      let data = request.resource.data;
+      let allowedKeys = [
+        'reporterUid', 'reporterName',
+        'reportedUid', 'reportedName',
+        'createdAt', 'status'
+      ];
+      return data.keys().hasOnly(allowedKeys)
+        && data.keys().hasAll(allowedKeys)
+        && data.reporterUid is string && data.reporterUid == request.auth.uid
+        && data.reportedUid is string && data.reportedUid.size() >= 1 && data.reportedUid.size() <= 128
+        && data.reportedUid != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(data.reportedUid))
+        && isBoundedString(data.reporterName, 80)
+        && isBoundedString(data.reportedName, 80)
+        && data.status == 'pending'
+        && isRecentEpochMs(data.createdAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Public Storefront & Arena Settings (no private secrets stored here)
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 2. Public Catalog & Content Collections
+    match /products/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /offers/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /giveaways/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /socials/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /tasks/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 3. Rewards (admin-only to protect secretLink; claimed via server.js)
+    match /rewards/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    // 4. Reward Secrets (server-only via service account)
+    match /rewardSecrets/{docId} {
+      allow read, write: if false;
+    }
+
+    // 5. Tournaments (admin-only; non-admins use GET /api/public/tournaments & server.js)
+    match /tournaments/{tourneyId} {
+      allow read, write: if isAdmin();
+    }
+
+    // 6. Users (no public read/list; no client economy/counter/username mutations)
+    match /users/{userId} {
+      allow read: if isAdmin() || isOwner(userId);
+      allow create: if isAdmin() || (isOwner(userId) && validUserCreate(userId));
+      allow update: if isAdmin() || (isOwner(userId) && validOwnerUserUpdate());
+      allow delete: if isAdmin();
+    }
+
+    // 7. Orders (all order creation goes through server.js)
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid != '' && resource.data.get('uid', '') == request.auth.uid);
+      allow create: if false;
+      allow update, delete: if isAdmin();
+    }
+
+    // 8. Key Stock (admin-only digital inventory)
+    match /keyStock/{keyId} {
+      allow read, write: if isAdmin();
+    }
+
+    // 9. Task Submissions
+    match /taskSubmissions/{subId} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid != '' && resource.data.get('uid', '') == request.auth.uid);
+      allow create: if isSignedIn() && validTaskSubmissionCreate();
+      allow update, delete: if isAdmin();
+    }
+
+    // 10. Player Reports (fair-play / moderation queue)
+    match /playerReports/{reportId} {
+      allow create: if isSignedIn() && validPlayerReportCreate();
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Default Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

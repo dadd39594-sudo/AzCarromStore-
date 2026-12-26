@@ -911,23 +911,26 @@
                                             <span class="slider"></span>
                                         </label>
                                     </div>
+                                    <p class="adm-note" style="font-size:0.78rem;color:#94a3b8;margin-bottom:8px;">
+                                        🔒 For security, configure <code>AUTOPAY_API_URL</code>, <code>AUTOPAY_API_KEY</code>, and <code>AUTOPAY_SECRET</code> in Render Environment Variables — secrets are never stored in Firestore.
+                                    </p>
                                     <div class="adm-field" style="margin-bottom:8px;">
-                                        <label class="adm-label">Gateway / Create Order API URL</label>
-                                        <input type="url" id="setAutoPayApiUrl" class="cyber-input adm-input" placeholder="https://api.gateway.com/create-order">
+                                        <label class="adm-label">Gateway / Create Order API URL (Render Env)</label>
+                                        <input type="url" id="setAutoPayApiUrl" class="cyber-input adm-input" placeholder="Set AUTOPAY_API_URL in Render" disabled>
                                     </div>
                                     <div class="adm-row-2" style="margin-bottom:8px;">
                                         <div class="adm-field">
-                                            <label class="adm-label">API Key / Token</label>
-                                            <input type="text" id="setAutoPayApiKey" class="cyber-input adm-input" placeholder="Live API Key">
+                                            <label class="adm-label">API Key / Token (Render Env)</label>
+                                            <input type="text" id="setAutoPayApiKey" class="cyber-input adm-input" placeholder="Set AUTOPAY_API_KEY in Render" disabled>
                                         </div>
                                         <div class="adm-field">
-                                            <label class="adm-label">Merchant ID / Secret</label>
-                                            <input type="text" id="setAutoPaySecret" class="cyber-input adm-input" placeholder="Optional">
+                                            <label class="adm-label">Merchant ID / Secret (Render Env)</label>
+                                            <input type="text" id="setAutoPaySecret" class="cyber-input adm-input" placeholder="Set AUTOPAY_SECRET in Render" disabled>
                                         </div>
                                     </div>
                                     <div class="adm-field">
-                                        <label class="adm-label">Verify / Status API URL (Optional)</label>
-                                        <input type="url" id="setAutoPayVerifyUrl" class="cyber-input adm-input" placeholder="https://api.gateway.com/check-status">
+                                        <label class="adm-label">Verify / Status API URL (Render Env)</label>
+                                        <input type="url" id="setAutoPayVerifyUrl" class="cyber-input adm-input" placeholder="Managed on Render backend" disabled>
                                     </div>
                                 </div>
 
@@ -1025,8 +1028,8 @@
                                     </div>
                                 </div>
                                 <div class="adm-field">
-                                    <label class="adm-label">Mail Webhook</label>
-                                    <input type="url" id="setEmailWebhook" class="cyber-input adm-input" placeholder="https://script.google.com/...">
+                                    <label class="adm-label">Mail Webhook (Set EMAIL_WEBHOOK_URL in Render)</label>
+                                    <input type="url" id="setEmailWebhook" class="cyber-input adm-input" placeholder="Managed in Render Environment Variables" disabled>
                                 </div>
                                 <div class="adm-form-actions">
                                     <button type="submit" class="cyber-btn adm-save-btn">Save Config</button>

@@ -1,9 +1,11 @@
 import fs from 'fs';
 import path from 'path';
+import { execFileSync } from 'child_process';
 
 const APP_ID = 'com.azcarromstore.app';
 const APP_NAME = 'AZ Carrom Arena';
 const WEB_CLIENT_ID = '329574371848-rtjk8o9geqe3d9uupa8c99cbi7htlr7p.apps.googleusercontent.com';
+const EXPECTED_CERT_SHA256 = String(process.env.AZ_EXPECTED_CERT_SHA256 || '').trim().toUpperCase();
 
 // Google Official Test IDs by default (Swap with your live AdMob IDs via env vars before production release!)
 const ADMOB_APP_ID = (process.env.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713').trim();
@@ -11,8 +13,8 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.2.4').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2240').replace(/[^0-9]/g, '')) || 2240;
+const versionName = (process.env.APP_VERSION_NAME || '2.2.5').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2250').replace(/[^0-9]/g, '')) || 2250;
 
 // AZ_BUILD_FLAVOR_START
 // AZ_BUILD_FLAVOR=play (default): Google Play bundle (AdMob + Play Billing VIP).
@@ -131,6 +133,11 @@ for (const f of playFiles) {
   const src = path.join('play-app', f);
   if (fs.existsSync(src)) fs.copyFileSync(src, path.join(`${OUT}/app/src/main/assets`, f));
 }
+// Minify & obfuscate ONLY the bundled asset copy (clean source stays in GitHub)
+const builtAppJs = path.join(`${OUT}/app/src/main/assets`, 'app.js');
+if (fs.existsSync(builtAppJs)) {
+  execFileSync(process.execPath, ['scripts/obfuscate-client.mjs', builtAppJs], { stdio: 'inherit' });
+}
 // AZ_INDUS_FREE_HTML_FLAG_START
 if (IS_INDUS_FREE) {
   const AZ_INDUS_HEAD_INJECT =
@@ -232,6 +239,7 @@ android {
 
     buildTypes {
         release {
+            debuggable false
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
@@ -360,8 +368,11 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import java.security.MessageDigest;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -454,6 +465,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private static final String UPDATE_META_URL = "https://azcarromstore.onrender.com/play-version.json";
     private static final String PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=${APP_ID}";
     private static final String WEB_CLIENT_ID = "${WEB_CLIENT_ID}";
+    private static final String EXPECTED_CERT_SHA256 = "${EXPECTED_CERT_SHA256}";
     private static final String ADMOB_REWARDED_ID = "${ADMOB_REWARDED_ID}";
     private static final String ADMOB_INTERSTITIAL_ID = "${ADMOB_INTERSTITIAL_ID}";
     private static final String VIP_SUB_ID = "${VIP_SUB_ID}";
@@ -490,10 +502,59 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private BillingClient billingClient;
     private boolean isBillingConnected = false;
 
+    private boolean isDebugBuild() {
+        return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    private boolean verifyAppIntegrity() {
+        // Check package name matches official app ID (works identically on Play & Indus Free)
+        if (!"${APP_ID}".equals(getPackageName())) {
+            return false;
+        }
+        // Skip cert pin check on debug builds or when AZ_EXPECTED_CERT_SHA256 is unset
+        if (isDebugBuild() || EXPECTED_CERT_SHA256.isEmpty()) {
+            return true;
+        }
+        try {
+            Signature[] sigs;
+            if (Build.VERSION.SDK_INT >= 28) {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+                sigs = pi.signingInfo != null ? pi.signingInfo.getApkContentsSigners() : null;
+            } else {
+                @SuppressWarnings("deprecation")
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+                sigs = pi.signatures;
+            }
+            if (sigs == null || sigs.length == 0) return false;
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            for (Signature sig : sigs) {
+                byte[] digest = md.digest(sig.toByteArray());
+                StringBuilder hex = new StringBuilder();
+                for (int i = 0; i < digest.length; i++) {
+                    if (i > 0) hex.append(':');
+                    hex.append(String.format(Locale.US, "%02X", digest[i]));
+                }
+                if (EXPECTED_CERT_SHA256.equals(hex.toString())) return true;
+                md.reset();
+            }
+            return false;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!isDebugBuild()) {
+            WebView.setWebContentsDebuggingEnabled(false);
+        }
+        if (!verifyAppIntegrity()) {
+            Toast.makeText(this, "App integrity verification failed. Please install the official release.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         activeActivityRef = new WeakReference<>(this);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(

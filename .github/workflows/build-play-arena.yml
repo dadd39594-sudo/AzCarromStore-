@@ -13,10 +13,10 @@ on:
     inputs:
       version_name:
         description: 'Version Name'
-        default: '2.2.4'
+        default: '2.2.5'
       version_code:
         description: 'Version Code'
-        default: '2240'
+        default: '2250'
 
 permissions:
   contents: write
@@ -47,8 +47,11 @@ jobs:
       - name: Accept Android SDK Licenses
         run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
       - name: Restore signing keystore from GitHub Secrets
+        id: sign
         env:
           AZ_KEYSTORE_BASE64: ${{ secrets.AZ_KEYSTORE_BASE64 }}
+          AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
+          AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
         run: |
           if [ -z "$AZ_KEYSTORE_BASE64" ]; then
             echo "::error::Add the AZ_KEYSTORE_BASE64 secret in GitHub Settings > Secrets and variables > Actions"
@@ -56,11 +59,17 @@ jobs:
           fi
           mkdir -p android-keys
           echo "$AZ_KEYSTORE_BASE64" | base64 -d > android-keys/release.keystore
+          CERT_SHA256=$(keytool -list -v -keystore android-keys/release.keystore -alias "$AZ_KEY_ALIAS" -storepass "$AZ_KEYSTORE_PASSWORD" | grep -E 'SHA256:' | awk '{print $2}' | head -n 1 || true)
+          echo "sha256=$CERT_SHA256" >> "$GITHUB_OUTPUT"
+      - name: Install JS minifier & obfuscator (build-time only)
+        run: npm install --no-save --no-audit --no-fund terser javascript-obfuscator
       - name: Generate Android Project (Google Play flavor - AdMob + VIP Billing)
         env:
           AZ_BUILD_FLAVOR: play
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.2.4' }}
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2240' }}
+          AZ_REQUIRE_OBFUSCATION: '1'
+          AZ_EXPECTED_CERT_SHA256: ${{ secrets.PLAY_APP_SIGNING_SHA256 || '' }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.2.5' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2250' }}
           PLAY_ADMOB_APP_ID: ${{ secrets.PLAY_ADMOB_APP_ID || 'ca-app-pub-3940256099942544~3347511713' }}
           PLAY_ADMOB_REWARDED_ID: ${{ secrets.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-3940256099942544/5224354917' }}
           PLAY_ADMOB_INTERSTITIAL_ID: ${{ secrets.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712' }}
@@ -85,8 +94,10 @@ jobs:
       - name: Generate Android Project (Indus Free flavor - zero ads, zero billing)
         env:
           AZ_BUILD_FLAVOR: indus_free
-          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.2.4' }}
-          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2240' }}
+          AZ_REQUIRE_OBFUSCATION: '1'
+          AZ_EXPECTED_CERT_SHA256: ${{ steps.sign.outputs.sha256 }}
+          APP_VERSION_NAME: ${{ github.event.inputs.version_name || '2.2.5' }}
+          APP_VERSION_CODE: ${{ github.event.inputs.version_code || '2250' }}
           AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
           AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
           AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
@@ -106,8 +117,8 @@ jobs:
       - name: Publish Direct Download to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.version_name || '2.2.4' }}
-          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.2.4' }} (Play + Indus Free)
+          tag_name: v${{ github.event.inputs.version_name || '2.2.5' }}
+          name: AZ Carrom Arena v${{ github.event.inputs.version_name || '2.2.5' }} (Play + Indus Free)
           body: |
             Two builds from one push (Slim R8 Build, Circular Adaptive Icon, Floating Prizes Vault):
             - **AZ-Carrom-Arena.aab** — Google Play Console upload bundle (AdMob rewarded ads + Google Play Billing VIP Pass).

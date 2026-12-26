@@ -31,7 +31,6 @@ const env = window.__ENV__ || {};
 const firebaseConfig = {
     apiKey: env.FIREBASE_API_KEY || "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
     authDomain: env.FIREBASE_AUTH_DOMAIN || "az-carrom-store.firebaseapp.com",
-    databaseURL: env.FIREBASE_DATABASE_URL || "https://az-carrom-store-default-rtdb.firebaseio.com",
     projectId: env.FIREBASE_PROJECT_ID || "az-carrom-store",
     storageBucket: env.FIREBASE_STORAGE_BUCKET || "az-carrom-store.firebasestorage.app",
     messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || "329574371848",
@@ -43,13 +42,59 @@ const app = initializeApp(firebaseConfig);
 const db = getFirestore(app);
 const auth = getAuth(app);
 
+function azApiBase() {
+    return (typeof isNativeAndroidApp === 'function' && isNativeAndroidApp()) ? 'https://azcarromstore.onrender.com' : '';
+}
+
+async function azPublicFetch(path) {
+    const res = await fetch(azApiBase() + path, { method: 'GET', cache: 'no-store' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    return data;
+}
+
+class AzUserError extends Error {}
+async function azServerCall(path, body, opts) {
+    opts = opts || {};
+    const base = azApiBase();
+    for (let attempt = 1; attempt <= 3; attempt++) {
+        if (!auth.currentUser) throw new AzUserError('Please sign in first.');
+        const ctl = new AbortController();
+        const abortTimer = setTimeout(() => ctl.abort(), 70000);
+        let res = null;
+        let data = {};
+        try {
+            const idToken = await auth.currentUser.getIdToken(attempt > 1);
+            res = await fetch(base + path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idToken },
+                body: JSON.stringify(body || {}),
+                signal: ctl.signal
+            });
+            data = await res.json().catch(() => ({}));
+        } catch (e) {
+            res = null;
+        } finally {
+            clearTimeout(abortTimer);
+        }
+        if (res && res.ok && data && data.ok) return data;
+        if (res && data && data.error) {
+            const err = new AzUserError(String(data.error));
+            err.status = res.status;
+            throw err;
+        }
+        if (opts && opts.noRetry && (!res || [502, 503, 504].indexOf(res.status) === -1)) break;
+        if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 3000));
+    }
+    throw new AzUserError('Server is waking up or offline. Please try again in a minute.');
+}
+
 // =========================================================================
 // 🔴 GLOBAL STATE
 // =========================================================================
 let storeSettings = {
     whatsapp: "919876543210",
     telegram: "@AZCarromAdmin",
-    emailWebhookUrl: "",
     adTitle: "AZ Carrom VIP Sponsor",
     adPoints: 10,
     adCooldownSec: 30,
@@ -63,11 +108,7 @@ let storeSettings = {
     upiId: "",
     upiName: "AZ Carrom Store",
     upiQrUrl: "",
-    autoPayEnabled: false,
-    autoPayApiUrl: "",
-    autoPayVerifyUrl: "",
-    autoPayApiKey: "",
-    autoPaySecret: ""
+    autoPayEnabled: false
 };
 let products = [];
 let giveaways = [];
@@ -116,7 +157,6 @@ function azPickPublicSettingsForCache(s) {
     return {
         whatsapp: s.whatsapp,
         telegram: s.telegram,
-        emailWebhookUrl: s.emailWebhookUrl,
         adTitle: s.adTitle,
         adPoints: s.adPoints,
         adCooldownSec: s.adCooldownSec,
@@ -130,9 +170,7 @@ function azPickPublicSettingsForCache(s) {
         upiId: s.upiId,
         upiName: s.upiName,
         upiQrUrl: s.upiQrUrl,
-        autoPayEnabled: s.autoPayEnabled,
-        autoPayApiUrl: s.autoPayApiUrl,
-        autoPayVerifyUrl: s.autoPayVerifyUrl
+        autoPayEnabled: s.autoPayEnabled
     };
 }
 
@@ -467,29 +505,15 @@ async function ensureUserProfileInFirestore(user) {
                 createdAt: Date.now()
             };
 
-            // Check if referred by another user via ?ref=USERNAME
-            const referredByUsername = localStorage.getItem('az_referred_by');
-            if (referredByUsername && referredByUsername.toLowerCase() !== generatedUsername.toLowerCase()) {
-                try {
-                    const q = query(collection(db, "users"), where("username", "==", referredByUsername));
-                    const refSnap = await getDocs(q);
-                    if (!refSnap.empty) {
-                        const referrerDoc = refSnap.docs[0];
-                        if (referrerDoc.id !== user.uid) {
-                            await updateDoc(doc(db, "users", referrerDoc.id), {
-                                points: increment(20),
-                                referralsCount: increment(1)
-                            });
-                            newProfile.referredBy = referredByUsername;
-                        }
-                    }
-                } catch (refErr) {
-                    console.warn("Referral credit check skipped:", refErr);
-                }
-                localStorage.removeItem('az_referred_by');
+            // Referral is only recorded here; server verifies and credits it safely
+            const referredByUsername = String(localStorage.getItem('az_referred_by') || '').trim();
+            if (referredByUsername && /^@[a-z0-9_]{3,24}$/i.test(referredByUsername) && referredByUsername.toLowerCase() !== generatedUsername.toLowerCase()) {
+                newProfile.referredBy = referredByUsername.toLowerCase();
             }
+            if (referredByUsername) localStorage.removeItem('az_referred_by');
 
             await setDoc(userRef, newProfile);
+            if (newProfile.referredBy) azServerCall('/api/play/referral', {}).catch(() => {});
             currentUserProfile = newProfile;
             saveCache('az_cache_user_profile', currentUserProfile);
         } else {
@@ -1599,22 +1623,18 @@ function updateAllUserUI() {
 // 3. AUTOMATED TWO-WAY "NO-REPLY" EMAIL WEBHOOK SYSTEM
 // =========================================================================
 async function triggerEmailWebhook(payload) {
-    const webhookUrl = (storeSettings.emailWebhookUrl || "").trim();
-    if (!webhookUrl) return;
-
     try {
-        await fetch(webhookUrl, {
+        const headers = { 'Content-Type': 'application/json' };
+        if (auth.currentUser) {
+            const tok = await auth.currentUser.getIdToken().catch(() => '');
+            if (tok) headers.Authorization = 'Bearer ' + tok;
+        }
+        await fetch(azApiBase() + '/api/web/webhook', {
             method: 'POST',
-            mode: 'no-cors',
-            headers: {
-                'Content-Type': 'text/plain;charset=utf-8'
-            },
+            headers,
             body: JSON.stringify({
                 ...payload,
-                noReply: true,
-                adminEmail: ALLOWED_ADMIN_EMAIL,
-                storeName: "AZ Carrom Store",
-                timestamp: new Date().toISOString()
+                noReply: true
             })
         });
     } catch (err) {
@@ -2146,44 +2166,44 @@ function startUsersListener(ownerMode = false) {
     const mode = ownerMode ? 'admin' : 'public';
     if (__azUsersListenerMode === mode && usersLeaderboardUnsub) return;
     if (usersLeaderboardUnsub) {
-        try { usersLeaderboardUnsub(); } catch (e) {}
+        try {
+            if (typeof usersLeaderboardUnsub === 'function') usersLeaderboardUnsub();
+        } catch (e) {}
         usersLeaderboardUnsub = null;
     }
     __azUsersListenerMode = mode;
 
-    const usersRef = ownerMode
-        ? collection(db, "users")
-        : query(collection(db, "users"), where("tournamentsPlayed", ">", 0));
+    if (!ownerMode) {
+        let stopped = false;
+        const loadPublicLb = async () => {
+            if (stopped) return;
+            try {
+                const res = await azPublicFetch('/api/public/leaderboard');
+                if (stopped) return;
+                allUsers = Array.isArray(res.users) ? res.users : [];
+                isLiveUsersLoaded = true;
+                saveCache('az_cache_users', allUsers);
+                renderLeaderboard(true);
+                if (typeof renderTournamentHub === 'function' && document.getElementById('tourneyCardsList')) {
+                    renderTournamentHub();
+                }
+            } catch (err) {
+                console.warn("Public leaderboard fetch warning:", err.message || err);
+            }
+        };
+        loadPublicLb();
+        const iv = setInterval(() => {
+            if (!stopped && document.visibilityState === 'visible') loadPublicLb();
+        }, 60000);
+        usersLeaderboardUnsub = () => { stopped = true; clearInterval(iv); };
+        return;
+    }
 
-    usersLeaderboardUnsub = onSnapshot(usersRef, (snapshot) => {
+    usersLeaderboardUnsub = onSnapshot(collection(db, "users"), (snapshot) => {
         const loaded = [];
         snapshot.forEach(d => {
             const data = d.data() || {};
-            if (ownerMode) {
-                loaded.push({ id: d.id, uid: data.uid || d.id, ...data });
-            } else {
-                loaded.push({
-                    id: d.id,
-                    uid: data.uid || d.id,
-                    name: data.name || 'Player',
-                    username: data.username || '@player',
-                    carromUid: data.carromUid || '',
-                    photoURL: data.photoURL || '',
-                    avatarId: data.avatarId || '',
-                    frameId: data.frameId || '',
-                    aiProfile: data.aiProfile || null,
-                    dmLink: data.dmLink || '',
-                    dmPlatform: data.dmPlatform || 'whatsapp',
-                    dmContactRaw: data.dmContactRaw || '',
-                    wonCups: Array.isArray(data.wonCups) ? data.wonCups : [],
-                    tourneyPoints: Number(data.tourneyPoints) || 0,
-                    tournamentWins: Number(data.tournamentWins) || 0,
-                    tournamentsPlayed: Number(data.tournamentsPlayed) || 0,
-                    firstTourneyAt: Number(data.firstTourneyAt) || 0,
-                    firstWinAt: Number(data.firstWinAt) || 0,
-                    createdAt: Number(data.createdAt) || 0
-                });
-            }
+            loaded.push({ id: d.id, uid: data.uid || d.id, ...data });
         });
         allUsers = loaded;
         isLiveUsersLoaded = true;
@@ -2192,7 +2212,7 @@ function startUsersListener(ownerMode = false) {
         if (typeof renderTournamentHub === 'function' && document.getElementById('tourneyCardsList')) {
             renderTournamentHub();
         }
-        if (ownerMode && typeof renderAdminCheatAlerts === 'function' && document.getElementById('adminCheatAlertsList')) {
+        if (typeof renderAdminCheatAlerts === 'function' && document.getElementById('adminCheatAlertsList')) {
             renderAdminCheatAlerts();
         }
     }, (error) => console.warn("Users leaderboard listener warning:", error.code || error.message));
@@ -2202,12 +2222,16 @@ function loadDataFromFirestore() {
     // 1. Listen to Store & Ad Settings
     onSnapshot(doc(db, "settings", "global"), (docSnap) => {
         if (docSnap.exists()) {
-            storeSettings = { ...storeSettings, ...docSnap.data() };
+            const safeDoc = { ...(docSnap.data() || {}) };
+            delete safeDoc.autoPayApiKey;
+            delete safeDoc.autoPaySecret;
+            delete safeDoc.emailWebhookUrl;
+            storeSettings = { ...storeSettings, ...safeDoc };
             saveCache('az_cache_settings', azPickPublicSettingsForCache(storeSettings));
             injectSocialBarIfAllowed();
             syncPaymentGatewayInputs();
         } else if (isSuperAdmin()) {
-            setDoc(doc(db, "settings", "global"), storeSettings).catch(e => console.error(e));
+            setDoc(doc(db, "settings", "global"), azPickPublicSettingsForCache(storeSettings)).catch(e => console.error(e));
         }
         
         if (document.getElementById('setWhatsapp')) {
@@ -2215,9 +2239,6 @@ function loadDataFromFirestore() {
         }
         if (document.getElementById('setTelegram')) {
             document.getElementById('setTelegram').value = storeSettings.telegram || '';
-        }
-        if (document.getElementById('setEmailWebhook')) {
-            document.getElementById('setEmailWebhook').value = storeSettings.emailWebhookUrl || '';
         }
         if (document.getElementById('setAdTitle') && !document.getElementById('rewEditId')?.value) {
             document.getElementById('setAdTitle').value = storeSettings.adTitle || 'AZ Carrom VIP Sponsor';
@@ -4462,20 +4483,18 @@ function setupAdAntiAutoClickerListeners() {
 
         if (auth.currentUser) {
             try {
-                await updateDoc(doc(db, "users", auth.currentUser.uid), {
-                    points: increment(ptsReward),
-                    adsWatched: increment(1),
-                    dailyAdDate: serverToday,
-                    dailyAdsWatched: isSameDay ? increment(1) : 1,
-                    adCooldownUntilServer: nextServerCooldown
-                });
+                const rewRes = await azServerCall('/api/web/ad-reward', {
+                    rewardId: (activeAdRewardItem && activeAdRewardItem.id) || ''
+                }, { noRetry: true });
+                const addedPts = Number(rewRes.pointsAdded) || ptsReward;
                 if (earnToast) {
-                    earnToast.textContent = '🎉 +' + ptsReward + ' Points added!';
+                    earnToast.textContent = '🎉 +' + addedPts + ' Points added!';
                     earnToast.classList.remove('hidden');
                     setTimeout(() => earnToast.classList.add('hidden'), 3200);
                 }
             } catch (err) {
                 console.error("Error crediting ad points:", err);
+                showCustomAlert((err instanceof AzUserError && err.message) ? err.message : 'Could not credit points. Please try again.');
             }
         }
     });
@@ -4558,14 +4577,7 @@ async function handleRewardClaimClick(rew, canUnlock, isAlreadyClaimed) {
     // Reset points to 0 on Claim while keeping user visible on Leaderboard
     if (!isAlreadyClaimed) {
         try {
-            const updatedClaimed = [...(currentUserProfile.claimedRewards || []), rew.id];
-
-            await updateDoc(doc(db, "users", auth.currentUser.uid), {
-                points: 0,
-                claimedRewards: updatedClaimed,
-                totalClaims: increment(1),
-                lastClaimedAt: Date.now()
-            });
+            await azServerCall('/api/web/claim-reward', { rewardId: rew.id }, { noRetry: true });
 
             triggerEmailWebhook({
                 type: "REWARD_CLAIMED",
@@ -5510,9 +5522,9 @@ function openTournamentPlayerProfile(playerObj, tourney = null) {
         const cached = __azPublicUserDocCache.get(uid);
         const isFresh = Boolean(cached && (Date.now() - cached.at) < 10000);
         if (!isFresh) {
-            getDoc(doc(db, "users", uid)).then((snap) => {
-                if (snap.exists()) {
-                    const liveDoc = { id: snap.id, uid: snap.id, ...snap.data() };
+            azPublicFetch('/api/public/player?uid=' + encodeURIComponent(uid)).then((res) => {
+                if (res && res.player) {
+                    const liveDoc = res.player;
                     syncLocalUserInDirectory(liveDoc);
                     if (!overlay.classList.contains('hidden')) {
                         renderModalBody(liveDoc);
@@ -5637,9 +5649,9 @@ function openPlayerProfilePopup(userObj, rank) {
     if (uid && !isOwnProfile && !uid.startsWith('manual_')) {
         const cached = __azPublicUserDocCache.get(uid);
         if (!cached || (Date.now() - cached.at) >= 10000) {
-            getDoc(doc(db, "users", uid)).then((snap) => {
-                if (snap.exists()) {
-                    const liveDoc = { id: snap.id, uid: snap.id, ...snap.data() };
+            azPublicFetch('/api/public/player?uid=' + encodeURIComponent(uid)).then((res) => {
+                if (res && res.player) {
+                    const liveDoc = res.player;
                     syncLocalUserInDirectory(liveDoc);
                     if (!overlay.classList.contains('hidden')) renderPopup(liveDoc);
                 }
@@ -6254,70 +6266,37 @@ function openProductModal(prod) {
     if (btnAutoApi) {
         btnAutoApi.onclick = async () => {
             if (!selectedTier) return;
-            const rawApiUrl = String(storeSettings.autoPayApiUrl || '').trim();
-            if (!rawApiUrl) return showCustomAlert('Auto Payment API is not configured yet.');
-
-            const orderId = 'AZ' + Date.now().toString().slice(-8);
             const numAmt = extractNumericAmount(selectedTier.price) || '0';
             const buyerEmail = (currentUserProfile && currentUserProfile.email) || (auth.currentUser && auth.currentUser.email) || '';
             const buyerName = (currentUserProfile && currentUserProfile.name) || 'Customer';
 
-            if (rawApiUrl.includes('{amount}') || rawApiUrl.includes('{order_id}')) {
-                const resolvedUrl = rawApiUrl
-                    .replace(/\{amount\}/g, encodeURIComponent(numAmt))
-                    .replace(/\{order_id\}/g, encodeURIComponent(orderId))
-                    .replace(/\{product\}/g, encodeURIComponent(prod.name || 'Item'))
-                    .replace(/\{plan\}/g, encodeURIComponent(selectedTier.duration || 'Plan'))
-                    .replace(/\{email\}/g, encodeURIComponent(buyerEmail));
-                window.open(resolvedUrl, '_blank');
-                return;
-            }
-
             btnAutoApi.disabled = true;
             btnAutoApi.textContent = '⏳ Connecting...';
             try {
-                const payload = {
-                    order_id: orderId,
-                    amount: numAmt,
-                    product_name: prod.name || 'Item',
-                    plan: selectedTier.duration || 'Plan',
-                    customer_name: buyerName,
-                    customer_email: buyerEmail,
-                    api_key: String(storeSettings.autoPayApiKey || '').trim(),
-                    merchant_id: String(storeSettings.autoPaySecret || '').trim(),
-                    redirect_url: window.location.origin + '/?order=' + orderId
-                };
-
-                const res = await fetch(rawApiUrl, {
+                const headers = { 'Content-Type': 'application/json' };
+                if (auth.currentUser) {
+                    const tok = await auth.currentUser.getIdToken().catch(() => '');
+                    if (tok) headers.Authorization = 'Bearer ' + tok;
+                }
+                const res = await fetch(azApiBase() + '/api/web/auto-pay', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        ...(storeSettings.autoPayApiKey ? { 'Authorization': 'Bearer ' + String(storeSettings.autoPayApiKey).trim() } : {})
-                    },
-                    body: JSON.stringify(payload)
-                });
-                const data = await res.json().catch(() => ({}));
-                const payUrl = data.payment_url || data.url || data.checkout_url || (data.data && (data.data.payment_url || data.data.url));
-                if (payUrl) {
-                    const autoOrdObj = {
-                        orderId,
-                        method: 'auto_api',
-                        status: 'pending',
+                    headers,
+                    body: JSON.stringify({
                         productId: prod.id || '',
                         productName: prod.name || 'Item',
-                        plan: selectedTier.duration || '',
+                        plan: selectedTier.duration || 'Plan',
                         price: selectedTier.price || '',
                         amount: numAmt,
                         buyerName,
-                        buyerEmail,
-                        uid: auth.currentUser ? auth.currentUser.uid : '',
-                        createdAt: Date.now()
-                    };
-                    saveLocalOrderRecord(autoOrdObj);
-                    addDoc(collection(db, "orders"), autoOrdObj).catch(() => {});
-                    window.open(payUrl, '_blank');
+                        buyerEmail
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.ok && data.payUrl) {
+                    if (data.order) saveLocalOrderRecord(data.order);
+                    window.open(data.payUrl, '_blank', 'noopener,noreferrer');
                 } else {
-                    showCustomAlert('Gateway did not return a payment link. Check API URL & CORS settings in Admin Panel.');
+                    showCustomAlert(data.error || 'Auto Payment API is not configured yet. Please use Manual UPI instead.');
                 }
             } catch (err) {
                 console.error('Auto Payment API error:', err);
@@ -6484,25 +6463,47 @@ function openProductModal(prod) {
 
                     submitBtn.disabled = true;
                     submitBtn.textContent = '⏳ Submitting...';
-                    saveLocalOrderRecord(orderObj);
                     let createdDocRef = null;
                     try {
-                        createdDocRef = await addDoc(collection(db, "orders"), orderObj);
+                        const headers = { 'Content-Type': 'application/json' };
+                        if (auth.currentUser) {
+                            const tok = await auth.currentUser.getIdToken().catch(() => '');
+                            if (tok) headers.Authorization = 'Bearer ' + tok;
+                        }
+                        const ordResp = await fetch(azApiBase() + '/api/web/order', {
+                            method: 'POST',
+                            headers,
+                            body: JSON.stringify(orderObj)
+                        });
+                        const ordData = await ordResp.json().catch(() => ({}));
+                        if (!ordResp.ok || !ordData.ok) {
+                            showCustomAlert(ordData.error || 'Could not submit order. Please try again.');
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = '✅ Verify & Submit Payment';
+                            return;
+                        }
+                        if (ordData.order) Object.assign(orderObj, ordData.order);
+                        if (ordData.id) createdDocRef = { id: ordData.id };
+                        saveLocalOrderRecord(orderObj);
                     } catch (err) {
-                        console.warn('Firestore orders write fallback:', err.code || err.message);
+                        console.warn('Order API error:', err.message || err);
+                        showCustomAlert('Could not submit order. Please check your connection and retry.');
+                        submitBtn.disabled = false;
+                        submitBtn.textContent = '✅ Verify & Submit Payment';
+                        return;
                     }
 
                     triggerEmailWebhook({
                         type: 'NEW_UPI_ORDER',
-                        orderId,
+                        orderId: orderObj.orderId,
                         productName: orderObj.productName,
                         plan: orderObj.plan,
                         price: orderObj.price,
                         utr,
                         buyerName: orderObj.buyerName,
                         buyerEmail: orderObj.buyerEmail,
-                        subject: '💰 New UPI Order #' + orderId + ' - ' + orderObj.productName,
-                        message: 'Order #' + orderId + ' | ' + orderObj.productName + ' (' + orderObj.plan + ') | Price: ' + orderObj.price + ' | UTR: ' + utr + ' | Buyer: ' + orderObj.buyerName + ' (' + orderObj.buyerEmail + ')'
+                        subject: '💰 New UPI Order #' + orderObj.orderId + ' - ' + orderObj.productName,
+                        message: 'Order #' + orderObj.orderId + ' | ' + orderObj.productName + ' (' + orderObj.plan + ') | Price: ' + orderObj.price + ' | UTR: ' + utr + ' | Buyer: ' + orderObj.buyerName + ' (' + orderObj.buyerEmail + ')'
                     });
 
                     const pendingView = document.getElementById('upiPendingView');
@@ -6861,11 +6862,7 @@ function syncPaymentGatewayInputs() {
     const map = [
         ['setUpiId', storeSettings.upiId || ''],
         ['setUpiName', storeSettings.upiName || 'AZ Carrom Store'],
-        ['setUpiQrUrl', storeSettings.upiQrUrl || ''],
-        ['setAutoPayApiUrl', storeSettings.autoPayApiUrl || ''],
-        ['setAutoPayVerifyUrl', storeSettings.autoPayVerifyUrl || ''],
-        ['setAutoPayApiKey', storeSettings.autoPayApiKey || ''],
-        ['setAutoPaySecret', storeSettings.autoPaySecret || '']
+        ['setUpiQrUrl', storeSettings.upiQrUrl || '']
     ];
     map.forEach(([id, val]) => {
         const el = document.getElementById(id);
@@ -6891,12 +6888,13 @@ function setupPaymentGatewayForm() {
             upiId: (document.getElementById('setUpiId')?.value || '').trim(),
             upiName: (document.getElementById('setUpiName')?.value || 'AZ Carrom Store').trim(),
             upiQrUrl: (document.getElementById('setUpiQrUrl')?.value || '').trim(),
-            autoPayEnabled: Boolean(document.getElementById('setAutoPayEnabled')?.checked),
-            autoPayApiUrl: (document.getElementById('setAutoPayApiUrl')?.value || '').trim(),
-            autoPayVerifyUrl: (document.getElementById('setAutoPayVerifyUrl')?.value || '').trim(),
-            autoPayApiKey: (document.getElementById('setAutoPayApiKey')?.value || '').trim(),
-            autoPaySecret: (document.getElementById('setAutoPaySecret')?.value || '').trim()
+            autoPayEnabled: Boolean(document.getElementById('setAutoPayEnabled')?.checked)
         };
+        delete updatedSettings.autoPayApiKey;
+        delete updatedSettings.autoPaySecret;
+        delete updatedSettings.autoPayApiUrl;
+        delete updatedSettings.autoPayVerifyUrl;
+        delete updatedSettings.emailWebhookUrl;
 
         try {
             await setDoc(doc(db, "settings", "global"), updatedSettings);
@@ -7278,9 +7276,11 @@ function setupSettingsForm() {
         const updatedSettings = {
             ...storeSettings,
             whatsapp: document.getElementById('setWhatsapp').value.trim(),
-            telegram: document.getElementById('setTelegram').value.trim(),
-            emailWebhookUrl: document.getElementById('setEmailWebhook').value.trim()
+            telegram: document.getElementById('setTelegram').value.trim()
         };
+        delete updatedSettings.emailWebhookUrl;
+        delete updatedSettings.autoPayApiKey;
+        delete updatedSettings.autoPaySecret;
         
         try {
             await setDoc(doc(db, "settings", "global"), updatedSettings);
@@ -9116,10 +9116,10 @@ function initTournamentFirestoreListeners() {
     const cachedA = loadCache('az_cache_arena_announce');
     if (cachedA && typeof cachedA === 'object') arenaAnnouncementDoc = cachedA;
 
-    // 1. Live Tournaments Listener
-    onSnapshot(collection(db, "tournaments"), (snap) => {
-        const list = [];
-        snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+    // 1. Live Tournaments Listener (Admin: direct Firestore | Public/Player: sanitized server endpoint)
+    let __azTourneyUnsub = null;
+    let __azTourneyMode = '';
+    const applyTournamentsList = (list) => {
         const prevMap = new Map(tournaments.map(t => [t.id, t]));
         const myUid = auth.currentUser ? auth.currentUser.uid : '';
         tournaments = list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
@@ -9174,7 +9174,45 @@ function initTournamentFirestoreListeners() {
 
         renderTournamentHub();
         renderAdminTournamentAll();
-    }, (err) => console.warn('Tournaments listener warning:', err.code || err.message));
+    };
+    const fetchPublicTournaments = async () => {
+        try {
+            const headers = {};
+            if (auth.currentUser) {
+                const tok = await auth.currentUser.getIdToken().catch(() => '');
+                if (tok) headers.Authorization = 'Bearer ' + tok;
+            }
+            const res = await fetch(azApiBase() + '/api/public/tournaments', { method: 'GET', headers, cache: 'no-store' });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok && Array.isArray(data.tournaments)) {
+                applyTournamentsList(data.tournaments);
+            }
+        } catch (err) {
+            console.warn('Public tournaments fetch warning:', err.message || err);
+        }
+    };
+    window.__azRefreshPublicTournaments = fetchPublicTournaments;
+    const attachTourneyFeed = (adminMode) => {
+        const mode = adminMode ? 'admin' : 'public';
+        if (__azTourneyMode === mode && __azTourneyUnsub) return;
+        if (__azTourneyUnsub) { try { __azTourneyUnsub(); } catch (e) {} __azTourneyUnsub = null; }
+        __azTourneyMode = mode;
+        if (adminMode) {
+            __azTourneyUnsub = onSnapshot(collection(db, "tournaments"), (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                applyTournamentsList(list);
+            }, (err) => console.warn('Tournaments listener warning:', err.code || err.message));
+        } else {
+            fetchPublicTournaments();
+            const iv = setInterval(() => {
+                if (document.visibilityState === 'visible') fetchPublicTournaments();
+            }, 15000);
+            __azTourneyUnsub = () => clearInterval(iv);
+        }
+    };
+    attachTourneyFeed(isSuperAdmin());
+    try { onAuthStateChanged(auth, (u) => attachTourneyFeed(isSuperAdmin(u))); } catch (e) {}
 
     // 2. Live Rules Listener
     onSnapshot(doc(db, "settings", "tournamentRules"), (snap) => {
@@ -9691,12 +9729,17 @@ function formatWinningsShort(num) {
 }
 
 async function scanCarromProfileWithAi(imageDataUrl) {
+    if (!auth.currentUser) throw new Error('Please sign in first to scan your profile.');
     const endpoint = isNativeAndroidApp()
         ? 'https://azcarromstore.onrender.com/api/scan-profile'
         : '/api/scan-profile';
+    const idToken = await auth.currentUser.getIdToken();
     const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + idToken
+        },
         body: JSON.stringify({ imageDataUrl })
     });
     const data = await res.json().catch(() => ({}));
@@ -10072,11 +10115,6 @@ function openJoinTournamentModal(t) {
                 carromProfileScreenshot: deleteField(),
                 tourneyLogo: deleteField()
             };
-            if (fee.isFree) {
-                uUpd.tournamentsPlayed = increment(1);
-                uUpd.lastTourneyAt = Date.now();
-                if (!currentUserProfile.firstTourneyAt) uUpd.firstTourneyAt = Date.now();
-            }
             updateDoc(doc(db, "users", auth.currentUser.uid), uUpd).catch(() => {});
             currentUserProfile.carromUid = cuid;
             currentUserProfile.dmPlatform = dmPlat;
@@ -10105,10 +10143,20 @@ function openJoinTournamentModal(t) {
                     joinedAt: Date.now()
                 };
                 const cleanedReqs = curReqs.filter(r => r.uid !== auth.currentUser.uid);
-                const { updates, wentLive } = buildUpdatedTournamentWithPlayer(latest, newPlayer, cleanedReqs);
+                let { wentLive } = buildUpdatedTournamentWithPlayer(latest, newPlayer, cleanedReqs);
 
                 try {
-                    await updateDoc(doc(db, "tournaments", t.id), updates);
+                    const joinRes = await azServerCall('/api/play/join', {
+                        tourneyId: t.id,
+                        name: ign,
+                        carromUid: cuid,
+                        dmPlatform: dmPlat,
+                        dmContactRaw: dmRaw,
+                        dmLink: dmLink,
+                        aiProfile: aiObj,
+                        logo: defaultLogo
+                    }, { noRetry: true });
+                    wentLive = Boolean(joinRes.wentLive);
                     syncUserMeta();
                     clearTempShotMemory();
                     modal.classList.add('hidden');
@@ -10124,56 +10172,43 @@ function openJoinTournamentModal(t) {
                 } catch (permErr) {
                     const isPerm = permErr && (permErr.code === 'permission-denied' || String(permErr.message || '').toLowerCase().includes('permission'));
                     if (!isPerm) throw permErr;
-                    const fallbackReq = {
-                        reqId: 'req_' + Date.now(),
-                        uid: auth.currentUser.uid,
+                    const jr = await azServerCall('/api/play/join-request', {
+                        tourneyId: t.id,
                         name: ign,
-                        username: currentUserProfile.username || '@player',
                         carromUid: cuid,
-                        logo: defaultLogo,
                         dmPlatform: dmPlat,
                         dmContactRaw: dmRaw,
                         dmLink: dmLink,
                         aiProfile: aiObj,
+                        logo: defaultLogo,
                         feeDisplay: fee.display,
-                        paidVerified: false,
-                        utr: '',
-                        createdAt: Date.now()
-                    };
-                    cleanedReqs.push(fallbackReq);
-                    await updateDoc(doc(db, "tournaments", t.id), { pendingRequests: cleanedReqs });
+                        utr: ''
+                    }, { noRetry: true });
                     syncUserMeta();
                     clearTempShotMemory();
-                    openJoinRequestSentView(latest, fallbackReq);
+                    openJoinRequestSentView(latest, jr.request);
                 }
             } else {
-                const newReq = {
-                    reqId: 'req_' + Date.now(),
-                    uid: auth.currentUser.uid,
+                const jr = await azServerCall('/api/play/join-request', {
+                    tourneyId: t.id,
                     name: ign,
-                    username: currentUserProfile.username || '@player',
                     carromUid: cuid,
-                    logo: defaultLogo,
                     dmPlatform: dmPlat,
                     dmContactRaw: dmRaw,
                     dmLink: dmLink,
                     aiProfile: aiObj,
+                    logo: defaultLogo,
                     feeDisplay: fee.display,
-                    paidVerified: utr.length >= 10,
-                    utr: utr,
-                    createdAt: Date.now()
-                };
-                const nextReqs = curReqs.filter(r => r.uid !== auth.currentUser.uid);
-                nextReqs.push(newReq);
-                await updateDoc(doc(db, "tournaments", t.id), { pendingRequests: nextReqs });
+                    utr: utr
+                }, { noRetry: true });
                 syncUserMeta();
                 clearTempShotMemory();
                 if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
-                openJoinRequestSentView(latest, newReq);
+                openJoinRequestSentView(latest, jr.request);
             }
         } catch (err) {
             console.error('Join tournament error:', err);
-            showCustomAlert('Could not complete registration. Please try again.');
+            showCustomAlert((err instanceof AzUserError && err.message) ? err.message : 'Could not complete registration. Please try again.');
         } finally {
             isSubmittingNow = false;
             syncSubmitLockState();
@@ -10605,18 +10640,17 @@ function openMatchRoomModal(tourney, rIdx, mIdx, match) {
                 submitBtn.disabled = true;
                 submitBtn.textContent = '⏳ Submitting...';
                 try {
-                    const fresh = tournaments.find(x => x.id === tourney.id);
-                    const roundsCopy = JSON.parse(JSON.stringify(fresh.rounds || []));
-                    const targetM = roundsCopy[rIdx].matches[mIdx];
-                    targetM.claimedWinnerUid = winSel.value;
-                    targetM.claimedBy = currentUserProfile ? currentUserProfile.name : 'Player';
-                    targetM.scoreNote = (noteInp?.value || '').trim();
-                    targetM.claimedAt = Date.now();
-                    await updateDoc(doc(db, "tournaments", tourney.id), { rounds: roundsCopy });
+                    await azServerCall('/api/play/submit-result', {
+                        tourneyId: tourney.id,
+                        rIdx,
+                        mIdx,
+                        claimedWinnerUid: winSel.value,
+                        scoreNote: (noteInp?.value || '').trim()
+                    }, { noRetry: true });
                     modal.classList.add('hidden');
                     showCustomAlert({ icon: '✅', title: 'Result Sent!', message: 'Admin will verify Fair-Play status and advance the winner automatically.' });
                 } catch (err) {
-                    showCustomAlert('Could not submit result. Try again.');
+                    showCustomAlert((err instanceof AzUserError && err.message) ? err.message : 'Could not submit result. Try again.');
                 } finally {
                     submitBtn.disabled = false;
                     submitBtn.textContent = '📩 Submit Match Result';
@@ -10632,21 +10666,16 @@ window.__azOnFairPlayReport = async function(reportJsonStr) {
     try {
         const rep = typeof reportJsonStr === 'string' ? JSON.parse(reportJsonStr) : reportJsonStr;
         if (!rep || !rep.tourneyId || !auth.currentUser) return;
-        const fresh = tournaments.find(x => x.id === rep.tourneyId);
-        if (!fresh || !Array.isArray(fresh.rounds)) return;
-        const roundsCopy = JSON.parse(JSON.stringify(fresh.rounds));
-        const m = roundsCopy[rep.rIdx] && roundsCopy[rep.rIdx].matches && roundsCopy[rep.rIdx].matches[rep.mIdx];
-        if (!m) return;
-        if (!m.antiCheat) m.antiCheat = {};
-        m.antiCheat[auth.currentUser.uid] = {
+        await azServerCall('/api/play/fairplay-report', {
+            tourneyId: rep.tourneyId,
+            rIdx: Number(rep.rIdx) || 0,
+            mIdx: Number(rep.mIdx) || 0,
             status: rep.status || 'fair',
             flags: Array.isArray(rep.flags) ? rep.flags : [],
             switches: Number(rep.switches) || 0,
             durationSec: Number(rep.durationSec) || 0,
-            savedFile: rep.savedFile || '',
-            updatedAt: Date.now()
-        };
-        await updateDoc(doc(db, "tournaments", rep.tourneyId), { rounds: roundsCopy });
+            savedFile: rep.savedFile || ''
+        }, { noRetry: true });
         showInAppNotifToast('🛡️ Fair-Play Report Synced', rep.status === 'fair' ? 'Clean match verified locally!' : 'Warning flags logged for Admin review.', 'images/Logo.png', 'earn.html');
     } catch (e) {}
 };

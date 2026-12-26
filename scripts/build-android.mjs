@@ -1,9 +1,11 @@
 import fs from 'fs';
 import path from 'path';
+import { execFileSync } from 'child_process';
 
 const WEB_CLIENT_ID = '329574371848-rtjk8o9geqe3d9uupa8c99cbi7htlr7p.apps.googleusercontent.com';
-const versionName = (process.env.APP_VERSION_NAME || '14.1').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '141').replace(/[^0-9]/g, '')) || 141;
+const EXPECTED_CERT_SHA256 = String(process.env.AZ_EXPECTED_CERT_SHA256 || '').trim().toUpperCase();
+const versionName = (process.env.APP_VERSION_NAME || '2.2.5').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || '2250').replace(/[^0-9]/g, '')) || 2250;
 
 const dirs = [
   'android-build/app/src/main/java/com/azcarromstore/app',
@@ -16,7 +18,13 @@ const dirs = [
 ];
 for (const d of dirs) fs.mkdirSync(d, { recursive: true });
 
-fs.copyFileSync('android-keys/release.keystore', 'android-build/app/release.keystore');
+if (fs.existsSync('android-keys/release.keystore')) {
+  fs.copyFileSync('android-keys/release.keystore', 'android-build/app/release.keystore');
+}
+if (process.env.GITHUB_ACTIONS === 'true' && (!fs.existsSync('android-keys/release.keystore') || !process.env.AZ_KEYSTORE_PASSWORD || !process.env.AZ_KEY_ALIAS || !process.env.AZ_KEY_PASSWORD)) {
+  console.error('Signing secrets missing. Configure AZ_KEYSTORE_BASE64, AZ_KEYSTORE_PASSWORD, AZ_KEY_ALIAS, and AZ_KEY_PASSWORD in GitHub Actions Secrets.');
+  process.exit(1);
+}
 fs.copyFileSync('favicon-512.png', 'android-build/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png');
 fs.copyFileSync('favicon-192.png', 'android-build/app/src/main/res/mipmap-xxhdpi/ic_launcher.png');
 fs.copyFileSync('favicon-512.png', 'android-build/app/src/main/res/drawable/splash_logo.png');
@@ -30,6 +38,10 @@ for (const f of assetFiles) {
   if (fs.existsSync(f)) {
     fs.copyFileSync(f, path.join('android-build/app/src/main/assets', f));
   }
+}
+const builtStandaloneAppJs = path.join('android-build/app/src/main/assets', 'app.js');
+if (fs.existsSync(builtStandaloneAppJs)) {
+  execFileSync(process.execPath, ['scripts/obfuscate-client.mjs', builtStandaloneAppJs], { stdio: 'inherit' });
 }
 if (fs.existsSync('images')) {
   fs.cpSync('images', 'android-build/app/src/main/assets/images', { recursive: true });
@@ -81,15 +93,18 @@ android {
     signingConfigs {
         release {
             storeFile file('release.keystore')
-            storePassword 'azcarromstorekey'
-            keyAlias 'azcarrom'
-            keyPassword 'azcarromstorekey'
+            storePassword System.getenv('AZ_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('AZ_KEY_ALIAS')
+            keyPassword System.getenv('AZ_KEY_PASSWORD')
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
     }
@@ -110,6 +125,21 @@ dependencies {
     implementation 'androidx.webkit:webkit:1.11.0'
     implementation 'com.google.android.gms:play-services-auth:21.2.0'
 }
+`, 'utf8');
+
+fs.writeFileSync('android-build/app/proguard-rules.pro', `# Keep WebView JS Bridges & App Entry Classes
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+-keep public class com.azcarromstore.app.MainActivity { *; }
+-keep public class com.azcarromstore.app.MainActivity$* { *; }
+-keep public class com.azcarromstore.app.ScreenRecordService { *; }
+-keep public class com.azcarromstore.app.ScreenRecordService$* { *; }
+-keep public class com.azcarromstore.app.RecPermissionActivity { *; }
+-keep class com.google.android.gms.** { *; }
+-dontwarn com.google.android.gms.**
+-dontwarn androidx.**
 `, 'utf8');
 
 fs.writeFileSync('android-build/app/src/main/res/values/strings.xml', `<resources>
@@ -187,12 +217,12 @@ fs.writeFileSync('android-build/app/src/main/AndroidManifest.xml', `<?xml versio
     </queries>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:hardwareAccelerated="true"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
 
         <activity
@@ -255,8 +285,11 @@ import android.os.Environment;
 import android.widget.Toast;
 import java.lang.ref.WeakReference;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import java.security.MessageDigest;
 import android.animation.ValueAnimator;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -321,6 +354,7 @@ public class MainActivity extends Activity {
     private static final String UPDATE_META_URL = "https://azcarromstore.onrender.com/version.json";
     private static final String DEFAULT_APK_URL = "https://azcarromstore.onrender.com/AZ-Carrom-Store.apk";
     private static final String WEB_CLIENT_ID = "${WEB_CLIENT_ID}";
+    private static final String EXPECTED_CERT_SHA256 = "${EXPECTED_CERT_SHA256}";
     private static final int RC_GOOGLE_SIGN_IN = 9001;
     private static final int RC_UNKNOWN_SOURCES = 9002;
     private static final int RC_SCREEN_CAPTURE = 9003;
@@ -351,10 +385,57 @@ public class MainActivity extends Activity {
     private boolean isDownloadingUpdate = false;
     private boolean waitingForInstallPermission = false;
 
+    private boolean isDebugBuild() {
+        return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    private boolean verifyAppIntegrity() {
+        if (!"com.azcarromstore.app".equals(getPackageName())) {
+            return false;
+        }
+        if (isDebugBuild() || EXPECTED_CERT_SHA256.isEmpty()) {
+            return true;
+        }
+        try {
+            Signature[] sigs;
+            if (Build.VERSION.SDK_INT >= 28) {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+                sigs = pi.signingInfo != null ? pi.signingInfo.getApkContentsSigners() : null;
+            } else {
+                @SuppressWarnings("deprecation")
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+                sigs = pi.signatures;
+            }
+            if (sigs == null || sigs.length == 0) return false;
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            for (Signature sig : sigs) {
+                byte[] digest = md.digest(sig.toByteArray());
+                StringBuilder hex = new StringBuilder();
+                for (int i = 0; i < digest.length; i++) {
+                    if (i > 0) hex.append(':');
+                    hex.append(String.format(Locale.US, "%02X", digest[i]));
+                }
+                if (EXPECTED_CERT_SHA256.equals(hex.toString())) return true;
+                md.reset();
+            }
+            return false;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (!isDebugBuild()) {
+            WebView.setWebContentsDebuggingEnabled(false);
+        }
+        if (!verifyAppIntegrity()) {
+            Toast.makeText(this, "App integrity verification failed. Please install the official release.", Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         activeActivityRef = new WeakReference<>(this);
 
         Window win = getWindow();
@@ -413,12 +494,12 @@ public class MainActivity extends Activity {
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
-        ws.setAllowFileAccess(true);
+        ws.setAllowFileAccess(false);
         ws.setAllowContentAccess(true);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
         ws.setSupportMultipleWindows(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
-        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
 
         String cleanUa = ws.getUserAgentString().replace("; wv", "").replace("Version/4.0 ", "");
         ws.setUserAgentString(cleanUa);

@@ -40,29 +40,45 @@ jobs:
           echo "version=$APP_VER" >> "$GITHUB_OUTPUT"
           echo "code=$VER_CODE" >> "$GITHUB_OUTPUT"
 
-      - name: Prepare permanent keystore and SHA-1
+      - name: Restore signing keystore from GitHub Secrets
         id: sign
+        env:
+          AZ_KEYSTORE_BASE64: ${{ secrets.AZ_KEYSTORE_BASE64 }}
+          AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
+          AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
         run: |
-          mkdir -p android-keys
-          if [ ! -f android-keys/release.keystore ]; then
-            keytool -genkeypair -v -keystore android-keys/release.keystore -alias azcarrom -keyalg RSA -keysize 2048 -validity 10000 -storepass azcarromstorekey -keypass azcarromstorekey -dname "CN=AZ Carrom Store, OU=Mobile, O=AZCarromStore, L=Kolkata, ST=WB, C=IN"
-            git config user.name "github-actions[bot]"
-            git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add -f android-keys/release.keystore
-            git diff --cached --quiet || (git commit -m "Save permanent Android release keystore [skip ci]" && git push origin HEAD:main)
+          if [ -z "$AZ_KEYSTORE_BASE64" ] || [ -z "$AZ_KEYSTORE_PASSWORD" ] || [ -z "$AZ_KEY_ALIAS" ]; then
+            echo "::error::Add AZ_KEYSTORE_BASE64, AZ_KEYSTORE_PASSWORD, AZ_KEY_ALIAS, and AZ_KEY_PASSWORD in GitHub Settings > Secrets and variables > Actions"
+            exit 1
           fi
-          SHA1=$(keytool -list -v -keystore android-keys/release.keystore -alias azcarrom -storepass azcarromstorekey | grep -E 'SHA1:' | awk '{print $2}' | head -n 1)
+          mkdir -p android-keys
+          echo "$AZ_KEYSTORE_BASE64" | base64 -d > android-keys/release.keystore
+          SHA1=$(keytool -list -v -keystore android-keys/release.keystore -alias "$AZ_KEY_ALIAS" -storepass "$AZ_KEYSTORE_PASSWORD" | grep -E 'SHA1:' | awk '{print $2}' | head -n 1 || true)
+          SHA256=$(keytool -list -v -keystore android-keys/release.keystore -alias "$AZ_KEY_ALIAS" -storepass "$AZ_KEYSTORE_PASSWORD" | grep -E 'SHA256:' | awk '{print $2}' | head -n 1 || true)
           echo "sha1=$SHA1" >> "$GITHUB_OUTPUT"
-          echo "Permanent SHA-1: $SHA1"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "Signing SHA-1: $SHA1"
+
+      - name: Install JS minifier & obfuscator (build-time only)
+        run: npm install --no-save --no-audit --no-fund terser javascript-obfuscator
 
       - name: Generate Android project
         env:
+          AZ_REQUIRE_OBFUSCATION: '1'
+          AZ_EXPECTED_CERT_SHA256: ${{ steps.sign.outputs.sha256 }}
           APP_VERSION_NAME: ${{ steps.ver.outputs.version }}
           APP_VERSION_CODE: ${{ steps.ver.outputs.code }}
+          AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
+          AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
+          AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
         run: node scripts/build-android.mjs
 
       - name: Build signed standalone APK
         working-directory: android-build
+        env:
+          AZ_KEYSTORE_PASSWORD: ${{ secrets.AZ_KEYSTORE_PASSWORD }}
+          AZ_KEY_ALIAS: ${{ secrets.AZ_KEY_ALIAS }}
+          AZ_KEY_PASSWORD: ${{ secrets.AZ_KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
       - name: Publish APK to Live Server and GitHub Releases

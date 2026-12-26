@@ -43,14 +43,42 @@ let discoveryInFlight = null;
 let lastHealthyModel = 'gemini-3.5-flash-lite';
 const deadModelsUntil = new Map();
 
-function setCorsHeaders(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+const AZ_ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'dadd39594@gmail.com').trim().toLowerCase();
+const AZ_ALLOWED_ORIGINS = new Set(
+    [
+        'https://azcarromstore.onrender.com',
+        'https://az-carrom-store.firebaseapp.com',
+        'https://az-carrom-store.web.app',
+        ...String(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean)
+    ]
+);
+if (process.env.NODE_ENV !== 'production') {
+    AZ_ALLOWED_ORIGINS.add('http://localhost:3000');
+    AZ_ALLOWED_ORIGINS.add('http://127.0.0.1:3000');
 }
 
-function sendJson(res, statusCode, payload) {
-    setCorsHeaders(res);
+function setSecurityHeaders(res) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+}
+
+function setCorsHeaders(req, res) {
+    setSecurityHeaders(res);
+    const origin = String((req && req.headers && req.headers.origin) || '').trim();
+    if (origin && AZ_ALLOWED_ORIGINS.has(origin)) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Max-Age', '600');
+}
+
+function sendJson(res, statusCode, payload, req) {
+    setCorsHeaders(req, res);
     res.writeHead(statusCode, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store'
@@ -412,9 +440,10 @@ function serveStaticFile(req, res, pathname) {
     const azRel = safeRel.replace(/\\/g, '/');
     const azLow = azRel.toLowerCase();
     const azPublic = ['play-app/privacy.html', 'play-app/terms.html', 'play-app/delete-account.html'];
-    const azPrivate = ['scripts', 'play-app', 'android-play-build', 'android-build', 'android-keys', 'node_modules'].includes(azLow.split('/')[0]) ||
+    const azPrivate = ['scripts', 'play-app', 'android-play-build', 'android-build', 'android-keys', 'node_modules', 'release-out'].includes(azLow.split('/')[0]) ||
         azLow.split('/').some(s => s.startsWith('.') && s !== '.well-known') ||
-        ['server.js', 'package.json', 'package-lock.json', 'firestore.rules'].includes(azLow);
+        ['server.js', 'package.json', 'package-lock.json', 'firestore.rules', 'database.rules.json', 'firebase.json', '.firebaserc'].includes(azLow) ||
+        azLow.endsWith('.map') || azLow.endsWith('.keystore') || azLow.endsWith('.jks') || azLow.endsWith('.env');
     if (azPrivate && !azPublic.includes(azRel)) {
         res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
         res.end('Not Found');
@@ -427,6 +456,7 @@ function serveStaticFile(req, res, pathname) {
         safeRel.startsWith('android-keys') ||
         safeRel.startsWith('android-build') ||
         safeRel.endsWith('.keystore') ||
+        safeRel.endsWith('.jks') ||
         safeRel.endsWith('.env')
     ) {
         res.writeHead(403, { 'Content-Type': 'text/plain' });
@@ -434,8 +464,9 @@ function serveStaticFile(req, res, pathname) {
         return;
     }
 
-    const fullPath = path.join(ROOT_DIR, safeRel);
-    if (!fullPath.startsWith(ROOT_DIR)) {
+    const fullPath = path.resolve(ROOT_DIR, safeRel);
+    const rootWithSep = path.resolve(ROOT_DIR) + path.sep;
+    if (fullPath !== path.resolve(ROOT_DIR) && !fullPath.startsWith(rootWithSep)) {
         res.writeHead(403, { 'Content-Type': 'text/plain' });
         res.end('Forbidden');
         return;
@@ -450,6 +481,7 @@ function serveStaticFile(req, res, pathname) {
         const ext = path.extname(fullPath).toLowerCase();
         const mime = MIME_TYPES[ext] || 'application/octet-stream';
         const isDynamicAsset = ['.html', '.css', '.js', '.json'].includes(ext);
+        setSecurityHeaders(res);
         const headers = {
             'Content-Type': mime,
             'Content-Length': stat.size,
@@ -467,6 +499,60 @@ function serveStaticFile(req, res, pathname) {
     });
 }
 
+function azClientIp(req) {
+    const xff = String((req.headers && req.headers['x-forwarded-for']) || '').split(',').map((s) => s.trim()).filter(Boolean);
+    return String(xff[0] || (req.socket && req.socket.remoteAddress) || 'unknown').slice(0, 80);
+}
+
+function azPruneRateMap(map, windowMs, now) {
+    if (map.size <= 3000) return;
+    for (const [k, arr] of map.entries()) {
+        const keep = arr.filter((t) => now - t < windowMs);
+        if (keep.length === 0) map.delete(k);
+        else map.set(k, keep);
+    }
+    if (map.size > 8000) {
+        let drop = map.size - 5000;
+        for (const k of map.keys()) {
+            map.delete(k);
+            if (--drop <= 0) break;
+        }
+    }
+}
+
+function azIpAllowed(ip, action, limit, windowMs) {
+    const key = action + ':ip:' + ip;
+    const now = Date.now();
+    const recent = (azHits.get(key) || []).filter((t) => now - t < windowMs);
+    if (recent.length >= limit) return false;
+    recent.push(now);
+    azHits.set(key, recent);
+    azPruneRateMap(azHits, windowMs, now);
+    return true;
+}
+
+function azIsSafePublicHttpsUrl(rawUrl) {
+    try {
+        const u = new URL(String(rawUrl || '').trim());
+        if (u.protocol !== 'https:') return false;
+        const h = u.hostname.toLowerCase();
+        if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return false;
+        if (h === '0.0.0.0' || h === '::1' || h.startsWith('[')) return false;
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) {
+            const p = h.split('.').map(Number);
+            if (p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+            if (p[0] === 10 || p[0] === 127 || p[0] === 0) return false;
+            if (p[0] === 169 && p[1] === 254) return false;
+            if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return false;
+            if (p[0] === 192 && p[1] === 168) return false;
+            if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return false;
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 // AZ_V220: in-memory rate limit for the AI scan
 const azHits = new Map();
 let azDay = { key: '', count: 0 };
@@ -474,13 +560,8 @@ function azAllowScan(req) {
     const now = Date.now();
     const today = new Date().toISOString().slice(0, 10);
     if (azDay.key !== today) azDay = { key: today, count: 0 };
-    const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    const ip = String(req.headers['cf-connecting-ip'] || xff || req.socket.remoteAddress || '?');
-    const recent = (azHits.get(ip) || []).filter(t => now - t < 600000);
-    if (recent.length >= 8 || azDay.count >= Number(process.env.SCAN_DAILY_LIMIT || 500)) return false;
-    recent.push(now);
-    if (azHits.size > 5000) azHits.clear();
-    azHits.set(ip, recent);
+    if (azDay.count >= Number(process.env.SCAN_DAILY_LIMIT || 500)) return false;
+    if (!azIpAllowed(azClientIp(req), 'scan', 8, 600000)) return false;
     azDay.count++;
     return true;
 }
@@ -912,9 +993,175 @@ function azUserAllowed(uid, action, limit, windowMs) {
     const recent = (azUserHits.get(key) || []).filter((t) => now - t < windowMs);
     if (recent.length >= limit) return false;
     recent.push(now);
-    if (azUserHits.size > 5000) azUserHits.clear();
     azUserHits.set(key, recent);
+    azPruneRateMap(azUserHits, windowMs, now);
     return true;
+}
+
+function azRequireBearerToken(req) {
+    const auth = String((req.headers && req.headers.authorization) || '');
+    const m = auth.match(/^Bearer\s+(\S+)$/i);
+    if (!m) throw new AzHttpError(401, 'Please sign in first.');
+    return m[1];
+}
+
+function azIsAdminClaims(claims) {
+    return Boolean(
+        claims &&
+        claims.email_verified === true &&
+        typeof claims.email === 'string' &&
+        claims.email.toLowerCase() === AZ_ADMIN_EMAIL
+    );
+}
+
+function azRequireAdminClaims(claims) {
+    if (!azIsAdminClaims(claims)) throw new AzHttpError(403, 'Admin access required.');
+}
+
+async function azFsQueryGt(collectionId, field, value, limit) {
+    const parent = 'projects/' + azProjectId() + '/databases/(default)/documents';
+    const r = await azFsFetch(parent + ':runQuery', 'POST', {
+        structuredQuery: {
+            from: [{ collectionId }],
+            where: { fieldFilter: { field: { fieldPath: field }, op: 'GREATER_THAN', value: azToFs(value) } },
+            limit: limit || 500
+        }
+    });
+    if (r.status !== 200 || !Array.isArray(r.json)) throw new AzHttpError(502, 'Database query failed.');
+    return r.json.filter((x) => x.document).map((x) => {
+        const d = azFromDoc(x.document);
+        d.id = String(x.document.name || '').split('/').pop();
+        return d;
+    });
+}
+
+function azPublicUserProjection(id, data) {
+    const d = data || {};
+    return {
+        id: String(id || d.uid || ''),
+        uid: String(d.uid || id || ''),
+        name: String(d.name || 'Player').slice(0, 60),
+        username: String(d.username || '@player').slice(0, 40),
+        carromUid: String(d.carromUid || '').slice(0, 30),
+        photoURL: String(d.photoURL || '').slice(0, 500),
+        avatarId: String(d.avatarId || '').slice(0, 40),
+        frameId: String(d.frameId || '').slice(0, 40),
+        aiProfile: d.aiProfile && typeof d.aiProfile === 'object' ? azSanitizeAi(d.aiProfile) : null,
+        wonCups: Array.isArray(d.wonCups) ? d.wonCups.slice(0, 50) : [],
+        tourneyPoints: Number(d.tourneyPoints) || 0,
+        tournamentWins: Number(d.tournamentWins) || 0,
+        tournamentsPlayed: Number(d.tournamentsPlayed) || 0,
+        firstTourneyAt: Number(d.firstTourneyAt) || 0,
+        firstWinAt: Number(d.firstWinAt) || 0,
+        createdAt: Number(d.createdAt) || 0
+    };
+}
+
+let azLbCache = { data: null, exp: 0 };
+let azTourneyCache = { data: null, exp: 0 };
+const azPlayerCache = new Map();
+function azInvalidatePublicUserCaches(uid) {
+    azLbCache = { data: null, exp: 0 };
+    if (uid) azPlayerCache.delete(uid);
+}
+function azInvalidateTourneyCache() {
+    azTourneyCache = { data: null, exp: 0 };
+}
+
+function azSanitizePlayerEntry(p, includeDmLink) {
+    if (!p || typeof p !== 'object') return null;
+    const out = {
+        uid: String(p.uid || ''),
+        name: String(p.name || 'Player').slice(0, 60),
+        username: String(p.username || '@player').slice(0, 40),
+        carromUid: String(p.carromUid || '').slice(0, 32),
+        logo: String(p.logo || '').slice(0, 2000),
+        dmPlatform: p.dmPlatform === 'telegram' ? 'telegram' : 'whatsapp',
+        aiProfile: p.aiProfile && typeof p.aiProfile === 'object' ? azSanitizeAi(p.aiProfile) : null,
+        joinedAt: Number(p.joinedAt) || 0
+    };
+    if (p.promotedAt) out.promotedAt = Number(p.promotedAt) || 0;
+    if (includeDmLink && p.dmLink && /^https:\/\/(wa\.me|t\.me)\//i.test(String(p.dmLink))) {
+        out.dmLink = String(p.dmLink).slice(0, 200);
+    }
+    return out;
+}
+
+function azSanitizeTournamentForViewer(id, raw, viewerUid, isAdmin) {
+    const t = raw || {};
+    if (isAdmin) return { id, ...t };
+    const players = (Array.isArray(t.players) ? t.players : []).map((p) => {
+        const isSelf = Boolean(viewerUid && p && p.uid === viewerUid);
+        return azSanitizePlayerEntry(p, isSelf);
+    }).filter(Boolean);
+    const pendingRequests = viewerUid
+        ? (Array.isArray(t.pendingRequests) ? t.pendingRequests : [])
+            .filter((r) => r && r.uid === viewerUid)
+            .map((r) => ({
+                reqId: String(r.reqId || ''),
+                uid: String(r.uid || ''),
+                name: String(r.name || 'Player').slice(0, 60),
+                username: String(r.username || '@player').slice(0, 40),
+                carromUid: String(r.carromUid || '').slice(0, 32),
+                logo: String(r.logo || '').slice(0, 2000),
+                dmPlatform: r.dmPlatform === 'telegram' ? 'telegram' : 'whatsapp',
+                aiProfile: r.aiProfile && typeof r.aiProfile === 'object' ? azSanitizeAi(r.aiProfile) : null,
+                feeDisplay: String(r.feeDisplay || 'Free').slice(0, 40),
+                paidVerified: Boolean(r.paidVerified),
+                createdAt: Number(r.createdAt) || 0
+            }))
+        : [];
+    const rounds = (Array.isArray(t.rounds) ? t.rounds : []).map((rd) => ({
+        matches: (Array.isArray(rd && rd.matches) ? rd.matches : []).map((m) => {
+            const p1Uid = m && m.p1 && m.p1.uid;
+            const p2Uid = m && m.p2 && m.p2.uid;
+            const inMatch = Boolean(viewerUid && (viewerUid === p1Uid || viewerUid === p2Uid));
+            const outM = {
+                id: String((m && m.id) || ''),
+                p1: azSanitizePlayerEntry(m && m.p1, inMatch),
+                p2: azSanitizePlayerEntry(m && m.p2, inMatch),
+                winnerUid: String((m && m.winnerUid) || ''),
+                isBye: Boolean(m && m.isBye)
+            };
+            if (m && m.claimedWinnerUid) outM.claimedWinnerUid = String(m.claimedWinnerUid);
+            if (m && m.claimedBy) outM.claimedBy = String(m.claimedBy).slice(0, 60);
+            if (m && m.scoreNote) outM.scoreNote = String(m.scoreNote).slice(0, 200);
+            if (m && m.claimedAt) outM.claimedAt = Number(m.claimedAt) || 0;
+            if (inMatch && m && m.antiCheat && typeof m.antiCheat === 'object') {
+                const ac = {};
+                Object.keys(m.antiCheat).forEach((k) => {
+                    if (k === viewerUid) ac[k] = m.antiCheat[k];
+                });
+                outM.antiCheat = ac;
+            }
+            return outM;
+        })
+    }));
+    return {
+        id,
+        title: t.title || '',
+        game: t.game || '',
+        description: t.description || '',
+        bannerUrl: t.bannerUrl || '',
+        sponsorLogo: t.sponsorLogo || '',
+        sponsorName: t.sponsorName || '',
+        sponsorUrl: t.sponsorUrl || '',
+        entryFee: t.entryFee || 'Free',
+        prizePool: t.prizePool || '',
+        prizes: Array.isArray(t.prizes) ? t.prizes : [],
+        maxPlayers: Number(t.maxPlayers) || 8,
+        status: t.status || 'open',
+        matchmakingMode: t.matchmakingMode || '',
+        createdAt: Number(t.createdAt) || 0,
+        startedAt: Number(t.startedAt) || 0,
+        endedAt: Number(t.endedAt) || 0,
+        winner: t.winner ? azSanitizePlayerEntry(t.winner, false) : null,
+        lastAdvanceEvent: t.lastAdvanceEvent || null,
+        rules: t.rules || '',
+        players,
+        pendingRequests,
+        rounds
+    };
 }
 
 function azStr(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max); }
@@ -951,12 +1198,13 @@ async function azPlayJoin(uid, body) {
     const dmLink = azStr(body.dmLink, 200);
     if (!/^https:\/\/(wa\.me|t\.me)\//i.test(dmLink)) throw new AzHttpError(400, 'Please enter a valid WhatsApp or Telegram contact.');
     const logo = azStr(body.logo, 2000);
+    const safeLogo = (/^(https:\/\/|images\/)/i.test(logo) || (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(logo))) ? logo : '';
     const player = {
         uid,
         name,
         username: azStr(user.data.username || '@player', 40),
         carromUid: cuid,
-        logo: /^(https:\/\/|data:image\/|images\/)/i.test(logo) ? logo : '',
+        logo: safeLogo,
         dmLink,
         dmPlatform: body.dmPlatform === 'telegram' ? 'telegram' : 'whatsapp',
         dmContactRaw: azStr(body.dmContactRaw, 80),
@@ -970,6 +1218,13 @@ async function azPlayJoin(uid, body) {
         if (['live', 'completed', 'finished', 'ended', 'closed', 'cancelled', 'canceled'].includes(status)) {
             throw new AzHttpError(409, 'Sorry! All slots are full and the tournament is already LIVE.');
         }
+        const feeRaw = String(t.entryFee || '').replace(/,/g, '').trim();
+        if (feeRaw && !/^free$/i.test(feeRaw)) {
+            const feeNum = (feeRaw.match(/\d+(?:\.\d+)?/) || [0])[0];
+            if (Number(feeNum) > 0) {
+                throw new AzHttpError(402, 'This tournament requires a join request after payment.');
+            }
+        }
         const players = Array.isArray(t.players) ? t.players : [];
         if (players.some((p) => p && p.uid === uid)) { result = { ok: true, already: true, wentLive: false }; return null; }
         if (players.some((p) => p && String(p.carromUid || '').trim().toLowerCase() === cuid.toLowerCase())) {
@@ -982,6 +1237,19 @@ async function azPlayJoin(uid, body) {
         result = { ok: true, already: false, wentLive: Boolean(built.wentLive) };
         return built.updates;
     });
+    if (!result.already) {
+        const now = Date.now();
+        await azFsUpdateSafe('users/' + uid, async (u) => {
+            if (!u) return null;
+            const upd = {
+                tournamentsPlayed: (Number(u.tournamentsPlayed) || 0) + 1,
+                lastTourneyAt: now
+            };
+            if (!u.firstTourneyAt) upd.firstTourneyAt = now;
+            return upd;
+        }).catch(() => {});
+        azInvalidatePublicUserCaches(uid);
+    }
     return result;
 }
 
@@ -1097,29 +1365,496 @@ async function azPlayDeleteAccount(uid) {
     return { ok: true };
 }
 
-async function azHandlePlayApi(req, res, pathname) {
-    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }); return; }
+async function azPlayJoinRequest(uid, body) {
+    const tid = azStr(body.tourneyId, 100);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(tid)) throw new AzHttpError(400, 'Invalid tournament.');
+    const user = await azFsGet('users/' + uid);
+    if (!user) throw new AzHttpError(400, 'Please finish creating your profile first.');
+    const cuid = azStr(body.carromUid, 30);
+    const name = azStr(body.name, 30);
+    if (!cuid || !name) throw new AzHttpError(400, 'Please enter your Player Name and Game UID.');
+    const dmLink = azStr(body.dmLink, 200);
+    if (!/^https:\/\/(wa\.me|t\.me)\//i.test(dmLink)) throw new AzHttpError(400, 'Please enter a valid WhatsApp or Telegram contact.');
+    const logo = azStr(body.logo, 2000);
+    const safeLogo = (/^(https:\/\/|images\/)/i.test(logo) || (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(logo))) ? logo : '';
+    const utr = azStr(body.utr || '', 60).replace(/\s+/g, '');
+    const feeDisplay = azStr(body.feeDisplay || 'Free', 40);
+    const reqObj = {
+        reqId: 'req_' + Date.now() + '_' + azCrypto.randomBytes(3).toString('hex'),
+        uid,
+        name,
+        username: azStr(user.data.username || '@player', 40),
+        carromUid: cuid,
+        logo: safeLogo,
+        dmPlatform: body.dmPlatform === 'telegram' ? 'telegram' : 'whatsapp',
+        dmContactRaw: azStr(body.dmContactRaw, 80),
+        dmLink,
+        aiProfile: azSanitizeAi(body.aiProfile),
+        feeDisplay,
+        paidVerified: false, // Server NEVER trusts client-claimed payment verification
+        utr,
+        createdAt: Date.now()
+    };
+    await azFsUpdateSafe('tournaments/' + tid, async (t) => {
+        if (!t) throw new AzHttpError(404, 'Tournament not found.');
+        const status = String(t.status || 'open').toLowerCase();
+        if (status !== 'open') throw new AzHttpError(409, 'This tournament is no longer accepting join requests.');
+        const players = Array.isArray(t.players) ? t.players : [];
+        if (players.some((p) => p && p.uid === uid)) throw new AzHttpError(409, 'You are already registered in this tournament.');
+        const prev = (Array.isArray(t.pendingRequests) ? t.pendingRequests : []).filter((r) => r && r.uid !== uid);
+        if (prev.length >= 200) throw new AzHttpError(409, 'Too many pending requests. Please try again later.');
+        prev.push(reqObj);
+        return { pendingRequests: prev };
+    });
+    return { ok: true, request: reqObj };
+}
+
+async function azPlaySubmitResult(uid, body) {
+    const tid = azStr(body.tourneyId, 100);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(tid)) throw new AzHttpError(400, 'Invalid tournament.');
+    const rIdx = Number(body.rIdx);
+    const mIdx = Number(body.mIdx);
+    if (!Number.isInteger(rIdx) || rIdx < 0 || rIdx > 10 || !Number.isInteger(mIdx) || mIdx < 0 || mIdx > 64) {
+        throw new AzHttpError(400, 'Invalid match.');
+    }
+    const claimedWinnerUid = azStr(body.claimedWinnerUid, 128);
+    const scoreNote = azStr(body.scoreNote || '', 200);
+    if (!claimedWinnerUid) throw new AzHttpError(400, 'Select a winner.');
+    const user = await azFsGet('users/' + uid);
+    const claimedBy = azStr((user && user.data && user.data.name) || 'Player', 40);
+    await azFsUpdateSafe('tournaments/' + tid, async (t) => {
+        if (!t) throw new AzHttpError(404, 'Tournament not found.');
+        if (String(t.status || '').toLowerCase() !== 'live') throw new AzHttpError(409, 'Tournament is not live.');
+        if (!Array.isArray(t.rounds) || !t.rounds[rIdx] || !Array.isArray(t.rounds[rIdx].matches) || !t.rounds[rIdx].matches[mIdx]) {
+            throw new AzHttpError(404, 'Match not found.');
+        }
+        const roundsCopy = JSON.parse(JSON.stringify(t.rounds));
+        const m = roundsCopy[rIdx].matches[mIdx];
+        const p1Uid = m.p1 && m.p1.uid;
+        const p2Uid = m.p2 && m.p2.uid;
+        if (!p1Uid || !p2Uid) throw new AzHttpError(409, 'Opponent has not been assigned yet.');
+        if (uid !== p1Uid && uid !== p2Uid) throw new AzHttpError(403, 'Only match participants can submit results.');
+        if (m.winnerUid) throw new AzHttpError(409, 'Match winner is already finalized.');
+        if (claimedWinnerUid !== p1Uid && claimedWinnerUid !== p2Uid) {
+            throw new AzHttpError(400, 'Winner must be one of the match players.');
+        }
+        m.claimedWinnerUid = claimedWinnerUid;
+        m.claimedBy = claimedBy;
+        m.claimedByUid = uid;
+        m.scoreNote = scoreNote;
+        m.claimedAt = Date.now();
+        return { rounds: roundsCopy };
+    });
+    return { ok: true };
+}
+
+async function azPlayFairPlayReport(uid, body) {
+    const tid = azStr(body.tourneyId, 100);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(tid)) throw new AzHttpError(400, 'Invalid tournament.');
+    const rIdx = Number(body.rIdx);
+    const mIdx = Number(body.mIdx);
+    if (!Number.isInteger(rIdx) || rIdx < 0 || rIdx > 10 || !Number.isInteger(mIdx) || mIdx < 0 || mIdx > 64) {
+        throw new AzHttpError(400, 'Invalid match.');
+    }
+    const status = body.status === 'fair' ? 'fair' : (body.status === 'warning' ? 'warning' : 'flagged');
+    const flags = Array.isArray(body.flags) ? body.flags.slice(0, 20).map((f) => azStr(f, 80)) : [];
+    const switches = Math.max(0, Math.min(1000, Math.round(Number(body.switches) || 0)));
+    const durationSec = Math.max(0, Math.min(86400, Math.round(Number(body.durationSec) || 0)));
+    const savedFile = azStr(body.savedFile || '', 120);
+    await azFsUpdateSafe('tournaments/' + tid, async (t) => {
+        if (!t) throw new AzHttpError(404, 'Tournament not found.');
+        if (!Array.isArray(t.rounds) || !t.rounds[rIdx] || !Array.isArray(t.rounds[rIdx].matches) || !t.rounds[rIdx].matches[mIdx]) {
+            throw new AzHttpError(404, 'Match not found.');
+        }
+        const roundsCopy = JSON.parse(JSON.stringify(t.rounds));
+        const m = roundsCopy[rIdx].matches[mIdx];
+        const p1Uid = m.p1 && m.p1.uid;
+        const p2Uid = m.p2 && m.p2.uid;
+        if (uid !== p1Uid && uid !== p2Uid) throw new AzHttpError(403, 'Only match participants can submit fair-play reports.');
+        if (!m.antiCheat || typeof m.antiCheat !== 'object') m.antiCheat = {};
+        m.antiCheat[uid] = {
+            status,
+            flags,
+            switches,
+            durationSec,
+            savedFile,
+            updatedAt: Date.now()
+        };
+        return { rounds: roundsCopy };
+    });
+    return { ok: true };
+}
+
+function azIstDateFromMs(ms) {
+    return new Date(ms + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+async function azWebAdReward(uid, body) {
+    const settingsDoc = await azFsGet('settings/global');
+    const s = (settingsDoc && settingsDoc.data) || {};
+    const defaultPts = Math.max(1, Math.min(100, Number(s.adPoints) || 10));
+    const cooldownSec = Math.max(10, Math.min(3600, Number(s.adCooldownSec) || 30));
+    const dailyLimit = Math.max(1, Math.min(100, Number(s.adDailyLimit) || 25));
+
+    let awardPts = defaultPts;
+    const rewardId = azStr(body.rewardId || '', 100);
+    if (rewardId && /^[A-Za-z0-9_-]{1,100}$/.test(rewardId)) {
+        const rewDoc = await azFsGet('rewards/' + rewardId);
+        if (rewDoc && rewDoc.data && Number(rewDoc.data.adPoints) > 0) {
+            awardPts = Math.max(1, Math.min(100, Math.round(Number(rewDoc.data.adPoints))));
+        }
+    }
+
+    const now = Date.now();
+    const todayIst = azIstDateFromMs(now);
+    let result = { ok: true, pointsAdded: awardPts };
+
+    await azFsUpdateSafe('users/' + uid, async (u) => {
+        if (!u) throw new AzHttpError(404, 'Profile not found.');
+        const cooldownUntil = Number(u.adCooldownUntilServer) || 0;
+        if (now < cooldownUntil) {
+            const waitSec = Math.ceil((cooldownUntil - now) / 1000);
+            throw new AzHttpError(429, 'Please wait ' + waitSec + 's before watching the next ad.');
+        }
+        const isSameDay = u.dailyAdDate === todayIst;
+        const usedToday = isSameDay ? (Number(u.dailyAdsWatched) || 0) : 0;
+        if (usedToday >= dailyLimit) {
+            throw new AzHttpError(429, 'Daily ad limit reached. Please come back tomorrow.');
+        }
+        const nextPoints = (Number(u.points) || 0) + awardPts;
+        result = {
+            ok: true,
+            pointsAdded: awardPts,
+            points: nextPoints,
+            dailyAdsWatched: usedToday + 1,
+            cooldownUntilServer: now + cooldownSec * 1000
+        };
+        return {
+            points: nextPoints,
+            adsWatched: (Number(u.adsWatched) || 0) + 1,
+            dailyAdDate: todayIst,
+            dailyAdsWatched: usedToday + 1,
+            adCooldownUntilServer: now + cooldownSec * 1000
+        };
+    });
+    return result;
+}
+
+async function azWebClaimReward(uid, body) {
+    const rewardId = azStr(body.rewardId || '', 100);
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(rewardId)) throw new AzHttpError(400, 'Invalid reward.');
+    const rewDoc = await azFsGet('rewards/' + rewardId);
+    if (!rewDoc || !rewDoc.data) throw new AzHttpError(404, 'Reward not found.');
+    const cost = Math.max(1, Number(rewDoc.data.pointsCost) || 100);
+    const secDoc = await azFsGet('rewardSecrets/' + rewardId).catch(() => null);
+    const secretLink = String((secDoc && secDoc.data && secDoc.data.secretLink) || rewDoc.data.secretLink || '');
+    let result = { ok: true, alreadyClaimed: false };
+    await azFsUpdateSafe('users/' + uid, async (u) => {
+        if (!u) throw new AzHttpError(404, 'Profile not found.');
+        const claimed = Array.isArray(u.claimedRewards) ? [...u.claimedRewards] : [];
+        if (claimed.includes(rewardId)) {
+            result = { ok: true, alreadyClaimed: true };
+            return null;
+        }
+        const curPts = Number(u.points) || 0;
+        if (curPts < cost) throw new AzHttpError(400, 'Not enough points to claim this reward.');
+        claimed.push(rewardId);
+        result = { ok: true, alreadyClaimed: false, secretLink };
+        return {
+            points: 0,
+            claimedRewards: claimed,
+            totalClaims: (Number(u.totalClaims) || 0) + 1,
+            lastClaimedAt: Date.now()
+        };
+    });
+    return result;
+}
+
+let azOrderDay = { key: '', count: 0 };
+async function azWebCreateOrder(req, body, optionalClaims) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (azOrderDay.key !== today) azOrderDay = { key: today, count: 0 };
+    if (azOrderDay.count >= Number(process.env.ORDER_DAILY_LIMIT || 200)) {
+        throw new AzHttpError(429, 'Order queue is temporarily full. Please try again later.');
+    }
+    const ip = azClientIp(req);
+    if (!azIpAllowed(ip, 'order', 5, 600000)) {
+        throw new AzHttpError(429, 'Too many orders from this connection. Please wait a few minutes.');
+    }
+    const utr = azStr(body.utr || '', 60).replace(/\s+/g, '');
+    if (!/^[A-Za-z0-9]{8,40}$/.test(utr)) throw new AzHttpError(400, 'Please enter a valid UPI UTR / Reference ID.');
+    const existing = await azFsQueryEq('orders', 'utr', utr, 1);
+    if (existing.length > 0) throw new AzHttpError(409, 'This UTR has already been submitted.');
+
+    const productId = azStr(body.productId || '', 100);
+    let productName = azStr(body.productName || 'Item', 80);
+    let price = azStr(body.price || '', 30);
+    let amount = azStr(body.amount || '', 20).replace(/[^0-9.]/g, '');
+    if (productId && /^[A-Za-z0-9_-]{1,100}$/.test(productId)) {
+        const prodDoc = await azFsGet('products/' + productId);
+        if (prodDoc && prodDoc.data && prodDoc.data.name) {
+            productName = azStr(prodDoc.data.name, 80);
+        }
+    }
+
+    const orderId = 'AZ' + Date.now().toString().slice(-8) + azCrypto.randomBytes(1).toString('hex').toUpperCase();
+    const docId = 'ord_' + orderId;
+    const orderObj = {
+        orderId,
+        method: 'manual_upi',
+        status: 'pending',
+        productId,
+        productName,
+        plan: azStr(body.plan || '', 40),
+        price,
+        amount,
+        utr,
+        contact: azStr(body.contact || '', 120),
+        buyerName: azStr(body.buyerName || 'Guest', 60),
+        buyerEmail: optionalClaims && optionalClaims.email ? azStr(optionalClaims.email, 120) : azStr(body.buyerEmail || '', 120),
+        uid: optionalClaims ? optionalClaims.sub : '',
+        createdAt: Date.now()
+    };
+    const ok = await azFsCommit([azBuildWrite('orders/' + docId, orderObj, { exists: false })]);
+    if (!ok) throw new AzHttpError(409, 'Could not create order. Please retry.');
+    azOrderDay.count++;
+    return { ok: true, id: docId, order: orderObj };
+}
+
+async function azWebAutoPay(req, body, optionalClaims) {
+    const apiUrl = String(process.env.AUTOPAY_API_URL || '').trim();
+    const apiKey = String(process.env.AUTOPAY_API_KEY || '').trim();
+    const merchantId = String(process.env.AUTOPAY_SECRET || '').trim();
+    if (!apiUrl || !apiKey || !azIsSafePublicHttpsUrl(apiUrl)) {
+        throw new AzHttpError(503, 'Auto Payment API is not configured on the server yet.');
+    }
+    if (!azIpAllowed(azClientIp(req), 'autopay', 6, 600000)) {
+        throw new AzHttpError(429, 'Too many payment requests. Please wait a moment.');
+    }
+    const orderId = 'AZ' + Date.now().toString().slice(-8) + azCrypto.randomBytes(1).toString('hex').toUpperCase();
+    const productId = azStr(body.productId || '', 100);
+    const plan = azStr(body.plan || 'Plan', 40);
+    const amount = azStr(body.amount || '0', 20).replace(/[^0-9.]/g, '') || '0';
+    let productName = azStr(body.productName || 'Item', 80);
+    if (productId && /^[A-Za-z0-9_-]{1,100}$/.test(productId)) {
+        const prodDoc = await azFsGet('products/' + productId);
+        if (prodDoc && prodDoc.data && prodDoc.data.name) productName = azStr(prodDoc.data.name, 80);
+    }
+    const payload = {
+        order_id: orderId,
+        amount,
+        product_name: productName,
+        plan,
+        customer_name: azStr(body.buyerName || 'Customer', 60),
+        customer_email: (optionalClaims && optionalClaims.email) || azStr(body.buyerEmail || '', 120),
+        api_key: apiKey,
+        merchant_id: merchantId,
+        redirect_url: 'https://azcarromstore.onrender.com/?order=' + encodeURIComponent(orderId)
+    };
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    let data = {};
     try {
-        const auth = String(req.headers.authorization || '');
-        const m = auth.match(/^Bearer\s+(\S+)$/i);
-        if (!m) throw new AzHttpError(401, 'Please sign in first.');
-        const claims = await azVerifyIdToken(m[1]);
+        const resp = await fetch(apiUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: 'Bearer ' + apiKey
+            },
+            body: JSON.stringify(payload),
+            signal: ctrl.signal
+        });
+        data = await resp.json().catch(() => ({}));
+    } finally {
+        clearTimeout(timer);
+    }
+    const payUrl = data.payment_url || data.url || data.checkout_url || (data.data && (data.data.payment_url || data.data.url));
+    if (!payUrl || !azIsSafePublicHttpsUrl(payUrl)) {
+        throw new AzHttpError(502, 'Gateway did not return a valid payment link.');
+    }
+    const orderObj = {
+        orderId,
+        method: 'auto_api',
+        status: 'pending',
+        productId,
+        productName,
+        plan,
+        price: azStr(body.price || amount, 30),
+        amount,
+        buyerName: payload.customer_name,
+        buyerEmail: payload.customer_email,
+        uid: optionalClaims ? optionalClaims.sub : '',
+        createdAt: Date.now()
+    };
+    await azFsCommit([azBuildWrite('orders/ord_' + orderId, orderObj, { exists: false })]);
+    return { ok: true, payUrl, order: orderObj };
+}
+
+async function azWebWebhook(req, body, optionalClaims) {
+    const webhookUrl = String(process.env.EMAIL_WEBHOOK_URL || '').trim();
+    if (!webhookUrl || !azIsSafePublicHttpsUrl(webhookUrl)) {
+        return { ok: true, skipped: true };
+    }
+    if (!azIpAllowed(azClientIp(req), 'webhook', 8, 600000)) {
+        throw new AzHttpError(429, 'Too many notifications.');
+    }
+    const type = azStr(body.type || '', 40);
+    const allowedTypes = new Set(['NEW_UPI_ORDER', 'REWARD_CLAIMED', 'TASK_SUBMITTED', 'NEW_POST_ALERT', 'ORDER_UPDATE']);
+    if (!allowedTypes.has(type)) throw new AzHttpError(400, 'Unsupported notification type.');
+    if ((type === 'NEW_POST_ALERT' || type === 'ORDER_UPDATE') && !azIsAdminClaims(optionalClaims)) {
+        throw new AzHttpError(403, 'Admin access required.');
+    }
+    const outPayload = {
+        type,
+        noReply: true,
+        adminEmail: AZ_ADMIN_EMAIL,
+        storeName: 'AZ Carrom Store',
+        subject: azStr(body.subject || ('AZ Notification: ' + type), 160),
+        message: azStr(body.message || '', 1500),
+        orderId: azStr(body.orderId || '', 60),
+        timestamp: new Date().toISOString()
+    };
+    if (type === 'NEW_POST_ALERT' && Array.isArray(body.recipients)) {
+        outPayload.recipients = body.recipients.map((e) => azStr(e, 120)).filter((e) => e.includes('@')).slice(0, 500);
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 10000);
+    try {
+        await fetch(webhookUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(outPayload),
+            signal: ctrl.signal
+        });
+    } catch (e) {
+    } finally {
+        clearTimeout(timer);
+    }
+    return { ok: true };
+}
+
+async function azHandlePublicApi(req, res, pathname, urlObj) {
+    if (req.method !== 'GET') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }, req); return; }
+    try {
+        if (!azIpAllowed(azClientIp(req), 'public', 60, 60000)) {
+            throw new AzHttpError(429, 'Too many requests. Please slow down.');
+        }
+        if (pathname === '/api/public/leaderboard') {
+            if (!azLbCache.data || azLbCache.exp <= Date.now()) {
+                const rows = await azFsQueryGt('users', 'tournamentsPlayed', 0, 500);
+                azLbCache = {
+                    data: rows.map((r) => azPublicUserProjection(r.id, r.data)),
+                    exp: Date.now() + 30000
+                };
+            }
+            sendJson(res, 200, { ok: true, users: azLbCache.data }, req);
+            return;
+        }
+        if (pathname === '/api/public/player') {
+            const uid = azStr(urlObj.searchParams.get('uid') || '', 128);
+            if (!/^[A-Za-z0-9_-]{3,128}$/.test(uid)) throw new AzHttpError(400, 'Invalid player ID.');
+            const hit = azPlayerCache.get(uid);
+            if (hit && hit.exp > Date.now()) {
+                sendJson(res, 200, { ok: true, player: hit.data }, req);
+                return;
+            }
+            const doc = await azFsGet('users/' + uid);
+            if (!doc) throw new AzHttpError(404, 'Player not found.');
+            const proj = azPublicUserProjection(uid, doc.data);
+            if (azPlayerCache.size > 2000) azPlayerCache.clear();
+            azPlayerCache.set(uid, { data: proj, exp: Date.now() + 30000 });
+            sendJson(res, 200, { ok: true, player: proj }, req);
+            return;
+        }
+        if (pathname === '/api/public/tournaments') {
+            let viewerUid = '';
+            let isAdmin = false;
+            const auth = String((req.headers && req.headers.authorization) || '');
+            const m = auth.match(/^Bearer\s+(\S+)$/i);
+            if (m) {
+                try {
+                    const claims = await azVerifyIdToken(m[1]);
+                    viewerUid = claims.sub;
+                    isAdmin = azIsAdminClaims(claims);
+                } catch (e) {}
+            }
+            if (!azTourneyCache.data || azTourneyCache.exp <= Date.now()) {
+                const rawList = await azFsList('tournaments');
+                azTourneyCache = { data: rawList, exp: Date.now() + 10000 };
+            }
+            const out = azTourneyCache.data.map((doc) => azSanitizeTournamentForViewer(doc.id, doc.data, viewerUid, isAdmin));
+            sendJson(res, 200, { ok: true, tournaments: out }, req);
+            return;
+        }
+        throw new AzHttpError(404, 'Not found');
+    } catch (e) {
+        const status = e instanceof AzHttpError ? e.status : 500;
+        sendJson(res, status, { ok: false, error: e instanceof AzHttpError ? e.message : 'Server error.' }, req);
+    }
+}
+
+async function azHandlePlayApi(req, res, pathname) {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }, req); return; }
+    try {
+        const tok = azRequireBearerToken(req);
+        const claims = await azVerifyIdToken(tok);
         const uid = claims.sub;
         const body = await readJsonBody(req, 64 * 1024).catch(() => { throw new AzHttpError(400, 'Invalid request.'); });
-        const limits = { '/api/play/join': [20, 60000], '/api/play/vip': [10, 60000], '/api/play/referral': [5, 60000], '/api/play/delete-account': [3, 300000] };
+        const limits = {
+            '/api/play/join': [20, 60000],
+            '/api/play/join-request': [10, 60000],
+            '/api/play/submit-result': [10, 60000],
+            '/api/play/fairplay-report': [10, 60000],
+            '/api/play/vip': [10, 60000],
+            '/api/play/referral': [5, 60000],
+            '/api/play/delete-account': [3, 300000],
+            '/api/web/ad-reward': [15, 60000],
+            '/api/web/claim-reward': [10, 60000]
+        };
         const lim = limits[pathname];
         if (!lim) throw new AzHttpError(404, 'Not found');
         if (!azUserAllowed(uid, pathname, lim[0], lim[1])) throw new AzHttpError(429, 'Too many requests. Please wait a moment.');
         let out;
-        if (pathname === '/api/play/join') out = await azPlayJoin(uid, body);
+        if (pathname === '/api/play/join') { out = await azPlayJoin(uid, body); azInvalidateTourneyCache(); }
+        else if (pathname === '/api/play/join-request') { out = await azPlayJoinRequest(uid, body); azInvalidateTourneyCache(); }
+        else if (pathname === '/api/play/submit-result') { out = await azPlaySubmitResult(uid, body); azInvalidateTourneyCache(); }
+        else if (pathname === '/api/play/fairplay-report') { out = await azPlayFairPlayReport(uid, body); azInvalidateTourneyCache(); }
         else if (pathname === '/api/play/vip') out = await azPlayVip(uid, body);
         else if (pathname === '/api/play/referral') out = await azPlayReferral(uid);
-        else out = await azPlayDeleteAccount(uid);
-        sendJson(res, 200, out);
+        else if (pathname === '/api/play/delete-account') {
+            out = await azPlayDeleteAccount(uid);
+            azInvalidatePublicUserCaches(uid);
+            azInvalidateTourneyCache();
+        } else if (pathname === '/api/web/ad-reward') out = await azWebAdReward(uid, body);
+        else out = await azWebClaimReward(uid, body);
+        sendJson(res, 200, out, req);
     } catch (e) {
         const status = e instanceof AzHttpError ? e.status : 500;
         if (!(e instanceof AzHttpError)) console.error('play api error:', e && e.message);
-        sendJson(res, status, { ok: false, error: e instanceof AzHttpError ? e.message : 'Server error. Please try again.' });
+        sendJson(res, status, { ok: false, error: e instanceof AzHttpError ? e.message : 'Server error. Please try again.' }, req);
+    }
+}
+
+async function azHandleOptionalAuthWebApi(req, res, pathname) {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'Method not allowed' }, req); return; }
+    try {
+        let claims = null;
+        const auth = String((req.headers && req.headers.authorization) || '');
+        const m = auth.match(/^Bearer\s+(\S+)$/i);
+        if (m) {
+            claims = await azVerifyIdToken(m[1]);
+        }
+        const body = await readJsonBody(req, 64 * 1024).catch(() => { throw new AzHttpError(400, 'Invalid request.'); });
+        let out;
+        if (pathname === '/api/web/order') out = await azWebCreateOrder(req, body, claims);
+        else if (pathname === '/api/web/auto-pay') out = await azWebAutoPay(req, body, claims);
+        else if (pathname === '/api/web/webhook') out = await azWebWebhook(req, body, claims);
+        else throw new AzHttpError(404, 'Not found');
+        sendJson(res, 200, out, req);
+    } catch (e) {
+        const status = e instanceof AzHttpError ? e.status : 500;
+        if (!(e instanceof AzHttpError)) console.error('web api error:', e && e.message);
+        sendJson(res, status, { ok: false, error: e instanceof AzHttpError ? e.message : 'Server error. Please try again.' }, req);
     }
 }
 // ===== end AZ_V221 =====
@@ -1129,7 +1864,7 @@ const server = http.createServer(async (req, res) => {
     const pathname = urlObj.pathname.replace(/\/+$/, '') || '/';
 
     if (req.method === 'OPTIONS') {
-        setCorsHeaders(res);
+        setCorsHeaders(req, res);
         res.writeHead(204);
         res.end();
         return;
@@ -1143,76 +1878,106 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, {
             ok: true,
             version: '1.9.1',
-            aiConfigured: Boolean(key),
-            activeModel: lastHealthyModel,
-            discoveredCount: cachedDiscoveredModels.length
-        });
+            aiConfigured: Boolean(key)
+        }, req);
         return;
     }
 
-    if ((pathname === '/api/models' || pathname === '/api/test-ai') && process.env.AZ_DIAGNOSTICS !== '1') {
-        sendJson(res, 404, { ok: false, error: 'Not found' });
-        return;
+    if (pathname === '/api/models' || pathname === '/api/test-ai') {
+        if (process.env.AZ_DIAGNOSTICS !== '1') {
+            sendJson(res, 404, { ok: false, error: 'Not found' }, req);
+            return;
+        }
+        try {
+            const claims = await azVerifyIdToken(azRequireBearerToken(req));
+            azRequireAdminClaims(claims);
+        } catch (authErr) {
+            sendJson(res, authErr.status || 401, { ok: false, error: authErr.message || 'Unauthorized' }, req);
+            return;
+        }
     }
 
     if (pathname === '/api/models') {
         const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
         if (!apiKey) {
-            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing' });
+            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing' }, req);
             return;
         }
         const models = await getLiveGeminiModels(apiKey, true);
-        sendJson(res, 200, { ok: true, count: models.length, rankedModels: models.slice(0, 12) });
+        sendJson(res, 200, { ok: true, count: models.length, rankedModels: models.slice(0, 12) }, req);
         return;
     }
 
     if (pathname === '/api/test-ai') {
         const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
         if (!apiKey) {
-            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing' });
+            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing' }, req);
             return;
         }
         const t0 = Date.now();
         try {
             const ping = await runFastDirectGemini(apiKey, [{ text: 'Reply ONLY: READY' }], false);
-            sendJson(res, 200, { ok: true, model: ping.model, ms: Date.now() - t0, reply: ping.text.slice(0, 20) });
+            sendJson(res, 200, { ok: true, model: ping.model, ms: Date.now() - t0, reply: ping.text.slice(0, 20) }, req);
         } catch (err) {
-            sendJson(res, 502, { ok: false, ms: Date.now() - t0, error: err.message, details: (err.allErrors || []).slice(0, 5) });
+            sendJson(res, 502, { ok: false, ms: Date.now() - t0, error: err.message, details: (err.allErrors || []).slice(0, 5) }, req);
         }
         return;
     }
 
-    if (pathname.startsWith('/api/play/')) {
+    if (pathname.startsWith('/api/public/')) {
+        await azHandlePublicApi(req, res, pathname, urlObj);
+        return;
+    }
+
+    if (pathname.startsWith('/api/play/') || pathname === '/api/web/ad-reward' || pathname === '/api/web/claim-reward') {
         await azHandlePlayApi(req, res, pathname);
         return;
     }
 
+    if (pathname === '/api/web/order' || pathname === '/api/web/auto-pay' || pathname === '/api/web/webhook') {
+        await azHandleOptionalAuthWebApi(req, res, pathname);
+        return;
+    }
+
     if (pathname === '/api/scan-profile' && req.method === 'POST') {
-        if (!azAllowScan(req)) {
-            sendJson(res, 429, { ok: false, error: 'Too many scans. Please wait a few minutes and try again.' });
+        try {
+            const claims = await azVerifyIdToken(azRequireBearerToken(req));
+            if (!azUserAllowed(claims.sub, 'scan', 6, 600000) || !azAllowScan(req)) {
+                sendJson(res, 429, { ok: false, error: 'Too many scans. Please wait a few minutes and try again.' }, req);
+                return;
+            }
+        } catch (authErr) {
+            sendJson(res, authErr.status || 401, { ok: false, error: authErr.message || 'Please sign in first.' }, req);
             return;
         }
         const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
         if (!apiKey) {
-            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing in Render' });
+            sendJson(res, 503, { ok: false, error: 'GEMINI_API_KEY missing in Render' }, req);
             return;
         }
         try {
             const body = await readJsonBody(req);
             const rawDataUrl = String(body.imageDataUrl || '').trim();
-            const match = rawDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+            const match = rawDataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/);
             if (!match) {
-                sendJson(res, 400, { ok: false, error: 'Invalid screenshot format.' });
+                sendJson(res, 400, { ok: false, error: 'Invalid screenshot format. Upload JPG, PNG, or WEBP.' }, req);
                 return;
             }
-            const profile = await callGeminiVision(apiKey, match[1], match[2]);
-            sendJson(res, 200, { ok: true, profile });
+            const b64 = match[2].replace(/\s+/g, '');
+            const approxBytes = Math.floor((b64.length * 3) / 4);
+            if (approxBytes < 100 || approxBytes > 4 * 1024 * 1024) {
+                sendJson(res, 400, { ok: false, error: 'Screenshot size must be under 4 MB.' }, req);
+                return;
+            }
+            const mime = match[1] === 'image/jpg' ? 'image/jpeg' : match[1];
+            const profile = await callGeminiVision(apiKey, mime, b64);
+            sendJson(res, 200, { ok: true, profile }, req);
         } catch (err) {
             sendJson(res, 502, {
                 ok: false,
                 error: err && err.message ? err.message : 'AI scan failed',
                 details: (err && Array.isArray(err.allErrors)) ? err.allErrors.slice(0, 4) : []
-            });
+            }, req);
         }
         return;
     }
