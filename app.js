@@ -9175,14 +9175,18 @@ function initTournamentFirestoreListeners() {
         renderTournamentHub();
         renderAdminTournamentAll();
     };
-    const fetchPublicTournaments = async () => {
+    let __azTourneyViewerUid = '';
+    const fetchPublicTournaments = async (forceRefreshToken = false) => {
         try {
             const headers = {};
             if (auth.currentUser) {
-                const tok = await auth.currentUser.getIdToken().catch(() => '');
+                const tok = await auth.currentUser.getIdToken(forceRefreshToken).catch(() => '');
                 if (tok) headers.Authorization = 'Bearer ' + tok;
             }
             const res = await fetch(azApiBase() + '/api/public/tournaments', { method: 'GET', headers, cache: 'no-store' });
+            if (res.status === 401 && auth.currentUser && !forceRefreshToken) {
+                return fetchPublicTournaments(true);
+            }
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.ok && Array.isArray(data.tournaments)) {
                 applyTournamentsList(data.tournaments);
@@ -9194,9 +9198,17 @@ function initTournamentFirestoreListeners() {
     window.__azRefreshPublicTournaments = fetchPublicTournaments;
     const attachTourneyFeed = (adminMode) => {
         const mode = adminMode ? 'admin' : 'public';
-        if (__azTourneyMode === mode && __azTourneyUnsub) return;
+        const curUid = (auth.currentUser && auth.currentUser.uid) ? String(auth.currentUser.uid) : '';
+        if (__azTourneyMode === mode && __azTourneyUnsub) {
+            if (!adminMode && curUid !== __azTourneyViewerUid) {
+                __azTourneyViewerUid = curUid;
+                fetchPublicTournaments();
+            }
+            return;
+        }
         if (__azTourneyUnsub) { try { __azTourneyUnsub(); } catch (e) {} __azTourneyUnsub = null; }
         __azTourneyMode = mode;
+        __azTourneyViewerUid = curUid;
         if (adminMode) {
             __azTourneyUnsub = onSnapshot(collection(db, "tournaments"), (snap) => {
                 const list = [];
@@ -9585,7 +9597,7 @@ function renderTournamentHub() {
                     '<div class="ec-roster-top">' +
                         '<div class="ec-roster-left">' +
                             avStackHtml +
-                            '<span class="ec-roster-count">' + players.length + ' / ' + maxP + ' Slots' + (pendingReqs.length > 0 ? (' • ' + pendingReqs.length + ' Req') : '') + '</span>' +
+                            '<span class="ec-roster-count">' + players.length + ' / ' + maxP + ' Slots' + ((pendingReqs.length || Number(t.pendingRequestsCount) || 0) > 0 ? (' • ' + (pendingReqs.length || Number(t.pendingRequestsCount) || 0) + ' Req') : '') + '</span>' +
                         '</div>' +
                         '<span class="ec-roster-cta">Players ›</span>' +
                     '</div>' +

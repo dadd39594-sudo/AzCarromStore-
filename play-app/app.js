@@ -27,7 +27,7 @@ import {
 
 // AZ_V220
 // AZ_V222
-const AZ_PLAY_APP_VERSION = '2.2.5';
+const AZ_PLAY_APP_VERSION = '2.2.6';
 if ((navigator.deviceMemory || 8) <= 4) document.documentElement.classList.add('az-lite');
 
 async function azJoinRequestTxn(tid, reqObj) {
@@ -2292,7 +2292,7 @@ function loadDataFromFirestore() {
 // =========================================================================
 // 0.000s NATIVE SCROLL-SNAP SPA ENGINE (ADMIN-STYLE BUTTER SWIPE + FADE)
 // =========================================================================
-const AZ_APP_VERSION = '2.2.5'; // AZ_V225
+const AZ_APP_VERSION = '2.2.6'; // AZ_V226
 function azCreateGoogleProvider() {
     const p = new GoogleAuthProvider();
     p.setCustomParameters({ prompt: 'select_account' });
@@ -5573,14 +5573,18 @@ function initTournamentFirestoreListeners() {
         renderTournamentHub();
         renderAdminTournamentAll();
     };
-    const fetchPublicTournaments = async () => {
+    let __azTourneyViewerUid = '';
+    const fetchPublicTournaments = async (forceRefreshToken = false) => {
         try {
             const headers = {};
             if (auth.currentUser) {
-                const tok = await auth.currentUser.getIdToken().catch(() => '');
+                const tok = await auth.currentUser.getIdToken(forceRefreshToken).catch(() => '');
                 if (tok) headers.Authorization = 'Bearer ' + tok;
             }
             const res = await fetch(azApiBase() + '/api/public/tournaments', { method: 'GET', headers, cache: 'no-store' });
+            if (res.status === 401 && auth.currentUser && !forceRefreshToken) {
+                return fetchPublicTournaments(true);
+            }
             const data = await res.json().catch(() => ({}));
             if (res.ok && data.ok && Array.isArray(data.tournaments)) {
                 applyTournamentsList(data.tournaments, false);
@@ -5597,9 +5601,17 @@ function initTournamentFirestoreListeners() {
     window.__azRefreshPublicTournaments = fetchPublicTournaments;
     const attachTourneyFeed = (adminMode) => {
         const mode = adminMode ? 'admin' : 'public';
-        if (__azTourneyMode === mode && __azTourneyUnsub) return;
+        const curUid = (auth.currentUser && auth.currentUser.uid) ? String(auth.currentUser.uid) : '';
+        if (__azTourneyMode === mode && __azTourneyUnsub) {
+            if (!adminMode && curUid !== __azTourneyViewerUid) {
+                __azTourneyViewerUid = curUid;
+                fetchPublicTournaments();
+            }
+            return;
+        }
         if (__azTourneyUnsub) { try { __azTourneyUnsub(); } catch (e) {} __azTourneyUnsub = null; }
         __azTourneyMode = mode;
+        __azTourneyViewerUid = curUid;
         if (adminMode) {
             __azTourneyUnsub = onSnapshot(collection(db, "tournaments"), (snap) => {
                 const list = [];
@@ -5897,7 +5909,7 @@ function renderTournamentHub() {
 
     // AZ_V223: skip identical rebuilds (users/profile/auth snapshots no longer repaint every card)
     let __azSig = '';
-    try { __azSig = JSON.stringify([tournaments, myUid, (typeof isCurrentUserVip === 'function' && isCurrentUserVip()) ? 1 : 0]); } catch (e) { __azSig = ''; }
+    try { __azSig = JSON.stringify([tournaments, myUid, (typeof isCurrentUserVip === 'function' && isCurrentUserVip()) ? 1 : 0, Array.isArray(allUsers) ? allUsers.length : 0]); } catch (e) { __azSig = ''; }
     if (__azSig && listEl.dataset.azSig === __azSig && listEl.querySelector('.tourney-card')) {
         listEl.classList.remove('az-t-prehydrate');
         renderTournamentBracket();
@@ -6036,7 +6048,7 @@ function renderTournamentHub() {
                     '<div class="ec-roster-top">' +
                         '<div class="ec-roster-left">' +
                             avStackHtml +
-                            '<span class="ec-roster-count">' + players.length + ' / ' + maxP + ' Slots' + (pendingReqs.length > 0 ? (' • ' + pendingReqs.length + ' Req') : '') + '</span>' +
+                            '<span class="ec-roster-count">' + players.length + ' / ' + maxP + ' Slots' + ((pendingReqs.length || Number(t.pendingRequestsCount) || 0) > 0 ? (' • ' + (pendingReqs.length || Number(t.pendingRequestsCount) || 0) + ' Req') : '') + '</span>' +
                         '</div>' +
                         '<span class="ec-roster-cta">Players ›</span>' +
                     '</div>' +
@@ -6629,6 +6641,7 @@ function openJoinTournamentModal(t) {
                     });
                     wentLive = Boolean(joinRes.wentLive);
                     syncUserMeta();
+                    if (typeof window.__azRefreshPublicTournaments === 'function') window.__azRefreshPublicTournaments();
                     clearTempShotMemory();
                     modal.classList.add('hidden');
                     if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
@@ -6661,6 +6674,7 @@ function openJoinTournamentModal(t) {
                     };
                     await azJoinRequestTxn(t.id, fallbackReq);
                     syncUserMeta();
+                    if (typeof window.__azRefreshPublicTournaments === 'function') window.__azRefreshPublicTournaments();
                     clearTempShotMemory();
                     openJoinRequestSentView(latest, fallbackReq);
                 }
@@ -6683,6 +6697,7 @@ function openJoinTournamentModal(t) {
                 };
                 await azJoinRequestTxn(t.id, newReq);
                 syncUserMeta();
+                if (typeof window.__azRefreshPublicTournaments === 'function') window.__azRefreshPublicTournaments();
                 clearTempShotMemory();
                 if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
                 openJoinRequestSentView(latest, newReq);
@@ -7061,6 +7076,7 @@ function openMatchRoomModal(tourney, rIdx, mIdx, match) {
                         claimedWinnerUid: winSel.value,
                         scoreNote: (noteInp?.value || '').trim()
                     }, { noRetry: true });
+                    if (typeof window.__azRefreshPublicTournaments === 'function') window.__azRefreshPublicTournaments();
                     modal.classList.add('hidden');
                     showCustomAlert({ icon: '✅', title: 'Result Sent!', message: 'Admin will verify Fair-Play status and advance the winner automatically.' });
                 } catch (err) {
@@ -7090,6 +7106,7 @@ window.__azOnFairPlayReport = async function(reportJsonStr) {
             durationSec: Number(rep.durationSec) || 0,
             savedFile: rep.savedFile || ''
         }, { noRetry: true });
+        if (typeof window.__azRefreshPublicTournaments === 'function') window.__azRefreshPublicTournaments();
         showInAppNotifToast('🛡️ Fair-Play Report Synced', rep.status === 'fair' ? 'Clean match verified locally!' : 'Warning flags logged for Admin review.', 'images/Logo.png', 'earn.html');
     } catch (e) {}
 };

@@ -1035,6 +1035,16 @@ async function azFsQueryGt(collectionId, field, value, limit) {
     });
 }
 
+function azSanitizeSafeImg(v, maxUrl = 500, maxData = 16000) {
+    const s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) {
+        return s.length <= maxData ? s : '';
+    }
+    if (/^(https:\/\/|images\/)/i.test(s)) return s.slice(0, maxUrl);
+    return '';
+}
+
 function azPublicUserProjection(id, data) {
     const d = data || {};
     return {
@@ -1043,7 +1053,7 @@ function azPublicUserProjection(id, data) {
         name: String(d.name || 'Player').slice(0, 60),
         username: String(d.username || '@player').slice(0, 40),
         carromUid: String(d.carromUid || '').slice(0, 30),
-        photoURL: String(d.photoURL || '').slice(0, 500),
+        photoURL: azSanitizeSafeImg(d.photoURL, 500, 16000),
         avatarId: String(d.avatarId || '').slice(0, 40),
         frameId: String(d.frameId || '').slice(0, 40),
         aiProfile: d.aiProfile && typeof d.aiProfile === 'object' ? azSanitizeAi(d.aiProfile) : null,
@@ -1075,14 +1085,21 @@ function azSanitizePlayerEntry(p, includeDmLink) {
         name: String(p.name || 'Player').slice(0, 60),
         username: String(p.username || '@player').slice(0, 40),
         carromUid: String(p.carromUid || '').slice(0, 32),
-        logo: String(p.logo || '').slice(0, 2000),
+        logo: azSanitizeSafeImg(p.logo, 500, 16000),
         dmPlatform: p.dmPlatform === 'telegram' ? 'telegram' : 'whatsapp',
         aiProfile: p.aiProfile && typeof p.aiProfile === 'object' ? azSanitizeAi(p.aiProfile) : null,
         joinedAt: Number(p.joinedAt) || 0
     };
+    const photo = azSanitizeSafeImg(p.photoURL, 500, 16000);
+    if (photo) out.photoURL = photo;
+    if (p.avatarId) out.avatarId = String(p.avatarId).slice(0, 40);
+    if (p.frameId) out.frameId = String(p.frameId).slice(0, 40);
     if (p.promotedAt) out.promotedAt = Number(p.promotedAt) || 0;
-    if (includeDmLink && p.dmLink && /^https:\/\/(wa\.me|t\.me)\//i.test(String(p.dmLink))) {
-        out.dmLink = String(p.dmLink).slice(0, 200);
+    if (includeDmLink) {
+        if (p.dmLink && /^https:\/\/(wa\.me|t\.me)\//i.test(String(p.dmLink))) {
+            out.dmLink = String(p.dmLink).slice(0, 200);
+        }
+        if (p.dmContactRaw) out.dmContactRaw = azStr(p.dmContactRaw, 80);
     }
     return out;
 }
@@ -1090,12 +1107,16 @@ function azSanitizePlayerEntry(p, includeDmLink) {
 function azSanitizeTournamentForViewer(id, raw, viewerUid, isAdmin) {
     const t = raw || {};
     if (isAdmin) return { id, ...t };
-    const players = (Array.isArray(t.players) ? t.players : []).map((p) => {
+    const rawPlayers = Array.isArray(t.players) ? t.players : [];
+    const isJoined = Boolean(viewerUid && rawPlayers.some((p) => p && p.uid === viewerUid));
+    const players = rawPlayers.map((p) => {
         const isSelf = Boolean(viewerUid && p && p.uid === viewerUid);
         return azSanitizePlayerEntry(p, isSelf);
     }).filter(Boolean);
+    const rawPending = Array.isArray(t.pendingRequests) ? t.pendingRequests : [];
+    const pendingRequestsCount = rawPending.length;
     const pendingRequests = viewerUid
-        ? (Array.isArray(t.pendingRequests) ? t.pendingRequests : [])
+        ? rawPending
             .filter((r) => r && r.uid === viewerUid)
             .map((r) => ({
                 reqId: String(r.reqId || ''),
@@ -1103,7 +1124,7 @@ function azSanitizeTournamentForViewer(id, raw, viewerUid, isAdmin) {
                 name: String(r.name || 'Player').slice(0, 60),
                 username: String(r.username || '@player').slice(0, 40),
                 carromUid: String(r.carromUid || '').slice(0, 32),
-                logo: String(r.logo || '').slice(0, 2000),
+                logo: azSanitizeSafeImg(r.logo, 500, 16000),
                 dmPlatform: r.dmPlatform === 'telegram' ? 'telegram' : 'whatsapp',
                 aiProfile: r.aiProfile && typeof r.aiProfile === 'object' ? azSanitizeAi(r.aiProfile) : null,
                 feeDisplay: String(r.feeDisplay || 'Free').slice(0, 40),
@@ -1137,31 +1158,64 @@ function azSanitizeTournamentForViewer(id, raw, viewerUid, isAdmin) {
             return outM;
         })
     }));
-    return {
+    const rawDesc = String(t.desc || t.description || '').slice(0, 5000);
+    const rawSponsorLink = String(t.sponsorLink || t.sponsorUrl || '').trim();
+    const sponsorLink = /^https?:\/\//i.test(rawSponsorLink) ? rawSponsorLink.slice(0, 500) : '';
+    const prizes = (Array.isArray(t.prizes) ? t.prizes : [])
+        .filter((p) => p && typeof p === 'object')
+        .slice(0, 32)
+        .map((p) => ({
+            rank: String(p.rank || '').slice(0, 80),
+            reward: String(p.reward || '').slice(0, 200)
+        }));
+    const lastAdv = (t.lastAdvanceEvent && typeof t.lastAdvanceEvent === 'object')
+        ? {
+            at: Number(t.lastAdvanceEvent.at) || 0,
+            playerName: String(t.lastAdvanceEvent.playerName || '').slice(0, 60),
+            roundName: String(t.lastAdvanceEvent.roundName || '').slice(0, 60)
+        }
+        : null;
+    const out = {
         id,
-        title: t.title || '',
-        game: t.game || '',
-        description: t.description || '',
-        bannerUrl: t.bannerUrl || '',
-        sponsorLogo: t.sponsorLogo || '',
-        sponsorName: t.sponsorName || '',
-        sponsorUrl: t.sponsorUrl || '',
-        entryFee: t.entryFee || 'Free',
-        prizePool: t.prizePool || '',
-        prizes: Array.isArray(t.prizes) ? t.prizes : [],
+        title: String(t.title || '').slice(0, 120),
+        game: String(t.game || '').slice(0, 60),
+        desc: rawDesc,
+        description: rawDesc,
+        format: String(t.format || 'Best of 5').slice(0, 60),
+        startTime: String(t.startTime || '').slice(0, 80),
+        endTime: String(t.endTime || '').slice(0, 80),
+        schedule: String(t.schedule || '').slice(0, 160),
+        bannerUrl: azSanitizeSafeImg(t.bannerUrl, 500, 16000),
+        sponsorLogo: azSanitizeSafeImg(t.sponsorLogo, 500, 16000),
+        sponsorName: String(t.sponsorName || '').slice(0, 100),
+        sponsorLink,
+        sponsorUrl: sponsorLink,
+        entryFee: String(t.entryFee || 'Free').slice(0, 40),
+        prizePool: String(t.prizePool || '').slice(0, 200),
+        prizes,
         maxPlayers: Number(t.maxPlayers) || 8,
-        status: t.status || 'open',
-        matchmakingMode: t.matchmakingMode || '',
+        status: String(t.status || 'open').slice(0, 24),
+        matchmakingMode: String(t.matchmakingMode || '').slice(0, 40),
         createdAt: Number(t.createdAt) || 0,
         startedAt: Number(t.startedAt) || 0,
         endedAt: Number(t.endedAt) || 0,
         winner: t.winner ? azSanitizePlayerEntry(t.winner, false) : null,
-        lastAdvanceEvent: t.lastAdvanceEvent || null,
-        rules: t.rules || '',
+        lastAdvanceEvent: lastAdv,
+        rules: String(t.rules || '').slice(0, 5000),
         players,
         pendingRequests,
+        pendingRequestsCount,
         rounds
     };
+    if (isJoined) {
+        out.contactWa = String(t.contactWa || '').slice(0, 200);
+        out.contactTg = String(t.contactTg || '').slice(0, 200);
+        out.contactFb = String(t.contactFb || '').slice(0, 200);
+        out.contactIg = String(t.contactIg || '').slice(0, 200);
+        out.contactYt = String(t.contactYt || '').slice(0, 200);
+        out.contactOther = String(t.contactOther || '').slice(0, 500);
+    }
+    return out;
 }
 
 function azStr(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max); }
@@ -1197,8 +1251,7 @@ async function azPlayJoin(uid, body) {
     if (!cuid || !name) throw new AzHttpError(400, 'Please enter your Player Name and Game UID.');
     const dmLink = azStr(body.dmLink, 200);
     if (!/^https:\/\/(wa\.me|t\.me)\//i.test(dmLink)) throw new AzHttpError(400, 'Please enter a valid WhatsApp or Telegram contact.');
-    const logo = azStr(body.logo, 2000);
-    const safeLogo = (/^(https:\/\/|images\/)/i.test(logo) || (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(logo))) ? logo : '';
+    const safeLogo = azSanitizeSafeImg(body.logo, 500, 16000);
     const player = {
         uid,
         name,
@@ -1375,8 +1428,7 @@ async function azPlayJoinRequest(uid, body) {
     if (!cuid || !name) throw new AzHttpError(400, 'Please enter your Player Name and Game UID.');
     const dmLink = azStr(body.dmLink, 200);
     if (!/^https:\/\/(wa\.me|t\.me)\//i.test(dmLink)) throw new AzHttpError(400, 'Please enter a valid WhatsApp or Telegram contact.');
-    const logo = azStr(body.logo, 2000);
-    const safeLogo = (/^(https:\/\/|images\/)/i.test(logo) || (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(logo))) ? logo : '';
+    const safeLogo = azSanitizeSafeImg(body.logo, 500, 16000);
     const utr = azStr(body.utr || '', 60).replace(/\s+/g, '');
     const feeDisplay = azStr(body.feeDisplay || 'Free', 40);
     const reqObj = {
@@ -1741,9 +1793,26 @@ async function azHandlePublicApi(req, res, pathname, urlObj) {
         }
         if (pathname === '/api/public/leaderboard') {
             if (!azLbCache.data || azLbCache.exp <= Date.now()) {
-                const rows = await azFsQueryGt('users', 'tournamentsPlayed', 0, 500);
+                const results = await Promise.allSettled([
+                    azFsQueryGt('users', 'tournamentsPlayed', 0, 500),
+                    azFsQueryGt('users', 'tourneyPoints', 0, 500),
+                    azFsQueryGt('users', 'tournamentWins', 0, 500)
+                ]);
+                const fulfilled = results.filter((r) => r.status === 'fulfilled');
+                if (!fulfilled.length) {
+                    const firstErr = results[0] && results[0].reason;
+                    throw firstErr || new AzHttpError(502, 'Database query failed.');
+                }
+                const byId = new Map();
+                fulfilled.forEach((r) => {
+                    (Array.isArray(r.value) ? r.value : []).forEach((doc) => {
+                        if (doc && doc.id && !byId.has(doc.id)) {
+                            byId.set(doc.id, azPublicUserProjection(doc.id, doc.data));
+                        }
+                    });
+                });
                 azLbCache = {
-                    data: rows.map((r) => azPublicUserProjection(r.id, r.data)),
+                    data: Array.from(byId.values()),
                     exp: Date.now() + 30000
                 };
             }
@@ -1789,6 +1858,7 @@ async function azHandlePublicApi(req, res, pathname, urlObj) {
         throw new AzHttpError(404, 'Not found');
     } catch (e) {
         const status = e instanceof AzHttpError ? e.status : 500;
+        if (status >= 500) console.error('public api error:', pathname, e && e.message);
         sendJson(res, status, { ok: false, error: e instanceof AzHttpError ? e.message : 'Server error.' }, req);
     }
 }
