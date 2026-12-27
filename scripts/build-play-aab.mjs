@@ -13,8 +13,12 @@ const ADMOB_REWARDED_ID = (process.env.PLAY_ADMOB_REWARDED_ID || 'ca-app-pub-394
 const ADMOB_INTERSTITIAL_ID = (process.env.PLAY_ADMOB_INTERSTITIAL_ID || 'ca-app-pub-3940256099942544/1033173712').trim();
 const VIP_SUB_ID = (process.env.PLAY_VIP_SUB_ID || 'az_arena_vip_weekly').trim();
 
-const versionName = (process.env.APP_VERSION_NAME || '2.2.5').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2250').replace(/[^0-9]/g, '')) || 2250;
+let azPlayVerMeta = {};
+try {
+  azPlayVerMeta = JSON.parse(fs.readFileSync('play-version.json', 'utf8'));
+} catch (e) {}
+const versionName = String(process.env.APP_VERSION_NAME || azPlayVerMeta.version || azPlayVerMeta.v || '2.2.6').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || azPlayVerMeta.versionCode || '2260').replace(/[^0-9]/g, '')) || 2260;
 
 // AZ_BUILD_FLAVOR_START
 // AZ_BUILD_FLAVOR=play (default): Google Play bundle (AdMob + Play Billing VIP).
@@ -98,6 +102,7 @@ const JAVA_DIR = `${OUT}/app/src/main/java/com/azcarromstore/app`;
 const dirs = [
   JAVA_DIR,
   `${OUT}/app/src/main/res/values`,
+  `${OUT}/app/src/main/res/xml`,
   `${OUT}/app/src/main/res/drawable`,
   `${OUT}/app/src/main/res/mipmap-mdpi`,
   `${OUT}/app/src/main/res/mipmap-hdpi`,
@@ -219,6 +224,10 @@ android {
     namespace '${APP_ID}'
     compileSdk 36
 
+    buildFeatures {
+        buildConfig true
+    }
+
     defaultConfig {
         applicationId '${APP_ID}'
         minSdk 23
@@ -226,6 +235,7 @@ android {
         versionCode ${versionCode}
         versionName '${versionName}'
         resourceConfigurations += ['en']
+        buildConfigField "String", "EXPECTED_CERT_SHA256", "\"${EXPECTED_CERT_SHA256.replace(/["\\]/g, '')}\""
     }
 
     signingConfigs {
@@ -293,7 +303,17 @@ fs.writeFileSync(`${OUT}/app/src/main/res/values/styles.xml`, `<resources>
 </resources>
 `, 'utf8');
 
-// Clean Play-Store-Compliant AndroidManifest.xml (NO REQUEST_INSTALL_PACKAGES, NO cleartext, AdMob App ID included)
+fs.writeFileSync(`${OUT}/app/src/main/res/xml/network_security_config.xml`, `<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
+`, 'utf8');
+
+// Clean Play-Store-Compliant AndroidManifest.xml (NO REQUEST_INSTALL_PACKAGES, NO cleartext, strict network security config)
 fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
@@ -318,6 +338,7 @@ fs.writeFileSync(`${OUT}/app/src/main/AndroidManifest.xml`, `<?xml version="1.0"
         android:label="@string/app_name"
         android:hardwareAccelerated="true"
         android:usesCleartextTraffic="false"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/AppTheme">
 
@@ -465,7 +486,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
     private static final String UPDATE_META_URL = "https://azcarromstore.onrender.com/play-version.json";
     private static final String PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=${APP_ID}";
     private static final String WEB_CLIENT_ID = "${WEB_CLIENT_ID}";
-    private static final String EXPECTED_CERT_SHA256 = "${EXPECTED_CERT_SHA256}";
+    private static final String EXPECTED_CERT_SHA256 = BuildConfig.EXPECTED_CERT_SHA256;
     private static final String ADMOB_REWARDED_ID = "${ADMOB_REWARDED_ID}";
     private static final String ADMOB_INTERSTITIAL_ID = "${ADMOB_INTERSTITIAL_ID}";
     private static final String VIP_SUB_ID = "${VIP_SUB_ID}";
@@ -511,8 +532,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         if (!"${APP_ID}".equals(getPackageName())) {
             return false;
         }
-        // Skip cert pin check on debug builds or when AZ_EXPECTED_CERT_SHA256 is unset
-        if (isDebugBuild() || EXPECTED_CERT_SHA256.isEmpty()) {
+        // Skip cert pin check on debug builds or when BuildConfig.EXPECTED_CERT_SHA256 is unset
+        if (isDebugBuild() || EXPECTED_CERT_SHA256 == null || EXPECTED_CERT_SHA256.isEmpty()) {
             return true;
         }
         try {
@@ -539,7 +560,7 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
             }
             return false;
         } catch (Throwable t) {
-            return true;
+            return false;
         }
     }
 
@@ -633,6 +654,8 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setAllowFileAccess(false);
+        ws.setAllowFileAccessFromFileURLs(false);
+        ws.setAllowUniversalAccessFromFileURLs(false);
         ws.setAllowContentAccess(true);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
         ws.setSupportMultipleWindows(true);
@@ -703,6 +726,11 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
                 WebSettings pws = popupWeb.getSettings();
                 pws.setJavaScriptEnabled(true);
                 pws.setDomStorageEnabled(true);
+                pws.setAllowFileAccess(false);
+                pws.setAllowFileAccessFromFileURLs(false);
+                pws.setAllowUniversalAccessFromFileURLs(false);
+                pws.setAllowContentAccess(false);
+                pws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
                 pws.setUserAgentString(cleanUa);
                 CookieManager.getInstance().setAcceptThirdPartyCookies(popupWeb, true);
                 final Runnable cleanupPopup = () -> {
@@ -1266,13 +1294,23 @@ public class MainActivity extends Activity implements PurchasesUpdatedListener {
         if (uri == null) return false;
         String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.US) : "";
         String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.US) : "";
-        if (VIRTUAL_HOST.equals(host)) return false;
-        if (host.equals("accounts.google.com") || host.equals("firebaseapp.com") || host.endsWith(".firebaseapp.com") || host.equals("googleapis.com") || host.endsWith(".googleapis.com")) return false;
+        if (!"http".equals(scheme) && !"https".equals(scheme) && !"mailto".equals(scheme) && !"tel".equals(scheme) && !"market".equals(scheme) && !"tg".equals(scheme) && !"whatsapp".equals(scheme)) {
+            return true; // Block file://, content://, javascript:, data:, intent:// redirects inside WebView
+        }
+        if ("https".equals(scheme) && (
+            VIRTUAL_HOST.equals(host) ||
+            host.equals("accounts.google.com") ||
+            host.equals("firebaseapp.com") || host.endsWith(".firebaseapp.com") ||
+            host.equals("googleapis.com") || host.endsWith(".googleapis.com") ||
+            host.equals("gstatic.com") || host.endsWith(".gstatic.com")
+        )) {
+            return false;
+        }
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             return true;
         } catch (Exception e) {
-            return !"http".equals(scheme) && !"https".equals(scheme);
+            return true;
         }
     }
 
@@ -1724,6 +1762,14 @@ fs.writeFileSync(`${OUT}/app/proguard-rules.pro`, `# Keep WebView JS Bridges & A
 -dontwarn com.google.android.gms.**
 -dontwarn com.android.billingclient.**
 -dontwarn androidx.**
+
+# Strip verbose/debug/info logs from release builds
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+    public static int v(...);
+    public static int i(...);
+    public static boolean isLoggable(java.lang.String, int);
+}
 `, 'utf8');
 if (IS_INDUS_FREE) {
   const azPg = `${OUT}/app/proguard-rules.pro`;

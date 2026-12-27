@@ -4,8 +4,12 @@ import { execFileSync } from 'child_process';
 
 const WEB_CLIENT_ID = '329574371848-rtjk8o9geqe3d9uupa8c99cbi7htlr7p.apps.googleusercontent.com';
 const EXPECTED_CERT_SHA256 = String(process.env.AZ_EXPECTED_CERT_SHA256 || '').trim().toUpperCase();
-const versionName = (process.env.APP_VERSION_NAME || '2.2.5').trim();
-const versionCode = Number(String(process.env.APP_VERSION_CODE || '2250').replace(/[^0-9]/g, '')) || 2250;
+let azPlayVerMeta = {};
+try {
+  azPlayVerMeta = JSON.parse(fs.readFileSync('play-version.json', 'utf8'));
+} catch (e) {}
+const versionName = String(process.env.APP_VERSION_NAME || azPlayVerMeta.version || azPlayVerMeta.v || '2.2.6').trim();
+const versionCode = Number(String(process.env.APP_VERSION_CODE || azPlayVerMeta.versionCode || '2260').replace(/[^0-9]/g, '')) || 2260;
 
 const dirs = [
   'android-build/app/src/main/java/com/azcarromstore/app',
@@ -495,6 +499,8 @@ public class MainActivity extends Activity {
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setAllowFileAccess(false);
+        ws.setAllowFileAccessFromFileURLs(false);
+        ws.setAllowUniversalAccessFromFileURLs(false);
         ws.setAllowContentAccess(true);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
         ws.setSupportMultipleWindows(true);

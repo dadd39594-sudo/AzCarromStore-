@@ -3,6 +3,7 @@
 <head>
     <script>(function(){if(localStorage.getItem('az_theme_mode')==='light')document.documentElement.classList.add('light-mode');var a=localStorage.getItem('az_color_theme');if(a)document.documentElement.setAttribute('data-accent',a);})();</script>
     <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://azcarromstore.onrender.com; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com https://accounts.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' https: data: blob:; connect-src 'self' https://azcarromstore.onrender.com https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com wss://*.firebaseio.com https://www.gstatic.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'self';">
     <!-- AZ_NOCACHE_V13_6_START -->
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
     <meta http-equiv="Pragma" content="no-cache">
@@ -380,6 +381,13 @@
                                     <div class="adm-field">
                                         <label class="adm-label">Match Format</label>
                                         <input type="text" id="tFormat" class="cyber-input adm-input" value="Best of 5" placeholder="Best of 5">
+                                    </div>
+                                    <div class="adm-field">
+                                        <label class="adm-label">Join Approval Mode</label>
+                                        <select id="tApprovalMode" class="cyber-input adm-input">
+                                            <option value="manual" selected>Manual Approval — Pending Requests (Default)</option>
+                                            <option value="auto">Instant Auto-Join</option>
+                                        </select>
                                     </div>
                                     <div class="adm-row-2">
                                         <div class="adm-field">

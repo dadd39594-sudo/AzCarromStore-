@@ -1,7 +1,9 @@
 {
   "v": "2.2.6",
+  "version": "2.2.6",
+  "versionCode": 2260,
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.azcarromstore.app",
   "indusMigrateToPlay": false,
-  "notes": "AZ Carrom Arena v2.2.6: fixes non-admin tournament card details, organizer contacts for joined players, base64 avatar rendering, Champions rank badge query, and auth-token refresh race.",
-  "updatedAt": 1798382700000
+  "notes": "AZ Carrom Arena v2.2.6: security & WebView lockdown, AI profile scanner OCR & Country/World Rank fix, strict Champions leaderboard & 2P dedup, manual pending approval default with Admin toggle, and unified v2.2.6 release tagging.",
+  "updatedAt": 1798390000000
 }

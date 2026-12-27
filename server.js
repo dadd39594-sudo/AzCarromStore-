@@ -28,13 +28,31 @@ const MIME_TYPES = {
 const CARROM_VISION_PROMPT =
     'Check if this image is a Miniclip Carrom Pool in-game profile screenshot. ' +
     'If NOT, return {"isCarromProfile":false,"rejectionReason":"Invalid Carrom Pool profile screenshot"}. ' +
-    'If YES, extract ONLY these visible stats accurately and return raw JSON: ' +
-    '{"isCarromProfile":true,"rejectionReason":null,"playerName":string|null,"gameUid":string|null,' +
-    '"rankName":string|null,"rankTierScore":1-10,"level":number,"totalWinningsRaw":string|null,"totalWinningsNumeric":number,' +
-    '"gamesWon":number|null,"gamesPlayed":number|null,"winPercentage":number|null,' +
-    '"currentWinStreak":number|null,"bestWinStreak":number|null,' +
-    '"worldRankRecord":string|null,"countryRankRecord":string|null}. ' +
-    'IMPORTANT: For countryRankRecord, look closely at the small medal/badge icon next to "Country Rank Record:" at the bottom and read the exact rank number printed inside or beside it (e.g. "1", "2", "3", "#15") as "#2" etc., or null if not shown. Do NOT include club or daily streak.';
+    'If YES, read every single line and badge with extreme character-by-character precision and return raw JSON only: ' +
+    '{"isCarromProfile":true,"rejectionReason":null,' +
+    '"playerName":string|null,' +
+    '"gameUid":string|null,' +
+    '"countryName":string|null,' +
+    '"rankName":string|null,' +
+    '"rankTierScore":1-10,' +
+    '"level":number,' +
+    '"totalWinningsRaw":string|null,' +
+    '"totalWinningsNumeric":number,' +
+    '"gamesWon":number|null,' +
+    '"gamesPlayed":number|null,' +
+    '"winPercentage":number|null,' +
+    '"currentWinStreak":number|null,' +
+    '"bestWinStreak":number|null,' +
+    '"worldRankRecord":string|null,' +
+    '"countryRankRecord":string|null}. ' +
+    'CRITICAL OCR RULES: ' +
+    '1) For gameUid ("ID: ..."), read EVERY character and digit one-by-one including underscores (e.g., "Rakesh_198923" MUST keep all 6 digits—NEVER drop or merge digits like 19923 or 19892!). ' +
+    '2) For level, read the number printed inside the star badge on the right of the XP bar (e.g., 144). ' +
+    '3) For gamesWon and gamesPlayed, parse "Games Won: X out of Y" as gamesWon=X, gamesPlayed=Y. ' +
+    '4) For worldRankRecord, read the exact value after "World Rank Record:" (e.g., "#1549"). ' +
+    '5) For countryRankRecord, ZOOM mentally into the tiny medal/badge icon directly beside "Country Rank Record:" at the bottom—Gold=1, Silver=2, Bronze=3—and read the exact digit printed inside or beside that medal (e.g., "#2", "#1", "#3", "#15", or "Top 10"). Return null ONLY if the row is absent or shows "-". ' +
+    '6) For countryName, read the country from the flag icon next to the player name if clearly recognizable (e.g., "India"), otherwise null. ' +
+    '7) Do NOT confuse "Daily Streak" or club name with win streak or rank.';
 
 const FALLBACK_SEED_MODELS = ['gemini-3.5-flash-lite'];
 let cachedDiscoveredModels = [];
@@ -60,6 +78,7 @@ if (process.env.NODE_ENV !== 'production') {
 function setSecurityHeaders(res) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-XSS-Protection', '0');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
@@ -367,14 +386,48 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
     }
     const parsed = res.parsed;
 
+    const optInt = (v) => {
+        if (v === null || v === undefined || v === '') return null;
+        const s = String(v).trim();
+        if (!s || /^(-+|n\/a|none|null|—)$/i.test(s)) return null;
+        const n = Number(s.replace(/[^0-9.-]/g, ''));
+        return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+    };
+    const optStr = (v) => {
+        if (v === null || v === undefined) return null;
+        const s = String(v).trim();
+        if (!s || /^(-+|n\/a|none|null|—)$/i.test(s)) return null;
+        return s;
+    };
+    const normGameUid = (v) => {
+        const s = optStr(v);
+        if (!s) return null;
+        return s.replace(/^id\s*[:#-]?\s*/i, '').replace(/\s+/g, '').slice(0, 30) || null;
+    };
+    const normRankRec = (v) => {
+        const s = optStr(v);
+        if (!s) return null;
+        const topMatch = s.match(/top\s*#?\s*(\d[\d,]*)/i);
+        if (topMatch) return 'Top ' + topMatch[1].replace(/,/g, '');
+        const numMatch = s.match(/#?\s*(\d[\d,]*)\s*(?:st|nd|rd|th)?/i);
+        if (numMatch) {
+            const clean = numMatch[1].replace(/,/g, '');
+            const n = Number(clean);
+            if (Number.isFinite(n) && n > 0 && n <= 10000000) return '#' + clean;
+            return null;
+        }
+        return s.slice(0, 40);
+    };
+
     const winningsNum = Number(parsed.totalWinningsNumeric) > 0
         ? Math.round(Number(parsed.totalWinningsNumeric))
         : parseWinningString(parsed.totalWinningsRaw);
 
-    const gameUid = parsed.gameUid ? String(parsed.gameUid).trim() : null;
-    const playerName = parsed.playerName ? String(parsed.playerName).trim() : null;
-    const rankName = parsed.rankName ? String(parsed.rankName).trim() : null;
-    const level = Math.max(0, Math.round(Number(parsed.level) || 0));
+    const gameUid = normGameUid(parsed.gameUid || parsed.carromUid || parsed.scannedUid);
+    const playerName = optStr(parsed.playerName);
+    const rankName = optStr(parsed.rankName);
+    const countryName = optStr(parsed.countryName);
+    const level = Math.max(0, Math.min(1000, Math.round(Number(parsed.level) || 0)));
 
     let isCarrom = Boolean(parsed.isCarromProfile);
     let rejectMsg = parsed.rejectionReason ? String(parsed.rejectionReason).trim() : null;
@@ -384,36 +437,23 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         rejectMsg = 'Could not read Carrom Pool UID or stats. Upload a clear profile screenshot.';
     }
 
-    const optInt = (v) => {
-        if (v === null || v === undefined || v === '') return null;
-        const n = Number(String(v).replace(/[^0-9.-]/g, ''));
-        return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
-    };
-    const optStr = (v) => {
-        if (v === null || v === undefined) return null;
-        const s = String(v).trim();
-        return s && s.toLowerCase() !== 'null' ? s : null;
-    };
-    const normRankRec = (v) => {
-        const s = optStr(v);
-        if (!s) return null;
-        const m = s.match(/(\d+)/);
-        if (m) return '#' + m[1];
-        return s;
-    };
-
     const gamesWon = optInt(parsed.gamesWon);
     const gamesPlayed = optInt(parsed.gamesPlayed);
     let winPct = optInt(parsed.winPercentage);
     if (winPct === null && gamesWon !== null && gamesPlayed && gamesPlayed > 0) {
         winPct = Math.min(100, Math.round((gamesWon / gamesPlayed) * 100));
     }
+    if (winPct !== null) winPct = Math.min(100, Math.max(0, winPct));
+
+    const worldRankRecord = normRankRec(parsed.worldRankRecord ?? parsed.worldRecord ?? parsed.worldRank);
+    const countryRankRecord = normRankRec(parsed.countryRankRecord ?? parsed.countryRecord ?? parsed.countryRank);
 
     return {
         isCarromProfile: isCarrom,
         rejectionReason: isCarrom ? null : (rejectMsg || 'Invalid Carrom Pool profile screenshot.'),
         playerName,
         gameUid,
+        countryName: countryName ? countryName.slice(0, 40) : null,
         rankName,
         rankTierScore: inferRankScore(rankName, parsed.rankTierScore),
         level,
@@ -424,8 +464,8 @@ async function callGeminiVision(apiKey, mimeType, base64Data) {
         winPercentage: winPct,
         currentWinStreak: optInt(parsed.currentWinStreak),
         bestWinStreak: optInt(parsed.bestWinStreak),
-        worldRankRecord: normRankRec(parsed.worldRankRecord),
-        countryRankRecord: normRankRec(parsed.countryRankRecord),
+        worldRankRecord,
+        countryRankRecord,
         confidenceScore: 0.95,
         modelUsed: res.provider + '/' + res.model
     };
@@ -1195,6 +1235,8 @@ function azSanitizeTournamentForViewer(id, raw, viewerUid, isAdmin) {
         prizes,
         maxPlayers: Number(t.maxPlayers) || 8,
         status: String(t.status || 'open').slice(0, 24),
+        autoJoin: Boolean(t.autoJoin === true || t.approvalMode === 'auto'),
+        approvalMode: (t.autoJoin === true || t.approvalMode === 'auto') ? 'auto' : 'manual',
         matchmakingMode: String(t.matchmakingMode || '').slice(0, 40),
         createdAt: Number(t.createdAt) || 0,
         startedAt: Number(t.startedAt) || 0,
@@ -1223,6 +1265,9 @@ function azNumOrNull(v) { return v == null || v === '' || !Number.isFinite(Numbe
 
 function azSanitizeAi(a) {
     const x = a && typeof a === 'object' ? a : {};
+    const wr = x.worldRankRecord ?? x.worldRecord ?? x.worldRank ?? null;
+    const cr = x.countryRankRecord ?? x.countryRecord ?? x.countryRank ?? null;
+    const suid = x.scannedUid ?? x.gameUid ?? x.carromUid ?? null;
     return {
         rankName: azStr(x.rankName || 'Unranked', 40),
         rankTierScore: Math.max(1, Math.min(10, Number(x.rankTierScore) || 1)),
@@ -1234,9 +1279,9 @@ function azSanitizeAi(a) {
         winPercentage: azNumOrNull(x.winPercentage),
         currentWinStreak: azNumOrNull(x.currentWinStreak),
         bestWinStreak: azNumOrNull(x.bestWinStreak),
-        worldRankRecord: x.worldRankRecord ? azStr(x.worldRankRecord, 40) : null,
-        countryRankRecord: x.countryRankRecord ? azStr(x.countryRankRecord, 40) : null,
-        scannedUid: x.scannedUid ? azStr(x.scannedUid, 30) : null,
+        worldRankRecord: wr ? azStr(wr, 40) : null,
+        countryRankRecord: cr ? azStr(cr, 40) : null,
+        scannedUid: suid ? azStr(suid, 30) : null,
         uidMismatch: Boolean(x.uidMismatch)
     };
 }
@@ -1271,6 +1316,10 @@ async function azPlayJoin(uid, body) {
         if (['live', 'completed', 'finished', 'ended', 'closed', 'cancelled', 'canceled'].includes(status)) {
             throw new AzHttpError(409, 'Sorry! All slots are full and the tournament is already LIVE.');
         }
+        // Strict manual approval default: only auto-seat when Admin explicitly enables autoJoin / approvalMode='auto'
+        if (!(t.autoJoin === true || t.approvalMode === 'auto')) {
+            throw new AzHttpError(409, 'This tournament uses Manual Approval. Please submit a join request for Admin review.');
+        }
         const feeRaw = String(t.entryFee || '').replace(/,/g, '').trim();
         if (feeRaw && !/^free$/i.test(feeRaw)) {
             const feeNum = (feeRaw.match(/\d+(?:\.\d+)?/) || [0])[0];
@@ -1294,8 +1343,12 @@ async function azPlayJoin(uid, body) {
         const now = Date.now();
         await azFsUpdateSafe('users/' + uid, async (u) => {
             if (!u) return null;
+            const prevIds = Array.isArray(u.countedTourneyIds) ? u.countedTourneyIds.filter((x) => typeof x === 'string') : [];
+            if (prevIds.includes(tid)) return null;
+            const nextIds = [...prevIds.slice(-199), tid];
             const upd = {
                 tournamentsPlayed: (Number(u.tournamentsPlayed) || 0) + 1,
+                countedTourneyIds: nextIds,
                 lastTourneyAt: now
             };
             if (!u.firstTourneyAt) upd.firstTourneyAt = now;
@@ -1794,7 +1847,6 @@ async function azHandlePublicApi(req, res, pathname, urlObj) {
         if (pathname === '/api/public/leaderboard') {
             if (!azLbCache.data || azLbCache.exp <= Date.now()) {
                 const results = await Promise.allSettled([
-                    azFsQueryGt('users', 'tournamentsPlayed', 0, 500),
                     azFsQueryGt('users', 'tourneyPoints', 0, 500),
                     azFsQueryGt('users', 'tournamentWins', 0, 500)
                 ]);
@@ -1806,13 +1858,23 @@ async function azHandlePublicApi(req, res, pathname, urlObj) {
                 const byId = new Map();
                 fulfilled.forEach((r) => {
                     (Array.isArray(r.value) ? r.value : []).forEach((doc) => {
-                        if (doc && doc.id && !byId.has(doc.id)) {
-                            byId.set(doc.id, azPublicUserProjection(doc.id, doc.data));
+                        if (!doc || !doc.id || byId.has(doc.id)) return;
+                        const proj = azPublicUserProjection(doc.id, doc.data);
+                        if (proj.tourneyPoints > 0 || proj.tournamentWins > 0) {
+                            byId.set(doc.id, proj);
                         }
                     });
                 });
+                const sorted = Array.from(byId.values()).sort((a, b) => {
+                    if (b.tourneyPoints !== a.tourneyPoints) return b.tourneyPoints - a.tourneyPoints;
+                    if (b.tournamentWins !== a.tournamentWins) return b.tournamentWins - a.tournamentWins;
+                    if (b.tournamentsPlayed !== a.tournamentsPlayed) return b.tournamentsPlayed - a.tournamentsPlayed;
+                    const aT = Number(a.firstWinAt || a.firstTourneyAt || a.createdAt || Number.MAX_SAFE_INTEGER);
+                    const bT = Number(b.firstWinAt || b.firstTourneyAt || b.createdAt || Number.MAX_SAFE_INTEGER);
+                    return aT - bT;
+                });
                 azLbCache = {
-                    data: Array.from(byId.values()),
+                    data: sorted,
                     exp: Date.now() + 30000
                 };
             }

@@ -28,14 +28,14 @@ const ALLOWED_ADMIN_EMAIL = "dadd39594@gmail.com";
 
 // Read from window.__ENV__ first, with fallback strings
 const env = window.__ENV__ || {};
-const firebaseConfig = {
+const firebaseConfig = Object.freeze({
     apiKey: env.FIREBASE_API_KEY || "AIzaSyCv4-biAITAmfacVLYkZ4l6e3TTD1_WoGA",
     authDomain: env.FIREBASE_AUTH_DOMAIN || "az-carrom-store.firebaseapp.com",
     projectId: env.FIREBASE_PROJECT_ID || "az-carrom-store",
     storageBucket: env.FIREBASE_STORAGE_BUCKET || "az-carrom-store.firebasestorage.app",
     messagingSenderId: env.FIREBASE_MESSAGING_SENDER_ID || "329574371848",
     appId: env.FIREBASE_APP_ID || "1:329574371848:web:89a9130c36293c62efb7bd"
-};
+});
 
 // Initialize Firebase, Firestore & Auth
 const app = initializeApp(firebaseConfig);
@@ -830,8 +830,7 @@ function getSortedTournamentChampions() {
     return allUsers
         .filter(u =>
             (Number(u.tourneyPoints) || 0) > 0 ||
-            (Number(u.tournamentWins) || 0) > 0 ||
-            (Number(u.tournamentsPlayed) || 0) > 0
+            (Number(u.tournamentWins) || 0) > 0
         )
         .sort((a, b) => {
             const ptsDiff = (Number(b.tourneyPoints) || 0) - (Number(a.tourneyPoints) || 0);
@@ -1004,7 +1003,7 @@ function syncLocalUserInDirectory(userObj) {
     const idx = allUsers.findIndex(u => (u.uid || u.id) === uid);
     if (idx !== -1) {
         allUsers[idx] = { ...allUsers[idx], ...userObj, uid, id: uid };
-    } else if ((Number(userObj.tournamentsPlayed) || 0) > 0 || (Number(userObj.tournamentWins) || 0) > 0) {
+    } else if ((Number(userObj.tourneyPoints) || 0) > 0 || (Number(userObj.tournamentWins) || 0) > 0) {
         allUsers.push({ ...userObj, uid, id: uid });
     }
     saveCache('az_cache_users', allUsers);
@@ -5701,9 +5700,11 @@ function renderLeaderboard(checkRankUp = false) {
             localStorage.setItem(storageKey, String(myRank));
             const meUser = sortedAll[myRankIndex];
             const overtakenUser = sortedAll[myRankIndex + 1] || null;
-            setTimeout(() => {
-                showRankUpPopup(savedRank, myRank, meUser, overtakenUser);
-            }, 350);
+            if (meUser && ((Number(meUser.tourneyPoints) || 0) > 0 || (Number(meUser.tournamentWins) || 0) > 0)) {
+                setTimeout(() => {
+                    showRankUpPopup(savedRank, myRank, meUser, overtakenUser);
+                }, 350);
+            }
         } else if (myRank > savedRank) {
             localStorage.setItem(storageKey, String(myRank));
         }
@@ -6001,12 +6002,30 @@ function renderProductsHome() {
 }
 
 function escapeHtml(str) {
-    if (!str) return '';
+    if (str === null || str === undefined || str === '') return '';
     return String(str)
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+const escHtml = escapeHtml;
+
+function azSafeAttrId(val) {
+    return String(val == null ? '' : val).replace(/[^A-Za-z0-9_-]/g, '');
+}
+
+function azSafeUrl(raw, opts = {}) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s) return '';
+    if (/^(javascript|vbscript|data:text\/html|data:image\/svg\+xml)/i.test(s)) return '';
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i.test(s)) {
+        return opts.allowDataImage !== false ? s : '';
+    }
+    if (/^images\/[A-Za-z0-9_./-]+$/i.test(s) && !s.includes('..')) return s;
+    if (/^https?:\/\//i.test(s)) return s;
+    return '';
 }
 
 // =========================================================================
@@ -7054,7 +7073,7 @@ function renderAdminKeyStock() {
             '</div>' +
             '<div class="ks-row-bottom">' +
                 '<code class="ks-code-mini">' + escapeHtml(k.key || '') + '</code>' +
-                '<button type="button" onclick="deleteKeyStockItem(\'' + k.id + '\')" class="adm-mini-btn del">Del</button>' +
+                '<button type="button" onclick="deleteKeyStockItem(\'' + azSafeAttrId(k.id) + '\')" class="adm-mini-btn del">Del</button>' +
             '</div>';
         listEl.appendChild(div);
     });
@@ -7149,10 +7168,10 @@ function renderAdminOrders() {
             deliveredHtml +
             '<div class="adm-order-actions">' +
                 (st === 'pending'
-                    ? '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
-                      '<button type="button" onclick="updateAdminOrderStatus(\'' + ord.id + '\', \'rejected\')" class="adm-mini-btn del">Reject</button>'
+                    ? '<button type="button" onclick="updateAdminOrderStatus(\'' + azSafeAttrId(ord.id) + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
+                      '<button type="button" onclick="updateAdminOrderStatus(\'' + azSafeAttrId(ord.id) + '\', \'rejected\')" class="adm-mini-btn del">Reject</button>'
                     : '') +
-                '<button type="button" onclick="deleteAdminOrder(\'' + ord.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Del</button>' +
+                '<button type="button" onclick="deleteAdminOrder(\'' + azSafeAttrId(ord.id) + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -7340,8 +7359,8 @@ function renderAdminRewards() {
                 '<div class="adm-item-sub">💎 ' + (Number(rew.pointsCost) || 50) + ' • +' + (Number(rew.adPoints || storeSettings.adPoints) || 10) + '/ad</div>' +
             '</div>' +
             '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editReward(\'' + rew.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteReward(\'' + rew.id + '\')" class="adm-mini-btn del">Del</button>' +
+                '<button type="button" onclick="editReward(\'' + azSafeAttrId(rew.id) + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteReward(\'' + azSafeAttrId(rew.id) + '\')" class="adm-mini-btn del">Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -7665,8 +7684,8 @@ function renderAdminSocials() {
                 '<div class="adm-item-title">' + escapeHtml(soc.url) + '</div>' +
             '</div>' +
             '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editSocialLink(\'' + soc.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteSocialLink(\'' + soc.id + '\')" class="adm-mini-btn del">Del</button>' +
+                '<button type="button" onclick="editSocialLink(\'' + azSafeAttrId(soc.id) + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteSocialLink(\'' + azSafeAttrId(soc.id) + '\')" class="adm-mini-btn del">Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -8215,8 +8234,8 @@ function renderAdminProducts() {
                 '<div class="adm-item-sub">' + escapeHtml(firstPrice) + ' • ' + tierCount + ' Plans</div>' +
             '</div>' +
             '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editProduct(\'' + prod.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteProduct(\'' + prod.id + '\')" class="adm-mini-btn del">Del</button>' +
+                '<button type="button" onclick="editProduct(\'' + azSafeAttrId(prod.id) + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteProduct(\'' + azSafeAttrId(prod.id) + '\')" class="adm-mini-btn del">Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -8377,8 +8396,8 @@ function renderAdminGiveaways() {
                 '<div class="adm-item-sub">' + escapeHtml((give.desc || '').slice(0, 40)) + '</div>' +
             '</div>' +
             '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editGiveaway(\'' + give.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteGiveaway(\'' + give.id + '\')" class="adm-mini-btn del">Del</button>' +
+                '<button type="button" onclick="editGiveaway(\'' + azSafeAttrId(give.id) + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteGiveaway(\'' + azSafeAttrId(give.id) + '\')" class="adm-mini-btn del">Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -8847,8 +8866,8 @@ function renderAdminTasks() {
                 '<div class="adm-item-sub">💵 ' + escapeHtml(t.reward || '₹0') + ptsTxt + '</div>' +
             '</div>' +
             '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editTask(\'' + t.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteTask(\'' + t.id + '\')" class="adm-mini-btn del">Del</button>' +
+                '<button type="button" onclick="editTask(\'' + azSafeAttrId(t.id) + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteTask(\'' + azSafeAttrId(t.id) + '\')" class="adm-mini-btn del">Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -8934,10 +8953,10 @@ function renderAdminTaskSubs() {
             (s.note ? ('<div class="adm-item-sub" style="color:var(--accent-cyan);">Note: ' + escapeHtml(s.note) + '</div>') : '') +
             '<div class="adm-order-actions">' +
                 (st === 'pending'
-                    ? '<button type="button" onclick="updateAdminTaskSubStatus(\'' + s.id + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
-                      '<button type="button" onclick="updateAdminTaskSubStatus(\'' + s.id + '\', \'rejected\')" class="adm-mini-btn del">Reject</button>'
+                    ? '<button type="button" onclick="updateAdminTaskSubStatus(\'' + azSafeAttrId(s.id) + '\', \'approved\')" class="adm-mini-btn approve">Approve ✓</button>' +
+                      '<button type="button" onclick="updateAdminTaskSubStatus(\'' + azSafeAttrId(s.id) + '\', \'rejected\')" class="adm-mini-btn del">Reject</button>'
                     : '') +
-                '<button type="button" onclick="deleteAdminTaskSub(\'' + s.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Del</button>' +
+                '<button type="button" onclick="deleteAdminTaskSub(\'' + azSafeAttrId(s.id) + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -9699,16 +9718,23 @@ function compressProfileScreenshotToDataUrl(file) {
             const img = new Image();
             img.onerror = () => reject(new Error('Invalid image'));
             img.onload = () => {
-                const maxDim = 640;
+                const maxDim = 1280;
                 const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-                const w = Math.max(120, Math.round(img.width * scale));
-                const h = Math.max(120, Math.round(img.height * scale));
+                const w = Math.max(180, Math.round(img.width * scale));
+                const h = Math.max(180, Math.round(img.height * scale));
                 const canvas = document.createElement('canvas');
                 canvas.width = w;
                 canvas.height = h;
                 const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, w, h);
-                resolve(canvas.toDataURL('image/jpeg', 0.68));
+                if (ctx) {
+                    ctx.imageSmoothingEnabled = true;
+                    ctx.imageSmoothingQuality = 'high';
+                    ctx.drawImage(img, 0, 0, w, h);
+                }
+                let dataUrl = canvas.toDataURL('image/jpeg', 0.86);
+                if (dataUrl.length > 1300000) dataUrl = canvas.toDataURL('image/jpeg', 0.76);
+                if (dataUrl.length > 1300000) dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+                resolve(dataUrl);
             };
             img.src = ev.target.result;
         };
@@ -9847,10 +9873,11 @@ function openJoinTournamentModal(t) {
     document.getElementById('tjStepSent')?.classList.add('hidden');
 
     const fee = parseTourneyEntryFee(t.entryFee);
+    const isAutoJoin = Boolean(fee.isFree && (t.autoJoin === true || t.approvalMode === 'auto'));
     const entryBadge = document.getElementById('tjEntryBadge');
-    if (entryBadge) entryBadge.textContent = fee.isFree ? '🏆 FREE AUTO-JOIN' : ('🔒 PAID ENTRY • ' + fee.display);
+    if (entryBadge) entryBadge.textContent = fee.isFree ? (isAutoJoin ? '⚡ FREE AUTO-JOIN' : '🛡️ FREE ENTRY • ADMIN APPROVAL') : ('🔒 PAID ENTRY • ' + fee.display);
     document.getElementById('tjTitle').textContent = t.title || 'Join Tournament';
-    document.getElementById('tjMeta').textContent = (t.format || 'Best of 5') + ' • ' + (t.maxPlayers || 8) + ' Players • ' + (fee.isFree ? 'Instant Auto Seat' : 'Admin Payment Check');
+    document.getElementById('tjMeta').textContent = (t.format || 'Best of 5') + ' • ' + (t.maxPlayers || 8) + ' Players • ' + (fee.isFree ? (isAutoJoin ? 'Instant Auto Seat' : 'Manual Admin Approval') : 'Admin Payment Check');
 
     const ignInput = document.getElementById('tjIgnInput');
     const uidInput = document.getElementById('tjUidInput');
@@ -9939,7 +9966,9 @@ function openJoinTournamentModal(t) {
             return;
         }
         confirmBtn.disabled = false;
-        confirmBtn.textContent = fee.isFree ? '⚡ Join & Seat Instantly' : ('✅ Submit Paid Registration (' + fee.display + ')');
+        confirmBtn.textContent = fee.isFree
+            ? (isAutoJoin ? '⚡ Join & Seat Instantly' : '📩 Submit Join Request')
+            : ('✅ Submit Paid Registration (' + fee.display + ')');
     };
 
     const runAiVerification = async () => {
@@ -10002,7 +10031,8 @@ function openJoinTournamentModal(t) {
                     if (prof.totalWinningsRaw || prof.totalWinningsNumeric > 0) {
                         chips.push('<span class="tj-stat-chip">🪙 ' + escapeHtml(prof.totalWinningsRaw || formatWinningsShort(prof.totalWinningsNumeric)) + '</span>');
                     }
-                    if (prof.countryRankRecord) chips.push('<span class="tj-stat-chip">' + escapeHtml(formatCountryRankDisplay(prof.countryRankRecord)) + '</span>');
+                    if (prof.countryRankRecord) chips.push('<span class="tj-stat-chip">' + escapeHtml(formatCountryRankDisplay(prof.countryRankRecord)) + (prof.countryName ? (' • ' + escapeHtml(prof.countryName)) : '') + '</span>');
+                    if (prof.worldRankRecord) chips.push('<span class="tj-stat-chip">🌍 ' + escapeHtml(prof.worldRankRecord) + '</span>');
                     aiStatsEl.innerHTML = chips.join('');
                     aiStatsEl.classList.toggle('hidden', chips.length === 0);
                 }
@@ -10111,10 +10141,11 @@ function openJoinTournamentModal(t) {
             uidMismatch: uidMismatch
         };
 
+        const isAutoJoinNow = Boolean(fee.isFree && (latest.autoJoin === true || latest.approvalMode === 'auto'));
         isSubmittingNow = true;
         if (confirmBtn) {
             confirmBtn.disabled = true;
-            confirmBtn.textContent = fee.isFree ? '⚡ Seating in Bracket...' : '⏳ Submitting Registration...';
+            confirmBtn.textContent = isAutoJoinNow ? '⚡ Seating in Bracket...' : '⏳ Submitting Registration...';
         }
 
         const syncUserMeta = () => {
@@ -10141,7 +10172,7 @@ function openJoinTournamentModal(t) {
         };
 
         try {
-            if (fee.isFree) {
+            if (isAutoJoinNow) {
                 const newPlayer = {
                     uid: auth.currentUser.uid,
                     name: ign,
@@ -10211,7 +10242,7 @@ function openJoinTournamentModal(t) {
                     aiProfile: aiObj,
                     logo: defaultLogo,
                     feeDisplay: fee.display,
-                    utr: utr
+                    utr: fee.isFree ? '' : utr
                 }, { noRetry: true });
                 syncUserMeta();
                 clearTempShotMemory();
@@ -10784,12 +10815,15 @@ function setupAdminTournamentManager() {
                 if (rw) extractedPrizes.push({ rank: rk, reward: rw });
             });
 
+            const approvalMode = (document.getElementById('tApprovalMode')?.value === 'auto') ? 'auto' : 'manual';
             const payload = {
                 title: (document.getElementById('tFormTitleInput')?.value || '').trim(),
                 prizes: extractedPrizes,
                 prizePool: extractedPrizes[0] ? extractedPrizes[0].reward : 'TBA',
                 maxPlayers: maxP,
                 format: (document.getElementById('tFormat')?.value || 'Best of 5').trim(),
+                approvalMode,
+                autoJoin: approvalMode === 'auto',
                 schedule: (document.getElementById('tSchedule')?.value || '').trim(),
                 bannerUrl: (document.getElementById('tBannerUrl')?.value || '').trim(),
                 sponsorName: (document.getElementById('tSponsorName')?.value || '').trim(),
@@ -10896,6 +10930,7 @@ function setupAdminTournamentManager() {
 function resetTourneyForm() {
     document.getElementById('tourneyForm')?.reset();
     if (document.getElementById('tEditId')) document.getElementById('tEditId').value = '';
+    if (document.getElementById('tApprovalMode')) document.getElementById('tApprovalMode').value = 'manual';
     if (document.getElementById('tFormHeading')) document.getElementById('tFormHeading').textContent = 'Create Tournament';
     if (document.getElementById('tSubmitBtn')) document.getElementById('tSubmitBtn').textContent = '🏆 Publish Tournament';
     document.getElementById('tCancelBtn')?.classList.add('hidden');
@@ -10976,9 +11011,9 @@ function renderAdminJoinRequests() {
                 '</div>' +
             '</div>' +
             '<div class="adm-order-actions">' +
-                '<button type="button" onclick="approveJoinRequest(\'' + tourney.id + '\',\'' + req.uid + '\')" class="adm-mini-btn approve">✅ Approve</button>' +
+                '<button type="button" onclick="approveJoinRequest(\'' + azSafeAttrId(tourney.id) + '\',\'' + azSafeAttrId(req.uid) + '\')" class="adm-mini-btn approve">✅ Approve</button>' +
                 dmBtnHtml +
-                '<button type="button" onclick="rejectJoinRequest(\'' + tourney.id + '\',\'' + req.uid + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Reject</button>' +
+                '<button type="button" onclick="rejectJoinRequest(\'' + azSafeAttrId(tourney.id) + '\',\'' + azSafeAttrId(req.uid) + '\')" class="adm-mini-btn del" style="margin-left:auto;">✕ Reject</button>' +
             '</div>';
 
         const thumbEl = div.querySelector('.adm-req-shot-thumb');
@@ -11025,19 +11060,32 @@ async function approveJoinRequest(tourneyId, playerUid) {
 
     try {
         await updateDoc(doc(db, "tournaments", tourneyId), updates);
-        const existingUser = allUsers.find(u => (u.uid || u.id) === approvedPlayer.uid);
+        let freshUser = null;
+        try {
+            const uSnap = await getDoc(doc(db, "users", approvedPlayer.uid));
+            if (uSnap.exists()) freshUser = uSnap.data() || {};
+        } catch (eU) {
+            freshUser = allUsers.find(u => (u.uid || u.id) === approvedPlayer.uid) || null;
+        }
+        const prevCounted = Array.isArray(freshUser && freshUser.countedTourneyIds)
+            ? freshUser.countedTourneyIds.map(String)
+            : [];
+        const alreadyCounted = prevCounted.includes(String(tourneyId));
         const userUpdates = {
-            tournamentsPlayed: increment(1),
             carromUid: approvedPlayer.carromUid,
             lastTourneyAt: Date.now()
         };
+        if (!alreadyCounted) {
+            userUpdates.tournamentsPlayed = increment(1);
+            userUpdates.countedTourneyIds = [...prevCounted, String(tourneyId)].slice(-200);
+        }
         userUpdates.carromProfileScreenshot = deleteField();
         userUpdates.tourneyLogo = deleteField();
         if (targetReq.dmLink) userUpdates.dmLink = targetReq.dmLink;
         if (targetReq.dmPlatform) userUpdates.dmPlatform = targetReq.dmPlatform;
         if (targetReq.dmContactRaw) userUpdates.dmContactRaw = targetReq.dmContactRaw;
         if (targetReq.aiProfile) userUpdates.aiProfile = targetReq.aiProfile;
-        if (!existingUser || !existingUser.firstTourneyAt) userUpdates.firstTourneyAt = Date.now();
+        if (!freshUser || !freshUser.firstTourneyAt) userUpdates.firstTourneyAt = Date.now();
         updateDoc(doc(db, "users", approvedPlayer.uid), userUpdates).catch(() => {});
         if (typeof window.azPlaySound === 'function') window.azPlaySound('success');
         showCustomAlert({
@@ -11232,9 +11280,9 @@ function renderAdminTourneysList() {
             '<div class="adm-item-title">' + escapeHtml(t.title || 'Tournament') + '</div>' +
             '<div class="adm-item-sub">' + (effSt === 'open' ? ('Auto-Live at ' + maxP + '/' + maxP + ' slots') : (effSt === 'live' ? 'Auto AI Matchmaking LIVE' : 'Tournament Completed')) + ' • ' + escapeHtml(t.format || 'Best of 5') + '</div>' +
             '<div class="adm-order-actions" style="flex-wrap:wrap;">' +
-                (effSt === 'open' ? ('<button type="button" onclick="openAdminAddPlayerDialog(\'' + t.id + '\')" class="adm-mini-btn approve">+ Add Player</button>') : '') +
-                '<button type="button" onclick="editTournament(\'' + t.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteTournament(\'' + t.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
+                (effSt === 'open' ? ('<button type="button" onclick="openAdminAddPlayerDialog(\'' + azSafeAttrId(t.id) + '\')" class="adm-mini-btn approve">+ Add Player</button>') : '') +
+                '<button type="button" onclick="editTournament(\'' + azSafeAttrId(t.id) + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteTournament(\'' + azSafeAttrId(t.id) + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -11248,6 +11296,7 @@ function editTournament(id) {
     document.getElementById('tEntryFee').value = t.entryFee || 'Free';
     document.getElementById('tMaxPlayers').value = String(t.maxPlayers || 8);
     document.getElementById('tFormat').value = t.format || 'Best of 5';
+    if (document.getElementById('tApprovalMode')) document.getElementById('tApprovalMode').value = (t.autoJoin === true || t.approvalMode === 'auto') ? 'auto' : 'manual';
     document.getElementById('tSchedule').value = t.schedule || '';
     document.getElementById('tSponsorName').value = t.sponsorName || '';
     const bUrlEl = document.getElementById('tBannerUrl');
@@ -11410,8 +11459,8 @@ function renderAdminMatches() {
                 claimLine +
                 (!m.winnerUid && m.p1 && m.p2
                     ? '<div class="adm-order-actions">' +
-                          '<button type="button" onclick="advanceMatchWinner(\'' + tourney.id + '\',' + rIdx + ',' + mIdx + ',\'' + m.p1.uid + '\')" class="adm-mini-btn approve">👑 ' + escapeHtml((m.p1.name || 'P1').slice(0, 12)) + ' ↑</button>' +
-                          '<button type="button" onclick="advanceMatchWinner(\'' + tourney.id + '\',' + rIdx + ',' + mIdx + ',\'' + m.p2.uid + '\')" class="adm-mini-btn approve">👑 ' + escapeHtml((m.p2.name || 'P2').slice(0, 12)) + ' ↑</button>' +
+                          '<button type="button" onclick="advanceMatchWinner(\'' + azSafeAttrId(tourney.id) + '\',' + rIdx + ',' + mIdx + ',\'' + azSafeAttrId(m.p1.uid) + '\')" class="adm-mini-btn approve">👑 ' + escapeHtml((m.p1.name || 'P1').slice(0, 12)) + ' ↑</button>' +
+                          '<button type="button" onclick="advanceMatchWinner(\'' + azSafeAttrId(tourney.id) + '\',' + rIdx + ',' + mIdx + ',\'' + azSafeAttrId(m.p2.uid) + '\')" class="adm-mini-btn approve">👑 ' + escapeHtml((m.p2.name || 'P2').slice(0, 12)) + ' ↑</button>' +
                       '</div>'
                     : '');
             list.appendChild(div);
@@ -11603,8 +11652,8 @@ function renderAdminRulesList() {
                 '<div class="adm-item-sub">' + escapeHtml((r.desc || '').slice(0, 50)) + '</div>' +
             '</div>' +
             '<div class="adm-item-btns">' +
-                '<button type="button" onclick="editTourneyRule(\'' + r.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteTourneyRule(\'' + r.id + '\')" class="adm-mini-btn del">Del</button>' +
+                '<button type="button" onclick="editTourneyRule(\'' + azSafeAttrId(r.id) + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteTourneyRule(\'' + azSafeAttrId(r.id) + '\')" class="adm-mini-btn del">Del</button>' +
             '</div>';
         list.appendChild(div);
     });
@@ -12963,8 +13012,8 @@ function renderAdminOffers() {
                 '</div>' +
             '</div>' +
             '<div class="adm-order-actions">' +
-                '<button type="button" onclick="editLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn edit">Edit</button>' +
-                '<button type="button" onclick="deleteLimitedOffer(\'' + o.id + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
+                '<button type="button" onclick="editLimitedOffer(\'' + azSafeAttrId(o.id) + '\')" class="adm-mini-btn edit">Edit</button>' +
+                '<button type="button" onclick="deleteLimitedOffer(\'' + azSafeAttrId(o.id) + '\')" class="adm-mini-btn del" style="margin-left:auto;">Del</button>' +
             '</div>';
         list.appendChild(div);
     });

@@ -88,6 +88,7 @@ async function run() {
         defaults: true,
         drop_debugger: true,
         dead_code: true,
+        pure_funcs: ['console.log', 'console.debug', 'console.info'],
         passes: 2
       },
       mangle: {
@@ -108,7 +109,8 @@ async function run() {
   if (jsObf && typeof jsObf.obfuscate === 'function') {
     const obfResult = jsObf.obfuscate(body, {
       compact: true,
-      controlFlowFlattening: false,
+      controlFlowFlattening: true,
+      controlFlowFlatteningThreshold: 0.3,
       deadCodeInjection: false,
       debugProtection: false,
       disableConsoleOutput: false,
@@ -124,7 +126,7 @@ async function run() {
       stringArray: true,
       stringArrayCallsTransform: true,
       stringArrayCallsTransformThreshold: 0.75,
-      stringArrayEncoding: ['base64'],
+      stringArrayEncoding: ['base64', 'rc4'],
       stringArrayIndexShift: true,
       stringArrayRotate: true,
       stringArrayShuffle: true,
