@@ -235,7 +235,7 @@ android {
         versionCode ${versionCode}
         versionName '${versionName}'
         resourceConfigurations += ['en']
-        buildConfigField "String", "EXPECTED_CERT_SHA256", "\"${EXPECTED_CERT_SHA256.replace(/["\\]/g, '')}\""
+        buildConfigField 'String', 'EXPECTED_CERT_SHA256', '"${EXPECTED_CERT_SHA256.replace(/[^0-9A-F:]/g, '')}"'
     }
 
     signingConfigs {
